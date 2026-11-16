@@ -4,7 +4,7 @@
 **Branch:** `feature/browser-snaptube`  
 **Baseline Git Hash:** `17ba89dc`  
 **Phase:** `G5 — Real Private Browsing Isolation`  
-**Status:** **COMPLETE**
+**Status:** **CODE WRITTEN — DEVICE EVIDENCE PENDING**
 
 ---
 
@@ -107,11 +107,23 @@ git diff 17ba89dc -- app/src/main/java/com/deniscerri/ytdl/database/DBManager.kt
 
 ---
 
-## 5. Remaining Limitations
+## 5. Device Checks (NOT TESTED) & Remaining Limitations
 
-1. **System WebView Dependency for Multi-Profile:**  
-   `WebViewFeature.MULTI_PROFILE` requires Android System WebView version M106 or newer. On legacy un-updated devices (e.g., AOSP without Google Play Services or older devices stuck on WebView < 106), private tabs cannot be opened.
-2. **Phase G8 Pending:**  
-   The media detection bridge in `MediaDetector.kt` still utilizes `@JavascriptInterface` rather than `WebViewCompat.addWebMessageListener()` with origin verification. This will be addressed in Phase G8.
-3. **Phase G7 Pending:**  
+### Physical Device Verification Pending (NOT TESTED)
+The following checks require manual validation on physical hardware or test emulators and are currently **NOT TESTED**:
+1. Open a normal tab, log in or set a cookie on a test page.
+2. Open a private tab, confirm the cookie is absent there.
+3. Switch back to the normal tab; confirm the cookie is still present.
+4. Close the private tab; confirm the profile is removed.
+5. Open a private tab, force-stop the app, relaunch, confirm no private state survives.
+6. Repeat on one device with System WebView below the minimum (if available) to confirm the fallback.
+
+### Technical Limitations & Deferred Phases
+1. **System WebView Dependency for Multi-Profile:**
+   UNVERIFIED: minimum version not confirmed by official androidx.webkit javadoc. On legacy or un-updated devices where `WebViewFeature.MULTI_PROFILE` is unsupported, private tabs cannot be opened under current provisional logic.
+2. **Phase G8 Pending (Security Hardening):**
+   The media detection bridge in `MediaDetector.kt` still utilizes `@JavascriptInterface` rather than `WebViewCompat.addWebMessageListener()` with origin verification. This is scheduled for Phase G8.
+3. **Phase G7 Pending (Batch Download Resolution):**
    Wiring download requests through `ResultViewModel.parseQueries` for deep yt-dlp resolution remains scheduled for Phase G7.
+4. **Phase G4 (Storage):**
+   Independent `BrowserDatabase` verified untouched vs `DBManager.kt`.

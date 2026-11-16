@@ -72,6 +72,16 @@
 - Uploads to cloud providers (e.g. Nextcloud) when your download path is an external storage provider
 - Android 16 live notifications for every running download
 
+### 🌐 In-App Browser & Media Sniffing
+- Built-in multi-tab web browser integrated into the customizable navigation
+- Automatic Snaptube-like **detect → select → download** experience while browsing web pages
+- Multi-tier media detection monitoring DOM elements (`<video>`, `<audio>`, `<source>`), metadata (`og:video`, `og:audio`, JSON-LD `VideoObject`), and dynamic content via `MutationObserver`
+- Stream manifest parsing for **HLS (`.m3u8`)** and **DASH (`.mpd`)**, grouping quality variants without polluting lists with individual chunk segments
+- DRM protection detection (Widevine, PlayReady, CENC) with clear visual indicators and protection safeguards
+- Interactive detected media sheet supporting multi-select, select all, kind filters, and one-tap batch enqueuing into the existing download queue
+- Isolated private/incognito browsing profiles powered by `WebViewFeature.MULTI_PROFILE` with zero history persistence and separate cookie storage
+- Independent database storage (`browser_database.db`) for bookmarks, history, and per-site rules
+
 ### ✂️ Editing your files
 - Cut videos by timestamps or chapters with unlimited cuts, and optionally merge the cuts into one file
 - Crop videos right from the download card
@@ -94,22 +104,52 @@
 - Intents for automation with apps like Tasker
 
 ### 🎨 App
-- Material You design with theming options and a customizable bottom navigation
+- Material You design with dynamic theming options and customizable bottom navigation
 - Incognito mode so no history or logs are saved
 - Download logs, search history and a detailed download history with different card layouts
 - Backup and restore almost everything, right from the welcome screen too
-- Files manager to clear caches and leftovers
+- Files manager to clear caches and temporary leftovers
 
 ## 🧩 Plugin Support
 
 YTDLnis orchestrates plugins so users can freely upgrade and downgrade components such as:
 - Python
-- JS Runtimes (NodeJS, Deno)
+- JS Runtimes (NodeJS, Deno, QuickJS)
 - FFmpeg
 - Aria2c
 
 You can install ytdlnis packages from this repository [ytdlnis-packages](https://github.com/deniscerri/ytdlnis-packages/) or through the updating section in the application.
 <br>For more information refer to the repo's README.
+
+## 🏗️ Technical Architecture & Stack
+
+| Component | Specification |
+|---|---|
+| **Architecture** | Multi-module Gradle (`:app`, `:common`, `:library`, `:ffmpeg`), MVVM, Clean Architecture |
+| **Android Targets** | Compile SDK `36` (Android 16), Target SDK `36`, Minimum SDK `24` (Android 7.0) |
+| **Build Toolchain** | Gradle `8.13`, Android Gradle Plugin (AGP) `8.13.2`, Kotlin `2.3.0`, KSP `2.3.4`, Java `17` |
+| **UI Framework** | Material Components `1.10.0`, ViewBinding, Navigation Component, Jetpack Compose |
+| **Engines & Web** | AndroidX WebKit `1.17.0`, decoupled `BrowserEngine` abstraction |
+| **Persistence** | Room (`YTDLnisDatabase` v29 for downloader state; isolated `BrowserDatabase` for browser state) |
+| **Flavors** | `github` (full featured), `foss` (F-Droid compatible), `izzy` (IzzyOnDroid distribution) |
+
+## 🛠️ Building from Source
+
+Ensure you have Android Studio (or Android SDK command-line tools) installed with JDK 17.
+
+```bash
+# Clone the repository
+git clone https://github.com/VIGABANC/ytdlnis.git
+cd ytdlnis
+
+# Build specific flavors (Debug APKs)
+./gradlew :app:assembleGithubDebug
+./gradlew :app:assembleFossDebug
+./gradlew :app:assembleIzzyDebug
+
+# Run unit test suite
+./gradlew :app:testGithubDebugUnitTest
+```
 
 ## 📲 Screenshots
 

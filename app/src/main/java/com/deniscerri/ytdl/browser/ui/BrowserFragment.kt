@@ -202,10 +202,11 @@ class BrowserFragment : Fragment() {
                     true
                 }
                 2 -> {
+                    // PROVISIONAL: Pending owner decision in ENGINE_DECISION_RECORD.md regarding fallback behavior on unsupported devices
                     if (!tabManager.canCreatePrivateTab()) {
                         android.widget.Toast.makeText(
                             requireContext(),
-                            "Private browsing requires Android System WebView with multi-profile support (Chromium 106+).",
+                            "Private browsing requires Android System WebView with multi-profile support.",
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     } else {

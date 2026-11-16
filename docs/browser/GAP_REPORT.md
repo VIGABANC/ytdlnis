@@ -46,7 +46,7 @@
 | **G0** | Baseline | **PASS** | Original repository builds cleanly; branch `feature/browser-snaptube` created; baseline tasks documented in `docs/browser/logs/tasks.txt`. |
 | **G1** | Audit | **PASS** | `REPO_AUDIT.md` produced from actual repository source inspections. |
 | **G2** | Engine | **FAIL** | No standalone GeckoView proof-of-concept spike or formal decision document was created. WebView was selected directly without documenting formal trade-off criteria. |
-| **G3** | Foundation | **PASS** | Domain models compile; 23 unit tests pass across 5 test classes; original download flows unchanged (`docs/browser/logs/testGithubDebugUnitTest.txt`). |
+| **G3** | Foundation | **PASS** | Domain models compile; 26 unit tests pass across 6 test classes in XML (including 3 browser test classes with 8 tests, 1 private session class with 3 tests, ExampleUnitTest with 1 test, and MetadataTagTest with 14 tests); original download flows unchanged (`docs/browser/logs/testGithubDebugUnitTest.txt`). |
 | **G4** | Storage | **PASS** | `BrowserDatabase` (`browser_database.db`) is isolated. `DBManager.kt` is completely untouched. |
 | **G5** | Browser | **BLOCKED / NOT TESTED** | Real-device test has not occurred. Private mode does not isolate cookies/storage using multi-profile APIs. |
 | **G6** | Detection | **NOT TESTED** | Tested only with unit test synthetic data; live test on real public web pages has not been verified on device. |

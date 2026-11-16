@@ -36,12 +36,11 @@ The repository currently implements `WebViewEngineImpl` (`app/src/main/java/com/
    - Uses DOM querying and `MutationObserver` injected via `evaluateJavascript` or `onPageStarted`/`onPageFinished`.
    - Network media sniffing is limited to URLs requested directly by the WebView that trigger `shouldInterceptRequest` (media streaming chunks from native media players or service workers can bypass this).
 4. **Private/Incognito Isolation Requirements:**
-   - Current implementation incorrectly uses `settings.cacheMode = LOAD_NO_CACHE` and process-wide `CookieManager.getInstance().setAcceptCookie(false)`. This leaks `WebStorage`, `localStorage`, `IndexedDB`, and breaks cookie handling in concurrent normal tabs.
-   - To make private isolation real, `androidx.webkit:webkit:1.17.0` provides `WebViewFeature.MULTI_PROFILE`, `ProfileStore`, and `WebViewCompat.setProfile(webView, "incognito_profile")`.
-   - Minimum requirement: Android System WebView based on Chromium M106+.
+   - Current implementation in WIP branch uses `androidx.webkit:webkit:1.17.0` with `WebViewFeature.MULTI_PROFILE`, `ProfileStore`, and `WebViewCompat.setProfile(webView, "ytdlnis_private_session")`.
+   - Minimum requirement: UNVERIFIED: minimum version not confirmed by official androidx.webkit javadoc (runtime check via `WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)` is mandatory).
 5. **Behavior on Devices Without `MULTI_PROFILE`:**
-   - On older Android System WebView implementations (< M106), true profile isolation cannot be provided by Android WebView without spawning a separate Android OS process (like `WebViewActivityIncognito` does via `:incognito_process`).
-   - Private browsing must either be disabled entirely or clearly flagged to the user.
+   - On older Android System WebView implementations without multi-profile support, true profile isolation cannot be provided by Android WebView without spawning a separate Android OS process.
+   - Current codebase implements PROVISIONAL fallback behavior (private tabs disabled with toast warning), pending owner decision below.
 
 ---
 
@@ -77,12 +76,13 @@ The repository currently implements `WebViewEngineImpl` (`app/src/main/java/com/
 
 ## 5. DECISION REQUIRED FROM OWNER
 
-Before proceeding with Phase G5 implementation, please confirm decisions on the following two questions:
+Before proceeding beyond the provisional implementation, please confirm decisions on the following two questions:
 
 1. **Which engine path is approved for the MVP?**
    - **Option A (Recommended):** Android WebView (AndroidX WebKit 1.17.0) with documented limitations (no WebExtensions; ad blocking via URL interception).
    - **Option B:** Halt browser UI and implement the full GeckoView PoC first (including Mozilla Maven repo, 40MB+ per-ABI native binaries, and test WebExtension).
 
-2. **On devices where `WebViewFeature.MULTI_PROFILE` is unsupported (< Chromium 106), how should private browsing behave?**
-   - **Choice (a) (Recommended):** Disable the "New Private Tab" action and display a message: *"Private browsing requires Android System WebView 106 or higher"*.
+2. **On devices where `WebViewFeature.MULTI_PROFILE` is unsupported, how should private browsing behave?**
+   - Note: The current implementation in `BrowserTabManager` and `BrowserFragment` is marked **PROVISIONAL** (currently enforcing Choice (a)).
+   - **Choice (a) (Provisional default):** Disable the "New Private Tab" action and display a toast: *"Private browsing requires Android System WebView with multi-profile support."*
    - **Choice (b):** Allow opening private tabs but display a persistent prominent banner warning: *"Limited Isolation: Storage and cookies cannot be completely isolated on this device"*.

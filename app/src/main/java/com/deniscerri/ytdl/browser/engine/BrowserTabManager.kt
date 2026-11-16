@@ -20,6 +20,7 @@ class BrowserTabManager(private val context: Context) {
 
     private val engineMap = mutableMapOf<String, BrowserEngine>()
 
+    // PROVISIONAL: Pending owner decision in ENGINE_DECISION_RECORD.md regarding fallback behavior on devices lacking MULTI_PROFILE support
     fun canCreatePrivateTab(): Boolean {
         return runCatching {
             WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
