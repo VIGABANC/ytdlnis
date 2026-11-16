@@ -748,4 +748,19 @@
     <string name="metadata_language">Language</string>
     <string name="metadata_purl">URL (purl)</string>
     <string name="metadata_synopsis">Synopsis</string>
+    <string name="browser">Browser</string>
+    <string name="detected_media">Detected Media</string>
+    <string name="protected_content">Protected (DRM)</string>
+    <string name="invert_selection">Invert</string>
+    <string name="download_selected">Download Selected</string>
+    <string name="audio_only">Audio Only</string>
+    <string name="new_tab">New Tab</string>
+    <string name="new_incognito_tab">New Incognito Tab</string>
+    <string name="desktop_site">Desktop Site</string>
+    <string name="scan_page">Scan Page</string>
+    <string name="no_media_detected">No downloadable media detected on this page</string>
+    <string name="clear_history">Clear History</string>
+    <string name="privacy">Privacy</string>
+    <string name="refresh">Refresh</string>
+    <string name="forward">Forward</string>
 </resources>

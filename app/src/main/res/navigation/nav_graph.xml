@@ -20,6 +20,11 @@
         android:id="@+id/action_mainSettingsFragment_to_downloadSettingsFragment"
         app:destination="@id/settingsNav" />
     <fragment
+        android:id="@+id/browserFragment"
+        android:name="com.deniscerri.ytdl.browser.ui.BrowserFragment"
+        android:label="@string/browser"
+        tools:layout="@layout/fragment_browser" />
+    <fragment
         android:id="@+id/homeFragment"
         android:name="com.deniscerri.ytdl.ui.home.HomeFragment"
         android:label="@string/home"

@@ -24,6 +24,7 @@ object NavbarUtil {
 
     private var navItems = mapOf(
         "Home" to R.id.homeFragment,
+        "Browser" to R.id.browserFragment,
         "History" to R.id.historyFragment,
         "Queue" to R.id.downloadQueueMainFragment,
         "Terminal" to R.id.terminalActivity,

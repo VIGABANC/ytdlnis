@@ -229,7 +229,7 @@ class MainActivity : BaseActivity() {
         navigationView?.apply {
             setupWithNavController(navController)
             //terminate button
-            menu.getItem(8).setOnMenuItemClickListener {
+            menu.findItem(R.id.terminate)?.setOnMenuItemClickListener {
                 fun terminateApp() {
                     BgUtilsPoTokenGeneratorUtil.releaseServer(context, 0)
                     finishAndRemoveTask()
