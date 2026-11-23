@@ -1,36 +1,36 @@
 <h1 align="center">
 	<img src="fastlane/metadata/android/en-US/images/icon.png" width="25%" /> <br>
-	YTDLnis
+	YTDLnis / MediaSaver
 </h1>
 
 <div align="center">
 	English
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-sq.md">Shqip</a>
+	<a href="docs/README-sq.md">Shqip</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-az.md">Azərbaycanca</a>
+	<a href="docs/README-az.md">Azərbaycanca</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-tr.md">Türkçe</a>
+	<a href="docs/README-tr.md">Türkçe</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-id.md">Indonesia</a>
+	<a href="docs/README-id.md">Indonesia</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-pt.md">Português</a>
+	<a href="docs/README-pt.md">Português</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-es.md">Español</a>
+	<a href="docs/README-es.md">Español</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-ja.md">Japanese</a>
+	<a href="docs/README-ja.md">Japanese</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-zh_CN.md">简体中文</a>
+	<a href="docs/README-zh_CN.md">简体中文</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-ro.md">Română</a>
+	<a href="docs/README-ro.md">Română</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-ar.md">العربية</a>
+	<a href="docs/README-ar.md">العربية</a>
 	&nbsp;&nbsp;| &nbsp;&nbsp;
-	<a href="https://github.com/deniscerri/ytdlnis/blob/main/docs/README-ru.md">Русский</a>
+	<a href="docs/README-ru.md">Русский</a>
 </div>
 
 <h3 align="center">
-	YTDLnis is a free and open source video/audio downloader using yt-dlp for Android 7.0 and above.
+	A powerful, free, and open-source video/audio downloader and media sniffer for Android 7.0+ (API 24-36) powered by yt-dlp, NewPipeExtractor, and AndroidX WebKit.
 </h3>
 <h4 align="center">
 	Created by Denis Çerri
@@ -53,103 +53,300 @@
 [![website](https://img.shields.io/badge/Website-orange?style=flat-square&logo=youtube)](https://ytdlnis.org)
 ![GitHub Sponsor](https://img.shields.io/github/sponsors/deniscerri?label=Sponsor&logo=GitHub)
 
-### Only the links above are the only trusted sources of YTDLnis. Everything else is not related to me.
+### Only the links above are verified sources of YTDLnis. Everything else is unofficial.
 
 </div>
 
+---
+
+## 📑 Table of Contents
+
+- [💡 Features](#-features)
+  - [⬇️ Downloading & Extraction](#️-downloading--extraction)
+  - [🌐 In-App Browser & Media Sniffing](#-in-app-browser--media-sniffing)
+  - [✂️ Post-Processing & Audio/Video Editing](#️-post-processing--audiovideo-editing)
+  - [🧑‍💻 Power User Tools & Terminal](#-power-user-tools--terminal)
+  - [🎨 Design, Personalization & UI](#-design-personalization--ui)
+- [🏗️ Technical Architecture & Stack](#️-technical-architecture--stack)
+- [📂 Codebase Structure & File-by-File Analysis](#-codebase-structure--file-by-file-analysis)
+  - [1. Application Core & Lifecycle](#1-application-core--lifecycle)
+  - [2. In-App Browser Subsystem](#2-in-app-browser-subsystem)
+  - [3. Core Engine & Package Orchestration](#3-core-engine--package-orchestration)
+  - [4. Database & Persistence Layer](#4-database--persistence-layer)
+  - [5. Background Work & Services](#5-background-work--services)
+  - [6. Extraction & Media Processing Utilities](#6-extraction--media-processing-utilities)
+  - [7. User Interface (UI) Components](#7-user-interface-ui-components)
+  - [8. Receivers & Intent Integration](#8-receivers--intent-integration)
+- [🧩 Plugin Support & External Packages](#-plugin-support--external-packages)
+- [🛠️ Building & Testing from Source](#️-building--testing-from-source)
+- [📲 Screenshots](#-screenshots)
+- [🤖 Automation & Third-Party Integration](#-automation--third-party-integration)
+  - [Package Names](#package-names)
+  - [Explicit Component Actions](#explicit-component-actions)
+  - [Intent Download Automation (Tasker / Automate / Shortcuts)](#intent-download-automation-tasker--automate--shortcuts)
+- [🔍 Signature Verification](#-signature-verification)
+- [💬 Community & Support](#-community--support)
+- [😇 Contributing & Translations](#-contributing--translations)
+- [📄 License & Trademark Notice](#-license--trademark-notice)
+- [🙏 Acknowledgements](#-acknowledgements)
+
+---
+
 ## 💡 Features
 
-### ⬇️ Downloading
-- Download audio, video or run custom yt-dlp commands on [1000+ websites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
-- Share a link to the app and download straight from the bottom card, no need to open the app
-- Quick download mode to start instantly without waiting for data to load
-- Playlists and bulk downloads: edit every item separately or bulk edit type, format, path and filename template for all of them, sort by author, duration, title or date
-- Feed a `.txt` file of links, playlists or search queries and the app processes them all
-- Queue, schedule by date and time, and run multiple downloads at the same time
-- Pause / resume, re-download failed or cancelled items with swipe gestures
-- Observe sources: watch playlists and channels and automatically download new uploads, with optional sync
-- Duplicate checking, failed data fetches are saved so you can retry them later
-- Uploads to cloud providers (e.g. Nextcloud) when your download path is an external storage provider
-- Android 16 live notifications for every running download
+### ⬇️ Downloading & Extraction
+- **Massive Site Compatibility:** Download audio, video, or run custom CLI commands across [1000+ websites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) supported by `yt-dlp` alongside `NewPipeExtractor`.
+- **System Share Sheet Integration:** Share a link from any app (YouTube, browser, social media) to trigger the interactive bottom sheet card without launching the full application.
+- **Quick Download Mode:** Instant download presets for audio or video without waiting for metadata or format trees to load.
+- **Playlists & Bulk Processing:** Edit items individually or batch-edit download type, quality format, target path, filename template, and metadata tags; sort by author, title, duration, or date.
+- **Batch Text File Import:** Process `.txt` files containing batches of URLs, playlist links, or search queries sequentially.
+- **Queue & Scheduling:** Flexible queue management with custom scheduling by date and time (`AlarmScheduler`), concurrent download limits, and automatic retry.
+- **Pause, Resume & Gestures:** Pause and resume active downloads; re-download failed or cancelled items with intuitive swipe gestures.
+- **Source Observation (`ObserveSources`):** Monitor YouTube channels, playlists, or RSS feeds in the background and automatically download newly released content with synchronization options.
+- **Duplicate & Error Resilience:** Automatic duplicate detection (`AlreadyExistsItem`), with failed metadata fetches saved for one-tap retry.
+- **Cloud & External Storage:** Full support for Android Storage Access Framework (SAF), SD cards, USB OTG, and cloud storage providers (e.g., Nextcloud).
+- **Live Notifications:** Full Android 16 progress tracking with dynamic status updates, action buttons (pause, cancel), and download speed indicators.
 
 ### 🌐 In-App Browser & Media Sniffing
-- Built-in multi-tab web browser integrated into the customizable navigation
-- Automatic Snaptube-like **detect → select → download** experience while browsing web pages
-- Multi-tier media detection monitoring DOM elements (`<video>`, `<audio>`, `<source>`), metadata (`og:video`, `og:audio`, JSON-LD `VideoObject`), and dynamic content via `MutationObserver`
-- Stream manifest parsing for **HLS (`.m3u8`)** and **DASH (`.mpd`)**, grouping quality variants without polluting lists with individual chunk segments
-- DRM protection detection (Widevine, PlayReady, CENC) with clear visual indicators and protection safeguards
-- Interactive detected media sheet supporting multi-select, select all, kind filters, and one-tap batch enqueuing into the existing download queue
-- Isolated private/incognito browsing profiles powered by `WebViewFeature.MULTI_PROFILE` with zero history persistence and separate cookie storage
-- Independent database storage (`browser_database.db`) for bookmarks, history, and per-site rules
+- **Snaptube-like Sniffing Pipeline:** Automatic **detect → select → download** workflow while browsing websites.
+- **Multi-Tab Web Browser:** Integrated directly into the navigation system with multi-tab management, active tab switching, desktop mode, and SSL security indicators.
+- **Multi-Tier Media Detector (`MediaDetector`):**
+  - Scans DOM elements (`<video>`, `<audio>`, `<source>`).
+  - Extracts OpenGraph metadata (`og:video`, `og:audio`) and Schema.org JSON-LD `VideoObject` definitions.
+  - Monitors dynamically loaded media elements via `MutationObserver`.
+  - Intercepts network stream requests in real time.
+- **Manifest Stream Parsing (`ManifestParser`):** Automatically detects and parses **HLS (`.m3u8`)** and **DASH (`.mpd`)** manifests, presenting resolutions, bitrates, and audio streams without cluttering lists with segmented chunk files (`.ts` / `.m4s`).
+- **DRM & Encryption Safeguards:** Identifies Widevine, PlayReady, and CENC encryption indicators with clear protective markers.
+- **Batch Enqueuing (`BrowserBatchEnqueuer`):** Interactive bottom sheet supporting multi-selection, select all, kind filters (Video, Audio, Manifests), and direct enqueue into the downloader queue.
+- **Private / Incognito Browsing:** Isolated multi-profile incognito engine powered by `WebViewFeature.MULTI_PROFILE` (`IncognitoProfileUtil`), preventing history logging, cookie leakage, and performing cold-start cleanup of stale private sessions.
+- **Dedicated Browser Database:** Separate Room database (`browser_database.db`) storing user bookmarks, history, and per-site configurations (desktop mode, custom user agents).
 
-### ✂️ Editing your files
-- Cut videos by timestamps or chapters with unlimited cuts, and optionally merge the cuts into one file
-- Crop videos right from the download card
-- Split items into separate files by chapters
-- Remove or mark SponsorBlock segments as chapters
-- Embed subtitles, metadata, chapters and thumbnails, or edit the title and author
-- Burn subtitles into the video
-- Search synced or plain lyrics from [lrclib.net](https://lrclib.net), preview and adjust their timing, then embed them or save them as `.lrc`
-- Compatible mode to re-encode into widely supported formats
-- Filename templates with live preview, or simple subfolders by playlist, website or download type
+### ✂️ Post-Processing & Audio/Video Editing
+- **Precise Video Cutting:** Cut videos by custom timestamps or chapter markers with unlimited cut intervals, with optional merging into a single output file.
+- **Video Cropping:** Crop video frame dimensions directly from the download sheet.
+- **Chapter Splitting:** Automatically split downloaded media into individual tracks or files based on video chapters.
+- **SponsorBlock Integration:** Query the SponsorBlock API to strip sponsor segments, intros, outros, or mark them as chapters.
+- **Embedded & Burned Subtitles:** Download and embed multi-language soft subtitles or burn hard subtitles directly into the video stream.
+- **Synced Lyrics Integration:** Query synced or plain lyrics from [lrclib.net](https://lrclib.net), preview and calibrate offset timing, embed into audio ID3 tags, or export as `.lrc` files.
+- **Metadata Tagging:** Embed rich metadata (cover art, album, artist, release date, track number, synopsis, description) with customizable regex matching.
+- **Compatible Mode:** Automatic re-encoding via FFmpeg to universal formats (e.g., H.264 / AAC in MP4) for legacy devices and car audio systems.
+- **Custom Filename Templates:** Live preview templates with dynamic variables (`%(title)s`, `%(uploader)s`, `%(resolution)s`, etc.) and automated subfolder organization.
 
-### 🧑‍💻 For power users
-- Full terminal with bash, where yt-dlp, Python, pip, FFmpeg and the other bundled tools are ready to use
-- Command templates with syntax highlighting that you can back up and share
-- Cookies support: log in through the built-in browser and download private or premium content
-- Generate YouTube PO tokens with the built-in BGUtils provider or inside the app's webview
-- Choose NewPipe or yt-dlp as the data fetching extractor
-- Python with curl-cffi bundled, plus JS runtimes (QuickJS, Deno, NodeJS) for website challenges
-- Custom yt-dlp sources and automatic yt-dlp updates
-- Intents for automation with apps like Tasker
+### 🧑‍💻 Power User Tools & Terminal
+- **Integrated Linux Terminal:** Full Termux-based emulator (`terminal-view`, `terminal-emulator`) bundled with bash, Python, pip, FFmpeg, and yt-dlp.
+- **Virtual Keys Row:** Dedicated soft keyboard extension with navigation arrows, Ctrl, Alt, Tab, Esc, and custom shortcuts.
+- **Command Templates:** Build, save, test, and export customized yt-dlp CLI command templates with syntax highlighting.
+- **Cookie Management:** Log in to services through the built-in browser to capture session cookies for downloading private, age-restricted, or member-only content; supports Netscape `cookies.txt` import/export.
+- **YouTube Proof-of-Origin (PO) Token Support:**
+  - Built-in Node/BGUtils background service (`BgUtilsPoTokenGeneratorService`).
+  - Web-based WebView login challenge solver.
+  - NewPipeExtractor PO token generator integration.
+- **Alternative Extraction Engines:** Switch between `yt-dlp` and `NewPipeExtractor` as the primary metadata extraction pipeline.
+- **Pluggable JavaScript Runtimes:** QuickJS, Deno (v2.x), and NodeJS runtimes for executing complex website challenges and signature decryptions.
+- **Shizuku Support:** Privileged system operations without requiring full root access.
 
-### 🎨 App
-- Material You design with dynamic theming options and customizable bottom navigation
-- Incognito mode so no history or logs are saved
-- Download logs, search history and a detailed download history with different card layouts
-- Backup and restore almost everything, right from the welcome screen too
-- Files manager to clear caches and temporary leftovers
+### 🎨 Design, Personalization & UI
+- **Material You (Material 3):** Full dynamic Monet color palette extraction from wallpaper, AMOLED pure black theme, and customizable accent tones.
+- **Customizable Navigation:** Reorder or toggle tabs in the bottom navigation bar and navigation rail (Home, Downloads, Browser, More).
+- **Incognito & Privacy Mode:** One-tap toggle to suspend history recording, search tracking, and logging.
+- **Comprehensive Logging:** Real-time stdout/stderr log viewer for yt-dlp executions with exportable logs.
+- **Full Backup & Restore:** Complete backup and restoration (`BackupSettingsUtil`) of preferences, history, command templates, cookies, and scheduled tasks directly from settings or the first-run onboarding screen.
+- **Storage Management:** Built-in cache cleaner to purge temporary segments, download fragments, and leftover files.
 
-## 🧩 Plugin Support
-
-YTDLnis orchestrates plugins so users can freely upgrade and downgrade components such as:
-- Python
-- JS Runtimes (NodeJS, Deno, QuickJS)
-- FFmpeg
-- Aria2c
-
-You can install ytdlnis packages from this repository [ytdlnis-packages](https://github.com/deniscerri/ytdlnis-packages/) or through the updating section in the application.
-<br>For more information refer to the repo's README.
+---
 
 ## 🏗️ Technical Architecture & Stack
 
 | Component | Specification |
 |---|---|
-| **Architecture** | Multi-module Gradle (`:app`, `:common`, `:library`, `:ffmpeg`), MVVM, Clean Architecture |
-| **Android Targets** | Compile SDK `36` (Android 16), Target SDK `36`, Minimum SDK `24` (Android 7.0) |
-| **Build Toolchain** | Gradle `8.13`, Android Gradle Plugin (AGP) `8.13.2`, Kotlin `2.3.0`, KSP `2.3.4`, Java `17` |
-| **UI Framework** | Material Components `1.10.0`, ViewBinding, Navigation Component, Jetpack Compose |
-| **Engines & Web** | AndroidX WebKit `1.17.0`, decoupled `BrowserEngine` abstraction |
-| **Persistence** | Room (`YTDLnisDatabase` v29 for downloader state; isolated `BrowserDatabase` for browser state) |
-| **Flavors** | `github` (full featured), `foss` (F-Droid compatible), `izzy` (IzzyOnDroid distribution) |
+| **Application Architecture** | Single-module Android (`:app`) with MVVM, Clean Architecture, Repository Pattern, and Kotlin Coroutines/Flow |
+| **Android SDK Targets** | Compile SDK `36` (Android 16), Target SDK `36`, Minimum SDK `24` (Android 7.0) |
+| **Toolchain & Compilers** | Gradle `8.13`, Android Gradle Plugin (AGP) `8.13.2`, Kotlin `2.3.0`, KSP `2.3.4`, Java `17` |
+| **User Interface** | Material Design Components `1.10.0`, Jetpack Compose `1.10.1`, ViewBinding, Navigation Component `2.9.6` |
+| **Web & Sniffing Engine** | AndroidX WebKit `1.17.0`, decoupled `BrowserEngine` interface, multi-profile WebView |
+| **Persistence (Room ORM)** | `MediaSaverDatabase` (v29 schema, auto & manual migrations) for downloader; `BrowserDatabase` (v1) for browser data |
+| **Background Processing** | AndroidX WorkManager `2.11.0` (Coroutine Workers), Foreground Services (`DATA_SYNC`, `SPECIAL_USE`), AlarmManager |
+| **Media Playback** | AndroidX Media3 / ExoPlayer `1.9.0` (Core, DASH, HLS, RTSP, UI) |
+| **Terminal Subsystem** | Termux suite (`terminal-view`, `termux-shared`, `terminal-emulator` v0.118.3) with virtual keys |
+| **Product Flavors** | `github` (bundled packages), `foss` (F-Droid pure open-source), `izzy` (IzzyOnDroid distribution) |
+| **ABI Architectures** | Split APKs & Universal: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86` |
 
-## 🛠️ Building from Source
+---
 
-Ensure you have Android Studio (or Android SDK command-line tools) installed with JDK 17.
+## 📂 Codebase Structure & File-by-File Analysis
+
+```
+ytdlnis-1/
+├── app/                                    # Main Android Application Module
+│   ├── build.gradle                        # Application build configuration, dependencies, ABI splits & flavors
+│   ├── proguard-rules.pro                  # ProGuard / R8 code obfuscation & shrinking rules
+│   ├── schemas/                            # Room database schema JSON exports (v1 through v29)
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── AndroidManifest.xml         # Manifest with service declarations, activities, queries, and permissions
+│   │   │   ├── assets/                     # Packaged Python/yt-dlp assets, licenses, and HTML templates
+│   │   │   ├── java/com/mediasaver/app/    # Primary Kotlin & Java codebase
+│   │   │   └── res/                        # UI layouts, menus, drawables, animations, and 50+ localizations
+│   │   ├── github/                         # Flavor-specific manifest and configurations for GitHub builds
+│   │   ├── test/                           # Unit test suite (Manifest parser, private sessions, metadata, tags)
+│   │   └── androidTest/                    # Instrumented Android testing suite
+├── docs/                                   # Documentation, multi-language guides, and browser engine audit reports
+├── fastlane/                               # Fastlane metadata, store descriptions, and promotional screenshots
+├── scripts/                                # Maintenance scripts (e.g., fetch_translators.py for Weblate)
+├── build.gradle                            # Root buildscript, dependency versions, and global plugin configuration
+├── settings.gradle                         # Project definitions (Root project: MediaSaver; includes :app)
+└── gradle.properties                       # JVM memory allocations, AndroidX flags, and KSP daemon settings
+```
+
+### 1. Application Core & Lifecycle
+- `App.kt` — Application entry point initializing runtime packages, creating notification channels, setting up default SharedPreferences, applying themes (`ThemeUtil`), executing cold-start cleanup of stale private browser profiles via `IncognitoProfileUtil`, and registering observation alarms.
+- `MainActivity.kt` — Primary activity hosting the Jetpack Navigation controller (`NavHostFragment`), dynamic bottom navigation bar/rail (`NavbarUtil`), badge counters for active downloads, Shizuku binding, APK install launcher, and intent routing.
+- `ui/BaseActivity.kt` — Abstract base activity managing locale overrides, dynamic theme application, and window edge-to-edge insets.
+
+### 2. In-App Browser Subsystem
+Located in `app/src/main/java/com/mediasaver/app/browser/`:
+- **`engine/`**
+  - `BrowserEngine.kt` — Decoupled interface defining navigation states, media detection flows, loading controls, desktop mode toggles, and JavaScript evaluation.
+  - `WebViewEngineImpl.kt` — AndroidX WebKit implementation of `BrowserEngine` managing `WebViewClient`, `WebChromeClient`, incognito multi-profiles (`ProfileStore`), request interception for manifests, and DOM script injection.
+  - `BrowserTabManager.kt` — Tab manager handling tab lifecycles, active tab selection, closing, and session preservation.
+  - `IncognitoProfileUtil.kt` — Single source of truth for private browsing profile identifiers (`ytdlnis_private_` and `MediaSaver_private_`), isolation, and stale profile deletion.
+- **`detection/`**
+  - `MediaDetector.kt` — Injected JavaScript bridge (`AndroidMediaDetector`) receiving batch detections of DOM `<video>`/`<audio>`, OpenGraph tags, JSON-LD `VideoObject`s, and `MutationObserver` triggers.
+  - `ManifestParser.kt` — High-performance stream manifest parser for HLS (`.m3u8`) and DASH (`.mpd`), extracting quality variants, audio tracks, bandwidths, codecs, and DRM indicators.
+- **`download/`**
+  - `BrowserBatchEnqueuer.kt` — Bridges detected media items directly into the downloader database pipeline (`DBManager`), converting streams into configured `DownloadItem`s.
+- **`data/`**
+  - `BrowserDatabase.kt` — Room database (`browser_database.db`) maintaining bookmarks, browsing history, and site-specific rules.
+  - `BrowserDao.kt`, `BrowserBookmarkEntity.kt`, `BrowserHistoryEntity.kt`, `BrowserSiteRuleEntity.kt`, `BrowserRepository.kt` — DAOs, entities, and repository abstraction for browser persistence.
+- **`model/`**
+  - `BrowserTab.kt`, `DetectedMedia.kt`, `MediaKind.kt`, `DetectionSource.kt`, `BrowserNavigationState.kt`, `SelectionState.kt` — Data models representing tabs, sniffed media, detection origins, and selection state.
+- **`ui/`**
+  - `BrowserFragment.kt` — User interface featuring URL/search bar, navigation controls, progress indicator, desktop toggle, and detected media badge.
+  - `BrowserViewModel.kt` — ViewModel managing tab states, history/bookmarks queries, and active engine bindings.
+  - `DetectedMediaBottomSheetDialog.kt` & `DetectedMediaAdapter.kt` — Bottom sheet displaying detected media items with format tags, resolution badges, duration, checkboxes, and batch enqueue actions.
+
+### 3. Core Engine & Package Orchestration
+Located in `app/src/main/java/com/mediasaver/app/core/`:
+- `RuntimeManager.kt` — Central runtime controller managing environment variables (`PATH`, `LD_LIBRARY_PATH`, `PYTHONHOME`), binary permissions (`chmod 755`), process execution via `ProcessBuilder`, stdout/stderr stream piping, and runtime package lifecycles.
+- `YTDLUpdater.kt` — Handles automated and manual updates of the yt-dlp executable across stable, nightly, master, or custom repository channels.
+- `ZipUtils.kt` — Archive extraction utility for unpacking runtime binaries and Python environments.
+- **`packages/`**
+  - `PackageBase.kt` — Abstract base class for runtime packages, managing installation status, binary locations, and version verifications.
+  - `Python.kt` — Python 3.14 runtime bundled with `curl-cffi` for bypassing anti-bot TLS fingerprinting.
+  - `FFmpeg.kt` — FFmpeg 9.0.2 audio/video processing and multiplexing binary.
+  - `Aria2c.kt` — Multi-connection download accelerator engine.
+  - `NodeJS.kt`, `Deno.kt`, `QuickJS.kt` — JavaScript runtimes executed to solve YouTube signature cipher and token challenges.
+- **`stream/`**
+  - `StreamGobbler.kt` & `StreamProcessExtractor.kt` — Asynchronously consumes process stdout and stderr, parsing yt-dlp progress lines (percentage, speed, ETA, size) into structured updates.
+- **`models/`**
+  - `YTDLRequest.kt`, `YTDLOptions.kt`, `ExecuteResponse.kt`, `ExecuteException.kt`, `RuntimeLocation.kt` — Request specifications, CLI arguments builders, and response wrappers.
+
+### 4. Database & Persistence Layer
+Located in `app/src/main/java/com/mediasaver/app/database/`:
+- `DBManager.kt` — Room database (`MediaSaverDatabase` v29) configuring DAOs, multi-instance invalidation, and migration pipelines.
+- `Migrations.kt` — Schema migration definitions spanning 29 database revisions (handling path array formats, column additions, cookie states, and observe rules).
+- `Converters.kt` — Room type converters for Gson JSON serialization, lists, and enums.
+- **`dao/`**
+  - `DownloadDao.kt` — Queries, inserts, and paginated flows (`PagingSource`) for active and queued downloads.
+  - `HistoryDao.kt` — Completed and failed download history records with search and filter capabilities.
+  - `ObserveSourcesDao.kt` — CRUD operations for monitored channels and playlist observation rules.
+  - `CookieDao.kt` — Session cookie storage grouped by domain.
+  - `CommandTemplateDao.kt` — Custom yt-dlp command templates with regex matching rules.
+  - `LogDao.kt` — Per-item execution and debugging log storage.
+  - `SearchHistoryDao.kt`, `TerminalDao.kt`, `ResultDao.kt` — Persistence for search suggestions, terminal session history, and cached query results.
+- **`models/`**
+  - `DownloadItem.kt`, `HistoryItem.kt`, `Format.kt`, `ChapterItem.kt`, `CookieItem.kt`, `CommandTemplate.kt`, `LogItem.kt`, `ObserveSourcesItem.kt`, etc.
+
+### 5. Background Work & Services
+Located in `app/src/main/java/com/mediasaver/app/services/` and `.../work/`:
+- `DownloadService.kt` — Foreground execution service managing active downloads, CPU wakelocks, live progress notifications, and process cancellation.
+- `BgUtilsPoTokenGeneratorService.kt` — Local Node/JS service hosting the YouTube Proof-of-Origin (PO) token generator.
+- `TerminalSessionService.kt` — Bound service managing long-running terminal emulator sessions in the background.
+- `DownloadWorker.kt` & `YTDLPCoroutineWorker.kt` — WorkManager workers handling queued and background downloads with automatic retry policies.
+- `ObserveSourceWorker.kt` — Scheduled periodic worker querying channels/playlists for newly published media.
+- `UpdateCheckWorker.kt` — Periodic worker checking GitHub releases for app and yt-dlp binary updates.
+- `MoveCacheFilesWorker.kt` & `CleanUpLeftoverDownloads.kt` — Housekeeping workers transferring downloaded files to final storage destinations and cleaning temporary cache files.
+
+### 6. Extraction & Media Processing Utilities
+Located in `app/src/main/java/com/mediasaver/app/util/`:
+- **`extractors/`**
+  - `ytdlp/YTDLPUtil.kt` — Extensive yt-dlp argument assembly, format sorting, metadata JSON dump parsing, and command building.
+  - `newpipe/NewPipeUtil.kt` & `NewPipeDownloaderImpl.kt` — Native metadata extraction fallback using TeamNewPipe's `NewPipeExtractor`.
+  - `newpipe/potoken/` (`NewPipePoTokenGenerator.kt`, `PoTokenWebView.kt`, `JavascriptUtil.kt`) — Solves YouTube bot detection challenges via automated WebView scripts.
+  - `BgUtilsPoTokenGeneratorUtil.kt` — Manages communication with the local BGUtils token generator server.
+  - `LrcLibUtil.kt` — Connects to lrclib.net to search, fetch, and align synced lyrics.
+  - `YoutubeApiUtil.kt`, `GoogleApiUtil.kt`, `NetworkUtil.kt` — Network helpers, connectivity observers, and API callers.
+- **General Utilities**
+  - `FileUtil.kt` & `FormatUtil.kt` — File naming, SAF URI conversion, MIME detection, bitrate formatting, and size formatting.
+  - `NotificationUtil.kt` — Manages Android notification channels, custom remote views, and live progress indicators.
+  - `BackupSettingsUtil.kt` — Serializes and restores application settings, templates, cookies, and history to/from JSON files.
+  - `ThemeUtil.kt` & `NavbarUtil.kt` — Dynamic color palette application, navigation bar/rail visibility, and layout configuration.
+  - `AlarmScheduler.kt` & `ObserveAlarmScheduler.kt` — Exact scheduling via Android `AlarmManager`.
+  - `TemporaryFilesUtil.kt` & `ApkInstallUtil.kt` — Cache file maintenance and in-app APK installer launcher.
+
+### 7. User Interface (UI) Components
+Located in `app/src/main/java/com/mediasaver/app/ui/`:
+- **`home/`** — Search bar, URL paste detection, clipboard auto-query, format presets, and search suggestions.
+- **`downloads/`** — Active download queue, speed graph, ETA calculations, completed history list, multi-selection, and swipe-to-delete.
+- **`downloadcard/`** — Versatile bottom sheet dialogs:
+  - `DownloadBottomSheetDialog.kt` — Format selection, audio/video stream picker, subtitle track selector, and template preview.
+  - `DownloadMultipleBottomSheetDialog.kt` & `ConfigureDownloadBottomSheetDialog.kt` — Batch item configuration.
+  - `CutVideoBottomSheetDialog.kt` — Visual timestamp range slider for cutting videos.
+  - `ObserveSourcesBottomSheetDialog.kt` — Configuration sheet for subscribing to channel/playlist updates.
+- **`more/`**
+  - `terminal/` (`TerminalActivity.kt`, `TerminalFragment.kt`, `VirtualKeysView.kt`) — Full-screen terminal emulator with custom virtual keys.
+  - `cookies/` (`CookiesFragment.kt`) — Cookie extractor, web login session recorder, and Netscape format editor.
+  - `settings/` — Categorized preference fragments (General, Downloading, Processing, Folder, Updating, Advanced).
+- **`welcome/`** (`WelcomeActivity.kt`) — First-run onboarding setup wizard requesting permissions, configuring storage, extracting runtimes, and restoring backups.
+
+### 8. Receivers & Intent Integration
+Located in `app/src/main/java/com/mediasaver/app/receiver/`:
+- `ShareActivity.kt` — Handles incoming `ACTION_SEND` and `ACTION_SEND_MULTIPLE` intents from other applications.
+- `QuickDownloadActivity.kt` — Headless activity executing downloads immediately based on user defaults without presenting UI.
+- `NotificationActionReceiver.kt`, `PauseDownloadNotificationReceiver.kt`, `CancelDownloadNotificationReceiver.kt` — Handles user interactions with notification buttons.
+- `ObserveBootReceiver.kt`, `ScheduleAlarmReceiver.kt`, `ObserveSourceAlarmReceiver.kt` — Reschedules alarms and observation workers upon device reboot.
+
+---
+
+## 🧩 Plugin Support & External Packages
+
+YTDLnis and MediaSaver support dynamically loadable runtime packages, allowing users to upgrade, downgrade, or swap components independently of the main APK:
+- **Python:** Python runtime bundled with `curl-cffi`
+- **FFmpeg:** Modern media multiplexer and transcode engine
+- **Aria2c:** High-performance multi-connection download utility
+- **JS Runtimes:** NodeJS, Deno, and QuickJS engines
+
+Package updates can be installed from the official repository [ytdlnis-packages](https://github.com/deniscerri/ytdlnis-packages/) or managed directly within the application under **Settings → Updating → Packages**.
+
+---
+
+## 🛠️ Building & Testing from Source
+
+### Prerequisites
+- Android Studio Ladybug / Meerkat or Android SDK Command-Line Tools
+- Java Development Kit (JDK) 17
+- Android SDK Platforms 24 through 36
+
+### Build Commands
 
 ```bash
 # Clone the repository
-git clone https://github.com/VIGABANC/ytdlnis.git
+git clone https://github.com/deniscerri/ytdlnis.git
 cd ytdlnis
 
 # Build specific flavors (Debug APKs)
-./gradlew :app:assembleGithubDebug
-./gradlew :app:assembleFossDebug
-./gradlew :app:assembleIzzyDebug
+./gradlew :app:assembleGithubDebug   # Full flavor with bundled binaries
+./gradlew :app:assembleFossDebug     # F-Droid compatible open-source build
+./gradlew :app:assembleIzzyDebug     # IzzyOnDroid release variant
 
-# Run unit test suite
+# Build Release APKs (requires signing configuration in keystore.properties)
+./gradlew :app:assembleGithubRelease
+
+# Run the complete unit test suite
 ./gradlew :app:testGithubDebugUnitTest
 ```
+
+---
 
 ## 📲 Screenshots
 
@@ -169,32 +366,44 @@ cd ytdlnis
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/13.png" width="90%" />
 </div>
 
-## 💬 Contact
+---
 
-Join our [Discord](https://discord.gg/WW3KYWxAPm) or [Telegram channel](https://t.me/ytdlnis) for announcements, discussion and releases.
+## 🤖 Automation & Third-Party Integration
 
-## 😇 Contributing
+### Package Names
+The application namespace and ID is `com.mediasaver.app` (with backward compatibility for `com.deniscerri.ytdl`).
 
-Please read the [contributing](CONTRIBUTING.MD) section if you would like to contribute.
+### Explicit Component Actions
+The following intent filter actions are exported for third-party launcher or automation integration:
+- `com.mediasaver.app.SettingsActivity` (formerly `ytdlnis.settings.SettingsActivity`)
+- `com.mediasaver.app.TerminalActivity` (formerly `ytdlnis.TerminalActivity`)
+- `com.mediasaver.app.WebViewActivity` (formerly `ytdlnis.WebViewActivity`)
+- `com.mediasaver.app.PoTokenWebViewLoginActivity` (formerly `ytdlnis.PoTokenWebViewLoginActivity`)
+- `com.mediasaver.app.ResumeActivity` (formerly `ytdlnis.ResumeActivity`)
 
-## 📝 Help translate on Weblate
-<a href="https://hosted.weblate.org/engage/ytdlnis/">
-<img src="https://hosted.weblate.org/widgets/ytdlnis/-/strings/open-graph.png" alt="Translation status" />
-</a>
+### Intent Download Automation (Tasker / Automate / Shortcuts)
+You can trigger downloads programmatically without user intervention using Android intents.
 
+**Intent Parameters:**
+- `TYPE`: `audio` | `video` | `command`
+- `BACKGROUND`: `true` | `false` (When set to `true`, starts downloading directly in background without opening bottom sheet cards)
+- `android.intent.extra.TEXT`: Target URL string
 
-<a href="https://hosted.weblate.org/engage/ytdlnis/">
-<img src="https://hosted.weblate.org/widgets/ytdlnis/-/multi-auto.svg" alt="Translation status" />
-</a>
+#### Tasker Configuration Example (Background Audio Download):
+1. **Action:** `android.intent.action.SEND`
+2. **Category:** `Default`
+3. **MIME Type:** `text/*`
+4. **Extra:** `android.intent.extra.TEXT:<TARGET_URL>`
+5. **Extra:** `TYPE:audio`
+6. **Extra:** `BACKGROUND:true`
+7. **Package:** `com.mediasaver.app` (or `com.deniscerri.ytdl`)
 
-## 🔑 Connect with third-party apps using the package name
+---
 
-The app's package name is "com.deniscerri.ytdl".
+## 🔍 Signature Verification
 
-## 🔍 Verify application signature
+Official builds are signed with the following certificate fingerprint. If the fingerprint does not match, your package has been modified by an unauthorized distributor:
 
-The app should contain the signature below. The github workflow action uses it, and the releases are based on it to make it a reproducible build.
-If the signature is different, your third party distributor has modified the application. Please use the app with the original signature.
 ```
 Signer #1 certificate DN: CN=Denis Cerri, OU=Personal, O=Personal, L=Albania, ST=Albania, C=AL
 Signer #1 certificate SHA-256 digest: 263645cb5272eb290759fe1f59149ae24df6ce171e9f6666eead981d3fc64c95
@@ -202,44 +411,63 @@ Signer #1 certificate SHA-1 digest: 2fec9c2fcef68d29a60857e185c795fec5f56fb6
 Signer #1 certificate MD5 digest: 429d0c6315d2f99650f66cc44cf5a794
 ```
 
+---
 
-## 🤖 Connect with third-party apps using intents
+## 💬 Community & Support
 
-You can use intents to push commands to the app to run downloads without user interaction.
-Accepted variables:
+Join the community for news, updates, and troubleshooting:
+- [Discord Server](https://discord.gg/WW3KYWxAPm)
+- [Telegram Discussion Group](https://t.me/ytdlnis)
+- [Telegram Announcements Channel](https://t.me/ytdlnis_updates)
 
-<b>TYPE</b> -> it can be: audio,video,command <br/>
-<b>BACKGROUND</b> -> it can be: true,false. If its true the app won't show the download card no matter what and run the download in the background <br/>
+---
 
-### An example of downloading an audio item in the background with Tasker
-1. Create Send Intent task
-2. Action: android.intent.action.SEND
-3. Cat: Default
-4. Mime Type: text/*
-5. Extra: android.intent.extra.TEXT:url (instead of "url" write the URL of the video you want to download)
-6. Extra: TYPE:audio
-7. Extra: BACKGROUND:true
+## 😇 Contributing & Translations
 
-## 📄 License
+Contributions are always welcome! Please see [CONTRIBUTING.MD](CONTRIBUTING.MD) for development guidelines.
 
-[GNU GPL v3.0](https://github.com/deniscerri/ytdlnis/blob/main/LICENSE)
+Help localize YTDLnis into your language on Weblate:
 
-Except for the source code licensed under the GPLv3 license, all other parties are prohibited from using the "YTDLnis" name as a downloader app, and the same is true for its derivatives. Derivatives include but are not limited to forks and unofficial builds.
+<div align="center">
+<a href="https://hosted.weblate.org/engage/ytdlnis/">
+	<img src="https://hosted.weblate.org/widgets/ytdlnis/-/strings/open-graph.png" alt="Translation status" />
+</a>
+<br><br>
+<a href="https://hosted.weblate.org/engage/ytdlnis/">
+	<img src="https://hosted.weblate.org/widgets/ytdlnis/-/multi-auto.svg" alt="Translation status" />
+</a>
+</div>
 
-## 😁 Donate
+---
 
+## 📄 License & Trademark Notice
 
-[<img src="https://raw.githubusercontent.com/WSTxda/WSTxda/main/images/BMC.svg"
-alt='Donate with BMC'
-height="80">](https://www.buymeacoffee.com/deniscerri)
+Licensed under the **[GNU General Public License v3.0 (GPLv3)](LICENSE)**.
 
-## 🙏 Thanks
+> **Trademark Notice:**
+> Except for source code licensed under GPLv3, all third parties are strictly prohibited from using the "YTDLnis" name or branding as a downloader application, including in forks, derivative works, or unofficial binary distributions.
 
-- [decipher3114](https://github.com/decipher3114) for the app's icon
-- [dvd](https://github.com/yausername/dvd) for being an example youtubedl-android implementation
-- [seal](https://github.com/JunkFood02/Seal) for certain design elements and features I wanted to have in this app when I started developing it
-- [youtubedl-android](https://github.com/yausername/youtubedl-android) for porting yt-dlp to Android
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) and its contributors for making this tool possible. Without it this app wouldn't exist
+---
 
+## 💰 Donate
 
-and to a lot of other people, such as contributors.
+If you enjoy this project and want to support its ongoing development:
+
+<div align="center">
+<a href="https://www.buymeacoffee.com/deniscerri">
+	<img src="https://raw.githubusercontent.com/WSTxda/WSTxda/main/images/BMC.svg" alt="Donate with Buy Me a Coffee" height="70" />
+</a>
+</div>
+
+---
+
+## 🙏 Acknowledgements
+
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** and its community for maintaining the backbone extraction engine.
+- **[NewPipe / TeamNewPipe](https://github.com/TeamNewPipe/NewPipeExtractor)** for the high-speed Java/Kotlin metadata extractor.
+- **[Termux](https://github.com/termux/termux-app)** for providing the terminal emulation foundation.
+- **[youtubedl-android](https://github.com/yausername/youtubedl-android)** for pioneering yt-dlp on Android.
+- **[Seal](https://github.com/JunkFood02/Seal)** for design inspirations and UI conventions.
+- **[dvd](https://github.com/yausername/dvd)** for early Android yt-dlp implementation examples.
+- **[decipher3114](https://github.com/decipher3114)** for the application icon design.
+- **Weblate translators** and all open-source contributors who have made this project accessible worldwide.

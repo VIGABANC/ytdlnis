@@ -1,7 +1,7 @@
-package com.deniscerri.ytdl
+package com.mediasaver.app
 
-import com.deniscerri.ytdl.database.enums.DownloadType
-import com.deniscerri.ytdl.database.enums.MetadataTag
+import com.mediasaver.app.database.enums.DownloadType
+import com.mediasaver.app.database.enums.MetadataTag
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -59,13 +59,13 @@
 
     <string-array name="video_formats_values">
         <item>best</item>
-        <item>2160p_ytdlnisgeneric</item>
-        <item>1440p_ytdlnisgeneric</item>
-        <item>1080p_ytdlnisgeneric</item>
-        <item>720p_ytdlnisgeneric</item>
-        <item>480p_ytdlnisgeneric</item>
-        <item>360p_ytdlnisgeneric</item>
-        <item>240p_ytdlnisgeneric</item>
+        <item>2160p_MediaSavergeneric</item>
+        <item>1440p_MediaSavergeneric</item>
+        <item>1080p_MediaSavergeneric</item>
+        <item>720p_MediaSavergeneric</item>
+        <item>480p_MediaSavergeneric</item>
+        <item>360p_MediaSavergeneric</item>
+        <item>240p_MediaSavergeneric</item>
         <item>worst</item>
     </string-array>
 
@@ -81,11 +81,11 @@
 
     <string-array name="audio_formats_values">
         <item>ba</item>
-        <item>192kbps_ytdlnisgeneric</item>
-        <item>160kbps_ytdlnisgeneric</item>
-        <item>128kbps_ytdlnisgeneric</item>
-        <item>96kbps_ytdlnisgeneric</item>
-        <item>64kbps_ytdlnisgeneric</item>
+        <item>192kbps_MediaSavergeneric</item>
+        <item>160kbps_MediaSavergeneric</item>
+        <item>128kbps_MediaSavergeneric</item>
+        <item>96kbps_MediaSavergeneric</item>
+        <item>64kbps_MediaSavergeneric</item>
         <item>wa</item>
     </string-array>
 

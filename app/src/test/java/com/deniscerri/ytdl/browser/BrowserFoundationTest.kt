@@ -1,9 +1,9 @@
-package com.deniscerri.ytdl.browser
+package com.mediasaver.app.browser
 
-import com.deniscerri.ytdl.browser.model.DetectedMedia
-import com.deniscerri.ytdl.browser.model.MediaKind
-import com.deniscerri.ytdl.browser.model.SelectionFilters
-import com.deniscerri.ytdl.browser.model.SelectionState
+import com.mediasaver.app.browser.model.DetectedMedia
+import com.mediasaver.app.browser.model.MediaKind
+import com.mediasaver.app.browser.model.SelectionFilters
+import com.mediasaver.app.browser.model.SelectionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -78,7 +78,7 @@
     <string name="remove_duplicates">Remove duplicates</string>
     <string name="sort_by">Sorting</string>
     <item type="id" name="cancelDownload"/>
-    <string name="trendingPlaylist" translatable="false">ytdlnis-TRENDING</string>
+    <string name="trendingPlaylist" translatable="false">MediaSaver-TRENDING</string>
     <string name="remove_downloading">Cancel downloads</string>
     <string name="incognito_summary">Download without adding to history</string>
     <string name="configure_download">Adjust download</string>
@@ -590,7 +590,7 @@
         <item quantity="one">Every minute</item>
         <item quantity="other">Every %d minutes</item>
     </plurals>
-    <string name="bgutils_info">A proof-of-origin token (POT) provider for yt-dlp.\nWith it enabled, YTDLnis hosts the HTTP server that generates the POT and installs the related plugin that yt-dlp uses.</string>
+    <string name="bgutils_info">A proof-of-origin token (POT) provider for yt-dlp.\nWith it enabled, MediaSaver hosts the HTTP server that generates the POT and installs the related plugin that yt-dlp uses.</string>
     <string name="bgutils_pot_generation_script">Generation script</string>
     <string name="bgutils_pot_generation_server">HTTP server</string>
     <string name="bgutils_pot_generation_script_summary">Every yt-dlp call incurs the overhead of spawning a new js runtime process to run the script. This method is not recommended for high concurrency usage.</string>
@@ -603,7 +603,7 @@
     <string name="notset">Not set</string>
     <string name="external">External</string>
     <string name="exit">Exit</string>
-    <string name="packages_description">Packages are helper applications YTDLnis uses to help with yt-dlp commands. Some of them are already bundled, but you can install newer versions that are published without the need to update the app. The installed apk\'s replace the bundled version that the app uses.</string>
+    <string name="packages_description">Packages are helper applications MediaSaver uses to help with yt-dlp commands. Some of them are already bundled, but you can install newer versions that are published without the need to update the app. The installed apk\'s replace the bundled version that the app uses.</string>
     <string name="bgutils_pot_generation_script_info">In order to use the BgUtils POT Provider, the app needs to download Brainicism/bgutil-ytdlp-pot-provider repo from github and initiate the installation. This might take a while to finish. Proceed now?</string>
     <string name="burn_subs">Burn subtitles</string>
     <string name="check_clipboard_home_summary">Automatically detect URLs in clipboard in the home screen</string>
@@ -672,7 +672,7 @@
     <string name="download_anyway">Download anyway</string>
     <string name="write_ytdlp_terminal">Auto write yt-dlp in terminal</string>
     <string name="clear">Clear</string>
-    <string name="welcome_title">Welcome to YTDLnis</string>
+    <string name="welcome_title">Welcome to MediaSaver</string>
     <string name="welcome_subtitle">Download video and audio using yt-dlp. Let\'s get a few things set up first.</string>
     <string name="welcome_get_started">Get started</string>
     <string name="welcome_restore_backup">Restore from backup</string>
@@ -682,7 +682,7 @@
     <string name="welcome_guide_summary">The guide covers everything about the app, downloading, command templates and fixing common problems. You can open it any time from the website.</string>
     <string name="welcome_open_guide">Open guide</string>
     <string name="welcome_permissions_title">Permissions</string>
-    <string name="welcome_permissions_summary">YTDLnis works best with these. You can change them later in the settings.</string>
+    <string name="welcome_permissions_summary">MediaSaver works best with these. You can change them later in the settings.</string>
     <string name="welcome_perm_storage">Storage access</string>
     <string name="welcome_perm_storage_summary">Needed to save your downloads to the device.</string>
     <string name="welcome_perm_notifications">Notifications</string>
@@ -697,7 +697,7 @@
     <string name="welcome_perm_folders_header">Restored folders</string>
     <string name="welcome_perm_folders_summary">Your backup uses these folders, but the app lost access to them. Allow each one again, or pick a different folder to use instead.</string>
     <string name="welcome_updates_title">Updates</string>
-    <string name="welcome_updates_summary">Choose how YTDLnis stays up to date.</string>
+    <string name="welcome_updates_summary">Choose how MediaSaver stays up to date.</string>
     <string name="welcome_next">Next</string>
     <string name="welcome_finish">Finish</string>
     <string name="background">Background</string>

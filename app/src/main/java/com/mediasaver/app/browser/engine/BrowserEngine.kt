@@ -1,0 +1,28 @@
+package com.mediasaver.app.browser.engine
+
+import android.view.View
+import com.mediasaver.app.browser.model.BrowserNavigationState
+import com.mediasaver.app.browser.model.DetectedMedia
+import com.mediasaver.app.database.models.ResultItem
+import kotlinx.coroutines.flow.StateFlow
+
+interface BrowserEngine {
+    val navigationState: StateFlow<BrowserNavigationState>
+    val detectedMediaFlow: StateFlow<List<DetectedMedia>>
+    val resolvedResultsFlow: StateFlow<List<ResultItem>>
+    val isResolvingFlow: StateFlow<Boolean>
+    
+    fun getView(): View
+    fun loadUrl(url: String)
+    fun goBack()
+    fun goForward()
+    fun reload()
+    fun stopLoading()
+    fun setDesktopMode(enabled: Boolean)
+    fun evaluateJavascript(script: String, onResult: ((String?) -> Unit)? = null)
+    fun clearMedia()
+    fun addDetectedMedia(media: DetectedMedia)
+    fun resolvePage()
+    fun destroy()
+}
+

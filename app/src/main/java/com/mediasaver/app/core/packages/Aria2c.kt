@@ -1,0 +1,12 @@
+package com.mediasaver.app.core.packages
+
+object Aria2c : PackageBase() {
+    override val executableName: String get() = "aria2c"
+    override val packageFolderName: String get() = "aria2c"
+    override val bundledZipName: String get() = "libaria2c.zip.so"
+    override val canUninstall: Boolean = false
+    override val bundledVersion: String get() = "v3.1.0"
+    override val githubRepo: String  get() = "deniscerri/MediaSaver-packages"
+    override val githubPackageName: String  get() = "aria2c"
+    override val apkPackage: String get() = "com.mediasaver.app.aria2c"
+}

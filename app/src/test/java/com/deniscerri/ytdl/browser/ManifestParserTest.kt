@@ -1,6 +1,6 @@
-package com.deniscerri.ytdl.browser
+package com.mediasaver.app.browser
 
-import com.deniscerri.ytdl.browser.detection.ManifestParser
+import com.mediasaver.app.browser.detection.ManifestParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

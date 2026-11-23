@@ -1,8 +1,8 @@
-package com.deniscerri.ytdl.browser
+package com.mediasaver.app.browser
 
-import com.deniscerri.ytdl.browser.model.DetectedMedia
-import com.deniscerri.ytdl.browser.model.DetectionSource
-import com.deniscerri.ytdl.browser.model.MediaKind
+import com.mediasaver.app.browser.model.DetectedMedia
+import com.mediasaver.app.browser.model.DetectionSource
+import com.mediasaver.app.browser.model.MediaKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

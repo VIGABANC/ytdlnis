@@ -1,10 +1,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="BaseTheme" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="viewInflaterClass">com.deniscerri.ytdl.util.IncognitoViewInflater</item>
-        <item name="android:windowLightStatusBar">@android:color/transparent</item>
+        <item name="viewInflaterClass">com.mediasaver.app.util.IncognitoViewInflater</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:color">@android:color/transparent</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.Material3.MaterialAlertDialog</item>
         <item name="dialogCornerRadius">28dp</item>
         <item name="windowActionModeOverlay">true</item>
