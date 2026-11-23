@@ -153,6 +153,42 @@
         </FrameLayout>
 
         <FrameLayout
+            android:id="@+id/btnLinksContainer"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.2"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:src="@drawable/outline_link_24"
+                app:tint="?attr/colorPrimary"
+                android:contentDescription="Links" />
+
+            <TextView
+                android:id="@+id/tvLinksBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/rounded_corner"
+                android:backgroundTint="?attr/colorPrimary"
+                android:paddingHorizontal="5dp"
+                android:textColor="@android:color/white"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="12"
+                tools:visibility="visible" />
+
+        </FrameLayout>
+
+        <FrameLayout
             android:id="@+id/btnTabsContainer"
             android:layout_width="0dp"
             android:layout_height="48dp"

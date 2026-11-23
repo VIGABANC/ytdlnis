@@ -2,6 +2,7 @@ package com.mediasaver.app.browser.engine
 
 import android.view.View
 import com.mediasaver.app.browser.model.BrowserNavigationState
+import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.database.models.ResultItem
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,7 @@ interface BrowserEngine {
     val detectedMediaFlow: StateFlow<List<DetectedMedia>>
     val resolvedResultsFlow: StateFlow<List<ResultItem>>
     val isResolvingFlow: StateFlow<Boolean>
+    val detectedLinksFlow: StateFlow<List<DetectedLink>>
     
     fun getView(): View
     fun loadUrl(url: String)
@@ -23,6 +25,7 @@ interface BrowserEngine {
     fun clearMedia()
     fun addDetectedMedia(media: DetectedMedia)
     fun resolvePage()
+    fun extractLinks()
     fun destroy()
 }
 

@@ -140,6 +140,18 @@ class BrowserFragment : Fragment() {
                 }
             }
         }
+
+        // Observe detected links and update badge
+        viewLifecycleOwner.lifecycleScope.launch {
+            engine.detectedLinksFlow.collectLatest { links ->
+                if (links.isNotEmpty()) {
+                    binding.tvLinksBadge.text = links.size.toString()
+                    binding.tvLinksBadge.visibility = View.VISIBLE
+                } else {
+                    binding.tvLinksBadge.visibility = View.GONE
+                }
+            }
+        }
     }
 
     private fun setupControls() {
@@ -193,6 +205,17 @@ class BrowserFragment : Fragment() {
                 downloadCardViewModel
             )
             dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+        }
+
+        binding.btnLinksContainer.setOnClickListener {
+            val engine = browserViewModel.tabManager.getActiveEngine() ?: return@setOnClickListener
+            // Trigger a fresh link extraction
+            engine.extractLinks()
+
+            val dialog = DetectedLinksBottomSheetDialog(
+                engine.detectedLinksFlow
+            )
+            dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
         }
 
         binding.btnTabsContainer.setOnClickListener {

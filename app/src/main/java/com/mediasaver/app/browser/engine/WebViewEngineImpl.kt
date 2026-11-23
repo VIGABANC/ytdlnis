@@ -17,9 +17,11 @@ import android.webkit.WebViewClient
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.mediasaver.app.browser.detection.LinkDetector
 import com.mediasaver.app.browser.detection.ManifestParser
 import com.mediasaver.app.browser.detection.MediaDetector
 import com.mediasaver.app.browser.model.BrowserNavigationState
+import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource
 import com.mediasaver.app.browser.model.MediaKind
@@ -70,6 +72,14 @@ class WebViewEngineImpl(
     private val _isResolvingFlow = MutableStateFlow(false)
     override val isResolvingFlow: StateFlow<Boolean> = _isResolvingFlow.asStateFlow()
 
+    // Link detection
+    private val linkDetector = LinkDetector { links ->
+        _detectedLinksFlow.value = links
+    }
+
+    private val _detectedLinksFlow = MutableStateFlow<List<DetectedLink>>(emptyList())
+    override val detectedLinksFlow: StateFlow<List<DetectedLink>> = _detectedLinksFlow.asStateFlow()
+
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     init {
@@ -115,6 +125,7 @@ class WebViewEngineImpl(
         }
 
         webView.addJavascriptInterface(mediaDetector, "AndroidMediaDetector")
+        webView.addJavascriptInterface(linkDetector, "AndroidLinkDetector")
         webView.addJavascriptInterface(StartPageBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
@@ -160,6 +171,10 @@ class WebViewEngineImpl(
                     )
                 }
                 injectDetector()
+                // Extract links from the page
+                if (!BrowserStartPage.isStartPageUrl(current)) {
+                    webView.evaluateJavascript(LinkDetector.SCRIPT, null)
+                }
                 // Use shared extraction coordinator (same pipeline as Home)
                 if (BrowserStartPage.isStartPageUrl(current)) {
                     // Don't extract media from start page
@@ -220,6 +235,7 @@ class WebViewEngineImpl(
 
     override fun loadUrl(url: String) {
         clearMedia()
+        _detectedLinksFlow.value = emptyList()
         pageMediaResolver?.cancel()
         pageMediaResolver?.clearResolvedResults()
         if (BrowserStartPage.isStartPageUrl(url)) {
@@ -336,6 +352,12 @@ class WebViewEngineImpl(
         val currentUrl = navigationState.value.currentUrl
         if (!currentUrl.isBlank()) {
             pageMediaResolver?.resolvePage(currentUrl)
+        }
+    }
+
+    override fun extractLinks() {
+        webView.post {
+            webView.evaluateJavascript(LinkDetector.SCRIPT, null)
         }
     }
 
