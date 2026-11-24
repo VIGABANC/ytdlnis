@@ -139,6 +139,9 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         val searchEngine = sharedPreferences.getString("search_engine", "ytsearch")
 
         val request : YTDLRequest
+        // Declared at function scope so the finally block can delete it even if
+        // it was created inside the if-branch below.
+        var tempCookiesFile: java.io.File? = null
         if (query.contains("http")){
             if (query.isYoutubeWatchVideosURL()) {
                 request = YTDLRequest(emptyList())
@@ -157,7 +160,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             // can be scoped to the correct domain.
             val pageUrlForCookies = headers?.get("X-Page-Url")
             val cookieHeaderValue = headers?.get("Cookie")
-            val tempCookiesFile = if (cookieHeaderValue != null && pageUrlForCookies != null) {
+            tempCookiesFile = if (cookieHeaderValue != null && pageUrlForCookies != null) {
                 writeCookiesToFile(cookieHeaderValue, pageUrlForCookies)
             } else if (cookieHeaderValue != null) {
                 // Fallback: no page URL, scope to query URL's domain
@@ -208,39 +211,45 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         var postedProgress = false
         // callbacks run on the stdout reader thread inside runBlocking, which doesn't see the caller being cancelled
         val callerJob = currentCoroutineContext().job
-        RuntimeManager.getInstance().runKillable { processId ->
-        RuntimeManager.getInstance().execute(request, processId) { progress, _, line ->
-            if (!callerJob.isActive) return@execute
-            runCatching {
-                val generatedResults = parseYTDLPListResults(listOf(line))
-                if (generatedResults.isNotEmpty()) {
+        try {
+            RuntimeManager.getInstance().runKillable { processId ->
+            RuntimeManager.getInstance().execute(request, processId) { progress, _, line ->
+                if (!callerJob.isActive) return@execute
+                runCatching {
+                    val generatedResults = parseYTDLPListResults(listOf(line))
+                    if (generatedResults.isNotEmpty()) {
 
-                    generatedResults.forEach {
-                        if (!it.playlistURL.isNullOrBlank() && usePlaylistOriginalURL && query.contains("http")) {
-                            it.playlistURL = query
-                        }
-                    }
-
-                    finalResults.addAll(generatedResults)
-                    if (!postedProgress) {
-                        if (finalResults.size > 1) {
-                            runBlocking {
-                                resultsGenerated(finalResults)
+                        generatedResults.forEach {
+                            if (!it.playlistURL.isNullOrBlank() && usePlaylistOriginalURL && query.contains("http")) {
+                                it.playlistURL = query
                             }
-                            postedProgress = true
                         }
-                    }else{
-                        runBlocking {
-                            resultsGenerated(generatedResults)
+
+                        finalResults.addAll(generatedResults)
+                        if (!postedProgress) {
+                            if (finalResults.size > 1) {
+                                runBlocking {
+                                    resultsGenerated(finalResults)
+                                }
+                                postedProgress = true
+                            }
+                        }else{
+                            runBlocking {
+                                resultsGenerated(generatedResults)
+                            }
                         }
                     }
                 }
             }
-        }
-        }
+            }
 
-        currentCoroutineContext().ensureActive()
-        if (!postedProgress) resultsGenerated(finalResults)
+            currentCoroutineContext().ensureActive()
+            if (!postedProgress) resultsGenerated(finalResults)
+        } finally {
+            // Always delete the temp cookie file, whether yt-dlp succeeds, fails, or is cancelled.
+            // Leaving cookie files in cacheDir is a privacy risk.
+            if (tempCookiesFile != null && tempCookiesFile.exists()) tempCookiesFile.delete()
+        }
         return finalResults
     }
 
