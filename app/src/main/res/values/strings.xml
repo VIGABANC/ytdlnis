@@ -768,4 +768,6 @@
     <string name="filter">Filter</string>
     <string name="select_quality">Select Quality</string>
     <string name="downloads_started">Download started</string>
+    <!-- Browser strings added Phase 5 -->
+    <string name="untitled">Untitled</string>
 </resources>

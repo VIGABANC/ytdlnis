@@ -617,4 +617,6 @@
     <string name="filter">Filtrer</string>
     <string name="select_quality">Sélectionner la qualité</string>
     <string name="downloads_started">Téléchargement lancé</string>
+    <!-- Browser strings added Phase 5 -->
+    <string name="untitled">Sans titre</string>
 </resources>

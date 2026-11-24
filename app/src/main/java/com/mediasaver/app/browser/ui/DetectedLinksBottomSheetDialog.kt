@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.databinding.DialogBrowserDetectedLinksBinding
+import com.mediasaver.app.R
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.flow.StateFlow
 
@@ -70,6 +71,6 @@ class DetectedLinksBottomSheetDialog(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Link", text)
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(context, "Link copied to clipboard", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.link_copied_to_clipboard), Toast.LENGTH_SHORT).show()
     }
 }

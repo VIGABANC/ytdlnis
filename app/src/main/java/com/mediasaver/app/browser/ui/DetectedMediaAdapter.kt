@@ -105,7 +105,7 @@ class DetectedMediaAdapter(
         fun bind(item: ResultItem) {
             val error = isErrorItem(item)
 
-            binding.tvTitle.text = item.title.ifBlank { "Untitled" }
+            binding.tvTitle.text = item.title.ifBlank { binding.root.context.getString(R.string.untitled) }
             val domain = try { URI(item.url).host ?: item.website } catch (e: Exception) { item.website }
             binding.tvDomain.text = domain
 
