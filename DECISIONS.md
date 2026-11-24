@@ -62,4 +62,18 @@ Reason: Direct-file HEAD probes are outside this approved scope; use extractor-p
 ## 15. Request-level ad blocking
 Status: APPROVED
 Implementation: GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455` plus the bundled official uBlock Origin `1.76.0` WebExtension source (release commit `aa9236c`) and EasyList/EasyPrivacy. Ad blocking defaults on in balanced mode; strict mode is opt-in. Bundle the extension source rather than adding adblock-rust/JNI.
-Approved transitive dependencies from this GeckoView artifact's Gradle metadata: `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`, `androidx.annotation:annotation:1.11.0`, `androidx.annotation:annotation-experimental:1.6.0`, `androidx.collection:collection:1.7.0`, `androidx.core:core:1.19.1`, `androidx.lifecycle:lifecycle-common:2.11.0`, `androidx.lifecycle:lifecycle-process:2.11.0`, `com.google.android.gms:play-services-fido:21.3.1`, `org.yaml:snakeyaml:2.2`, and `androidx.media3:media3-common:1.11.1`, `media3-datasource:1.11.1`, `media3-decoder:1.11.1`, `media3-exoplayer:1.11.1`, `media3-exoplayer-hls:1.11.1`. The Media3 components upgrade existing app declarations from 1.9.0 and require playback regression verification.
+Approved direct dependencies from this GeckoView artifact's Gradle metadata:
+- `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`
+- `androidx.annotation:annotation:1.11.0`, `androidx.annotation:annotation-experimental:1.6.0`, `androidx.collection:collection:1.7.0`, `androidx.core:core:1.19.1`, `androidx.lifecycle:lifecycle-common:2.11.0`, `androidx.lifecycle:lifecycle-process:2.11.0`
+- `com.google.android.gms:play-services-fido:21.3.1`
+- `org.yaml:snakeyaml:2.2`
+- `androidx.media3:media3-common:1.11.1`, `androidx.media3:media3-datasource:1.11.1`, `androidx.media3:media3-decoder:1.11.1`, `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-exoplayer-hls:1.11.1`
+
+Approved additional dependencies observed in the resolved GeckoView subtree:
+- `com.google.android.gms:play-services-base:18.7.2`, `com.google.android.gms:play-services-basement:18.9.0`, `com.google.android.gms:play-services-tasks:18.3.2`
+- `androidx.exifinterface:exifinterface:1.3.6`
+- `androidx.media3:media3-container:1.11.1`, `androidx.media3:media3-database:1.11.1`, `androidx.media3:media3-extractor:1.11.1`, `androidx.media3:media3-exoplayer-dash:1.11.1`, `androidx.media3:media3-exoplayer-rtsp:1.11.1`, `androidx.media3:media3-ui:1.11.1`
+- `org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.0.20`, `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2`, `org.jspecify:jspecify:1.0.0`
+- `com.google.guava:guava:33.3.1-android`, `com.google.guava:failureaccess:1.0.2`, `com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava`, `com.google.code.findbugs:jsr305:3.0.2`, `org.checkerframework:checker-qual:3.43.0`, `com.google.errorprone:error_prone_annotations:2.41.0`, `com.google.j2objc:j2objc-annotations:3.0.0`
+
+The Media3 components upgrade existing app declarations from 1.9.0 and require playback regression verification. The complete graph is approved only at the versions captured by the `githubDebugRuntimeClasspath` report; any other artifact/version requires a new decision.
