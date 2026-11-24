@@ -246,30 +246,14 @@ class PageMediaResolver(
     }
 
     /**
-     * Add an error candidate to the resolved results.
+     * Add an error candidate to the resolved results using [CandidateMediaResult.Failure].
      *
-     * Error items are marked with id=-1 and empty formats so they cannot be downloaded.
-     * [DetectedMediaAdapter] checks [ResultItem.formats].isEmpty() and id < 0 to
-     * distinguish error items from valid results.
+     * The error item is created from the sealed failure model and guarded against conversion
+     * to download requests.
      */
     private fun addErrorCandidate(streamUrl: String, pageUrl: String, errorMessage: String) {
-        val errorItem = ResultItem(
-            id = -1,
-            url = streamUrl,
-            title = errorMessage,
-            author = pageUrl,
-            duration = "",
-            thumb = "",
-            website = "",
-            playlistTitle = "",
-            formats = emptyList(),
-            urls = "",
-            chapters = null,
-            playlistURL = "",
-            playlistIndex = null,
-            creationTime = System.currentTimeMillis() / 1000,
-            availableSubtitles = emptyList()
-        )
+        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(streamUrl, errorMessage, pageUrl)
+        val errorItem = failure.toPlaceholderResultItem()
         _resolvedResults.update { current: List<ResultItem> ->
             if (current.any { item -> item.url == streamUrl }) {
                 current

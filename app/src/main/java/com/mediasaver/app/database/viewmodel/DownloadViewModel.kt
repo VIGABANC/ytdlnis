@@ -255,6 +255,9 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
     }
 
     fun createDownloadItemFromResult(result: ResultItem?, url: String = "", givenType: DownloadType) : DownloadItem {
+        if (result != null && result.isErrorItem) {
+            throw IllegalArgumentException("Cannot convert error candidate item (${result.url}) to a download request: ${result.title}")
+        }
         val resultItem = result ?: createEmptyResultItem(url)
 
         val embedSubs = sharedPreferences.getBoolean("embed_subtitles", false)

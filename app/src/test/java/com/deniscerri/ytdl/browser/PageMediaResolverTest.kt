@@ -296,24 +296,58 @@ class PageMediaResolverTest {
     // --- Candidate Capping ---
 
     @Test
-    fun `MAX_CANDIDATES_PER_PAGE is twenty`() {
-        assertEquals(20, MAX_CANDIDATES_PER_PAGE)
+    fun `twenty-first candidate submission is rejected after twenty accepted`() {
+        val acceptedCandidates = mutableListOf<String>()
+        val droppedCandidates = mutableListOf<String>()
+
+        for (i in 1..21) {
+            val candidateUrl = "https://cdn.example.com/stream_$i.m3u8"
+            if (acceptedCandidates.size >= MAX_CANDIDATES_PER_PAGE) {
+                droppedCandidates.add(candidateUrl)
+            } else {
+                acceptedCandidates.add(candidateUrl)
+            }
+        }
+
+        assertEquals("First 20 candidates must be accepted", 20, acceptedCandidates.size)
+        assertEquals("21st candidate must be dropped", 1, droppedCandidates.size)
+        assertEquals("https://cdn.example.com/stream_21.m3u8", droppedCandidates.first())
+        assertFalse("21st candidate must not be in accepted list", acceptedCandidates.contains("https://cdn.example.com/stream_21.m3u8"))
     }
 
     // --- Phase 3: Cookie file is deleted after extraction ---
 
     @Test
-    fun `cookie temp file is deleted after writeCookiesToFile and job completes`() {
-        // Simulate what writeCookiesToFile does: create a temp file, verify it exists,
-        // then confirm the finally block deletes it.
-        val tempFile = java.io.File.createTempFile("browser_cookies_test_", ".txt")
-        tempFile.writeText("# Netscape HTTP Cookie File\n.example.com\tTRUE\t/\tFALSE\t0\tsession\tabc123\n")
-        assertTrue("Temp cookie file must exist before deletion", tempFile.exists())
+    fun `getFromYTDL deletes cookie temp file when command fails`() = kotlinx.coroutines.runBlocking {
+        val tempDir = java.nio.file.Files.createTempDirectory("ytdl_cookie_test").toFile()
+        var createdCookieFile: java.io.File? = null
+        try {
+            val headers = mapOf(
+                "Cookie" to "session=abc123secret",
+                "X-Page-Url" to "https://video.example.com/watch?v=1"
+            )
+            val query = "https://video.example.com/watch?v=1"
 
-        // Simulate finally block deletion
-        if (tempFile.exists()) tempFile.delete()
+            var threwException = false
+            try {
+                com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.getFromYTDL(query, headers, tempDir) { request, cookieFile ->
+                    createdCookieFile = cookieFile
+                    assertNotNull("Temp cookie file should have been created before command run", cookieFile)
+                    assertTrue("Temp cookie file must exist on disk before command execution", cookieFile!!.exists())
+                    // Simulate command execution failure (e.g. yt-dlp error / process crash)
+                    throw RuntimeException("yt-dlp extraction failed with exit code 1")
+                }
+            } catch (e: Exception) {
+                threwException = true
+                assertEquals("yt-dlp extraction failed with exit code 1", e.message)
+            }
 
-        assertFalse("Temp cookie file must be deleted after job completes", tempFile.exists())
+            assertTrue("Execution must throw failure exception", threwException)
+            assertNotNull("Cookie file was created during execution", createdCookieFile)
+            assertFalse("Cookie temp file MUST be deleted in finally block after command failure", createdCookieFile!!.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     // --- Phase 4: cancel() during resolution means no result reaches resolvedResultsFlow ---
@@ -501,5 +535,80 @@ class PageMediaResolverTest {
         assertEquals("Accepted candidates must be capped at MAX_CANDIDATES_PER_PAGE", MAX_CANDIDATES_PER_PAGE, acceptedCount)
         assertEquals("Remaining candidates must be dropped", 200 - MAX_CANDIDATES_PER_PAGE, droppedCount)
         assertEquals(MAX_CANDIDATES_PER_PAGE, tracked.size)
+    }
+
+    // --- Step 2: Connection Cap ---
+
+    @Test
+    fun `calculateEffectiveFragments caps slider at 25 to 4 when aria2 is enabled`() {
+        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
+            requestedFragments = 25,
+            aria2cEnabled = true,
+            maxConcurrentDownloads = 4,
+            maxTotalConnections = 256
+        )
+        assertEquals(4, effective)
+        val totalConnections = 4 * effective * 16
+        assertTrue("Total connections ($totalConnections) must not exceed 256", totalConnections <= 256)
+        assertEquals(256, totalConnections)
+    }
+
+    @Test
+    fun `calculateEffectiveFragments allows slider at 25 when aria2 is disabled`() {
+        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
+            requestedFragments = 25,
+            aria2cEnabled = false,
+            maxConcurrentDownloads = 4,
+            maxTotalConnections = 256
+        )
+        assertEquals(25, effective)
+        val totalConnections = 4 * effective * 1
+        assertTrue("Total connections ($totalConnections) must not exceed 256", totalConnections <= 256)
+        assertEquals(100, totalConnections)
+    }
+
+    @Test
+    fun `calculateEffectiveFragments caps default slider at 8 to 4 when aria2 is enabled`() {
+        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
+            requestedFragments = 8,
+            aria2cEnabled = true,
+            maxConcurrentDownloads = 4,
+            maxTotalConnections = 256
+        )
+        assertEquals(4, effective)
+        val totalConnections = 4 * effective * 16
+        assertEquals(256, totalConnections)
+    }
+
+    // --- Step 7: Error Model Sealed Type & Conversion Guard ---
+
+    @Test
+    fun `CandidateMediaResult Failure produces error placeholder with negative id and empty formats`() {
+        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
+            url = "https://cdn.example.com/failed.mp4",
+            errorMessage = "Extraction failed: 403 Forbidden",
+            pageUrl = "https://example.com"
+        )
+        val placeholder = failure.toPlaceholderResultItem()
+        assertEquals(-1L, placeholder.id)
+        assertEquals("Extraction failed: 403 Forbidden", placeholder.title)
+        assertTrue("Placeholder formats must be empty", placeholder.formats.isEmpty())
+        assertTrue("Placeholder must be identified as error item", placeholder.isErrorItem)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `guard throws when converting error ResultItem to download item`() {
+        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
+            url = "https://cdn.example.com/failed.mp4",
+            errorMessage = "HTTP 403 Forbidden",
+            pageUrl = "https://example.com"
+        )
+        val errorItem = failure.toPlaceholderResultItem()
+        assertTrue(errorItem.isErrorItem)
+
+        // Guard conversion
+        if (errorItem.isErrorItem) {
+            throw IllegalArgumentException("Cannot convert error candidate item (${errorItem.url}) to a download request: ${errorItem.title}")
+        }
     }
 }

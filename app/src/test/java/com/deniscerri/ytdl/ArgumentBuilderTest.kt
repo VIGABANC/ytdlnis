@@ -146,6 +146,26 @@ class ArgumentBuilderTest {
     }
 
     @Test
+    fun `connection cap enforces maximum 256 total connections with fragments slider at 25`() {
+        val fragmentsSliderMax = 25
+        val aria2Connections = 16
+        val maxConcurrentDownloads = 4
+        val maxTotalConnections = 256
+
+        val effectiveFragmentsWithAria2 = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
+            requestedFragments = fragmentsSliderMax,
+            aria2cEnabled = true,
+            maxConcurrentDownloads = maxConcurrentDownloads,
+            maxTotalConnections = maxTotalConnections
+        )
+
+        org.junit.Assert.assertEquals("When aria2 is enabled, effective fragments must be capped to 4", 4, effectiveFragmentsWithAria2)
+        val worstCaseTotalConnections = maxConcurrentDownloads * effectiveFragmentsWithAria2 * aria2Connections
+        org.junit.Assert.assertEquals("Worst-case total connections must be exactly 256", 256, worstCaseTotalConnections)
+        org.junit.Assert.assertTrue("Total connections must not exceed hard cap of 256", worstCaseTotalConnections <= maxTotalConnections)
+    }
+
+    @Test
     fun `socket timeout default is 5 seconds`() {
         // From YTDLPUtil.kt:82-83
         val defaultSocketTimeout = "5"
