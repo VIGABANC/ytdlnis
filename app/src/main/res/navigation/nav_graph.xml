@@ -23,7 +23,11 @@
         android:id="@+id/browserFragment"
         android:name="com.mediasaver.app.browser.ui.BrowserFragment"
         android:label="@string/browser"
-        tools:layout="@layout/fragment_browser" />
+        tools:layout="@layout/fragment_browser" >
+        <action
+            android:id="@+id/action_browserFragment_to_downloadMultipleBottomSheetDialog2"
+            app:destination="@id/downloadMultipleBottomSheetDialog2" />
+    </fragment>
     <fragment
         android:id="@+id/homeFragment"
         android:name="com.mediasaver.app.ui.home.HomeFragment"

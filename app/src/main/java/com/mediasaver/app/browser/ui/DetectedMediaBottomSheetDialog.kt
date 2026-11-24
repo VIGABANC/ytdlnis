@@ -5,9 +5,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
@@ -19,12 +18,10 @@ import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.databinding.DialogBrowserDetectedMediaBinding
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Snaptube-style bottom sheet showing ALL detectable media on the current browser page.
@@ -40,11 +37,13 @@ import kotlinx.coroutines.withContext
  *
  * Features:
  * - X dismiss header + title
- * - "Tout sélectionner" toggle row with circular yellow checkmark
- * - Scrollable media list with thumbnails, duration badges, yellow checkboxes
+ * - "Tout sélectionner" toggle row with circular checkmark
+ * - Scrollable media list with thumbnails, duration badges, checkboxes
  * - Inline format / quality selector (1080p HD, 720p HD, 360p SD, MP3 Audio)
- * - Sticky bottom vibrant yellow "Télécharger (N)" button
- * - Direct 1-tap download start with zero intermediate dialogs
+ * - Sticky bottom "Download (N)" button
+ * - Single item → routes to DownloadBottomSheetDialog (format confirmation)
+ * - Multiple items → routes to DownloadMultipleBottomSheetDialog (batch queue)
+ * - queueDownloads() is NEVER called directly from this sheet (Phase 7)
  */
 class DetectedMediaBottomSheetDialog(
     private val resolvedResultsFlow: StateFlow<List<ResultItem>>,
@@ -100,10 +99,12 @@ class DetectedMediaBottomSheetDialog(
             updateDownloadButtonAndSelectAll(selectedCount, totalCount)
         }
 
-        // Sticky download button — directly start download with selected quality and zero intermediate steps
+        // Sticky download button — routes single-select through DownloadBottomSheetDialog
+        // and multi-select through DownloadMultipleBottomSheetDialog (Phase 7 requirement).
+        // This sheet NEVER calls queueDownloads() directly.
         binding.btnDownloadSelected.setOnClickListener {
             val selected = adapter.getSelectedItems()
-                .filter { !it.isErrorItem }   // Phase 4: guard — error items must never reach the queue
+                .filter { !it.isErrorItem }   // guard — error items must never reach the queue
             if (selected.isEmpty()) return@setOnClickListener
 
             binding.btnDownloadSelected.isEnabled = false
@@ -149,22 +150,21 @@ class DetectedMediaBottomSheetDialog(
                 item
             }
 
-            viewLifecycleOwner.lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    downloadViewModel.queueDownloads(downloadItems, ignoreDuplicates = true)
-                }
-                withContext(Dispatchers.Main) {
-                    val count = downloadItems.size
-                    val msg = if (result.message.isNotBlank()) {
-                        result.message
-                    } else if (count == 1) {
-                        getString(R.string.downloads_started)
-                    } else {
-                        "$count ${getString(R.string.downloads_started).lowercase()}"
-                    }
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
-                    dismiss()
-                }
+            if (downloadItems.size == 1) {
+                // Single item: open DownloadBottomSheetDialog for format confirmation (same as Home)
+                val resultItem = selected.first()
+                downloadCardViewModel.setResultItem(resultItem)
+                downloadCardViewModel.setDownloadItem(downloadItems.first())
+                dismiss()
+                requireParentFragment().findNavController()
+                    .navigate(R.id.downloadBottomSheetDialog)
+            } else {
+                // Multi-select: insert to processing table then open DownloadMultipleBottomSheetDialog.
+                // queueDownloads() is NOT called here — the multiple sheet handles queuing.
+                downloadViewModel.insertToProcessing(downloadItems)
+                dismiss()
+                requireParentFragment().findNavController()
+                    .navigate(R.id.action_browserFragment_to_downloadMultipleBottomSheetDialog2)
             }
         }
 
