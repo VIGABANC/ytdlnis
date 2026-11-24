@@ -86,10 +86,10 @@
     <!-- 3-Dots Menu -->
     <ImageView
         android:id="@+id/btnMore"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_marginStart="8dp"
-        android:padding="6dp"
+        android:padding="12dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:src="@drawable/baseline_more_vert_24"
         app:tint="?attr/colorOnSurfaceVariant"

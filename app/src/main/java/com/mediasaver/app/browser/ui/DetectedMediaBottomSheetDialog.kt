@@ -245,6 +245,21 @@ class DetectedMediaBottomSheetDialog(
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val dialog = dialog as? com.google.android.material.bottomsheet.BottomSheetDialog ?: return
+        val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
+        val behavior = com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet)
+        val displayMetrics = resources.displayMetrics
+        val maxHeight = (displayMetrics.heightPixels * 0.75f).toInt()
+        bottomSheet.layoutParams = bottomSheet.layoutParams.apply {
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        behavior.maxHeight = maxHeight
+        behavior.peekHeight = (displayMetrics.heightPixels * 0.5f).toInt()
+        behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
+    }
+
     private fun setupQualitySelector() {
         updateQualityUI(currentQuality)
 
@@ -269,7 +284,11 @@ class DetectedMediaBottomSheetDialog(
             com.google.android.material.R.attr.colorOnSurface,
             Color.DKGRAY
         )
-        val selectedTextColor = Color.parseColor("#1A1A1A")
+        val selectedTextColor = MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorOnPrimary,
+            Color.WHITE
+        )
 
         val pills = listOf(
             Pair(binding.pillQuality1080, SelectedQuality.VIDEO_1080P),
