@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
  * Maximum number of candidate resolutions tracked per page.
  * When exceeded, new candidates are dropped to prevent resource exhaustion.
  */
-const val MAX_CANDIDATES_PER_PAGE = 50
+const val MAX_CANDIDATES_PER_PAGE = 20
 
 /**
  * Thin coordinator that wraps [ResultRepository] for browser page media extraction.
@@ -173,7 +173,8 @@ class PageMediaResolver(
         // Cap candidates to prevent resource exhaustion
         val totalTracked = resolvedCandidateUrls.size + candidateJobs.size
         if (totalTracked >= MAX_CANDIDATES_PER_PAGE) {
-            Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl")
+            val dropped = totalTracked - MAX_CANDIDATES_PER_PAGE + 1
+            Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl [dropped so far: $dropped]")
             return
         }
 

@@ -9,7 +9,9 @@ The Browser tab post-detection pipeline has been unified with the Home tab pipel
 2. **DRM blocking**: `isProtected=true` candidates are blocked from resolution and shown as "Protected (DRM)" error items.
 3. **Error items non-downloadable**: Error items use `id=-1` and empty formats. `DetectedMediaAdapter.isErrorItem()` detects them; they are dimmed, non-clickable, and blocked from `DownloadViewModel`.
 4. **Threading**: `resolveCandidate()` documented as launching on `Dispatchers.IO + SupervisorJob()`. Null `pageMediaResolver` logs a warning instead of dropping silently.
-5. **Candidate capping**: Limited to `MAX_CANDIDATES_PER_PAGE = 50`. In-flight resolutions cancelled on navigation via existing `cancel()` and `clearResolvedResults()`.
+5. **Candidate capping**: Limited to `MAX_CANDIDATES_PER_PAGE = 20` (aligned with spec, capped with dropped-count logging). In-flight resolutions cancelled on navigation via existing `cancel()` and `clearResolvedResults()`.
+6. **Privacy & Cookies**: Temporary Netscape cookie files are strictly deleted in a `finally` block whether extraction succeeds, fails, or is cancelled.
+7. **Long-press Interaction**: Floating bubble long-press is explicitly wired to `DetectedLinksBottomSheetDialog` as per browser spec.
 
 ## Grep Inventory (Before Changes)
 
@@ -38,7 +40,7 @@ The Browser tab post-detection pipeline has been unified with the Home tab pipel
 |---|---|
 | `browser/engine/BrowserEngine.kt` | **Restored** `detectedMediaFlow` and `addDetectedMedia()` in interface |
 | `browser/engine/WebViewEngineImpl.kt` | **Restored** `_detectedMediaFlow`, `mediaDetector` callback, `checkAndInterceptMedia()`, `addDetectedMedia()`, `clearMedia()`, `AndroidMediaDetector` JS interface, network interception in `shouldInterceptRequest`. `addDetectedMedia()` passes `isProtected` and `headers` to `resolveCandidate()`. Null `pageMediaResolver` logs warning. |
-| `browser/resolve/PageMediaResolver.kt` | Added `resolveCandidate(streamUrl, pageUrl, isProtected, headers)` with DRM blocking, request headers, candidate capping (50), error items, threading docs. Added `MAX_CANDIDATES_PER_PAGE` constant. |
+| `browser/resolve/PageMediaResolver.kt` | Added `resolveCandidate(streamUrl, pageUrl, isProtected, headers)` with DRM blocking, request headers, candidate capping (20), error items, threading docs. Added `MAX_CANDIDATES_PER_PAGE` constant (20). |
 | `browser/ui/DetectedMediaAdapter.kt` | Added `isErrorItem()` check. Error items are dimmed, non-clickable, not passed to DownloadViewModel. |
 | `browser/ui/DetectedMediaBottomSheetDialog.kt` | Added guard in `openFormatSelection()` to block error items from reaching DownloadViewModel. |
 | `database/repository/ResultRepository.kt` | Added optional `headers: Map<String, String>?` to `getResultsFromSource()` and `getFromYTDLP()`. Fixed `getFromYTDL` calls in `getYoutubePlaylist` and `getYoutubeChannel`. |
@@ -109,7 +111,7 @@ Post-Detection (Shared with Home)
 
 6. **Request headers**: `resolveCandidate()` passes Referer (page URL) and optional WebView headers (User-Agent, cookies) to yt-dlp via `--add-header`. Home callers pass null (default parameter).
 
-7. **Candidate capping**: Maximum 50 candidates per page to prevent resource exhaustion.
+7. **Candidate capping**: Maximum 20 candidates per page to prevent resource exhaustion, logging dropped counts.
 
 8. **Threading**: `resolveCandidate()` launches on `Dispatchers.IO + SupervisorJob()`, safe from any caller thread including WebView's background thread.
 

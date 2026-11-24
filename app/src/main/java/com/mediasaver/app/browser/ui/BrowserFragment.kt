@@ -238,24 +238,19 @@ class BrowserFragment : Fragment() {
             // If on start page, do nothing (no valid URL to scan)
         }
 
-        // Long-press: same selection sheet (no longer separate links dialog)
+        // Long-press: open the detected links list (DOM-sniffed links only, no yt-dlp scan).
+        // Spec: long-press → DetectedLinksBottomSheetDialog.
         bubble.onLongPressListener = {
             val engine = browserViewModel.tabManager.getActiveEngine()
             val currentUrl = engine?.navigationState?.value?.currentUrl
             if (engine != null && currentUrl != null &&
                 currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
 
-                engine.resolvePage()
+                // Trigger DOM link extraction so the sheet has data immediately.
                 engine.extractLinks()
 
-                val dialog = DetectedMediaBottomSheetDialog(
-                    engine.resolvedResultsFlow,
-                    engine.detectedLinksFlow,
-                    engine.isResolvingFlow,
-                    downloadViewModel,
-                    downloadCardViewModel
-                )
-                dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+                val dialog = DetectedLinksBottomSheetDialog(engine.detectedLinksFlow)
+                dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
             }
         }
 

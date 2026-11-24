@@ -103,6 +103,7 @@ class DetectedMediaBottomSheetDialog(
         // Sticky download button — directly start download with selected quality and zero intermediate steps
         binding.btnDownloadSelected.setOnClickListener {
             val selected = adapter.getSelectedItems()
+                .filter { !it.isErrorItem }   // Phase 4: guard — error items must never reach the queue
             if (selected.isEmpty()) return@setOnClickListener
 
             binding.btnDownloadSelected.isEnabled = false
