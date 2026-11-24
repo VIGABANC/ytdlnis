@@ -44,3 +44,7 @@ Status: KEEP
 ## 12. applicationId
 Status: CHANGE
 Note: The README says the ID is com.mediasaver.app. Users on the old ID won't upgrade in place.
+
+## 13. Browser metadata accuracy
+Status: BLOCKED
+Reason: No item 13 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
