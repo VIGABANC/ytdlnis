@@ -340,9 +340,12 @@ object RuntimeManager {
      */
     private fun destroyProcessTree(process: Process) {
         val pid = process.pidOrNull()
-        if (pid != null) {
+        val myPid = android.os.Process.myPid()
+        if (pid != null && pid != myPid) {
             descendantPids(pid).forEach { child ->
-                runCatching { android.os.Process.killProcess(child) }
+                if (child != myPid) {
+                    runCatching { android.os.Process.killProcess(child) }
+                }
             }
         }
         process.destroy()
@@ -444,9 +447,13 @@ object RuntimeManager {
         }
 
         if (request.buildCommand().contains("libaria2c.so")) {
+            // Optimize aria2c with segmentation, resume, and minimum split size
+            // -x: connections per server, -s: split connections, -k: minimum split size (1MB)
+            // -c: continue/resume interrupted downloads
+            // --no-conf: ignore user's aria2.conf to prevent conflicts
             request.addOption(
                 "--external-downloader-args",
-                "aria2c:--ca-certificate=$ENV_SSL_CERT_FILE"
+                "aria2c:-x16 -s16 -k1M -c --no-conf --ca-certificate=$ENV_SSL_CERT_FILE"
             )
         }
 

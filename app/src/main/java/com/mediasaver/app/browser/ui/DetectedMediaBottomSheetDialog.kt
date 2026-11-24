@@ -1,36 +1,67 @@
 package com.mediasaver.app.browser.ui
 
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.color.MaterialColors
+import com.mediasaver.app.R
+import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.database.enums.DownloadType
+import com.mediasaver.app.database.models.Format
 import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.databinding.DialogBrowserDetectedMediaBinding
-import com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Bottom sheet showing media detected on the current browser page.
+ * Snaptube-style bottom sheet showing ALL detectable media on the current browser page.
  *
- * Uses only server-side extraction (yt-dlp/NewPipe via ResultRepository),
- * the same pipeline as the Home screen. Observes the results flow and shows
- * a loading indicator while extraction is in progress. Clicking an item opens
- * the format selection dialog for downloading.
+ * Data sources — merged into one unified list:
+ *  1. [resolvedResultsFlow] — yt-dlp / NewPipe server-side extracted ResultItems (rich: title,
+ *     thumbnail, formats). These are preferred and shown first.
+ *  2. [detectedLinksFlow] — DOM-sniffed link URLs extracted from page HTML. Converted to empty
+ *     ResultItems (URL only) so they appear as selectable rows. When downloaded, yt-dlp resolves
+ *     them on-the-fly exactly like Home does (same [DownloadViewModel.queueDownloads] pipeline).
+ *
+ * Deduplication: a URL present in both sources is only shown once (resolved version wins).
+ *
+ * Features:
+ * - X dismiss header + title
+ * - "Tout sélectionner" toggle row with circular yellow checkmark
+ * - Scrollable media list with thumbnails, duration badges, yellow checkboxes
+ * - Inline format / quality selector (1080p HD, 720p HD, 360p SD, MP3 Audio)
+ * - Sticky bottom vibrant yellow "Télécharger (N)" button
+ * - Direct 1-tap download start with zero intermediate dialogs
  */
 class DetectedMediaBottomSheetDialog(
     private val resolvedResultsFlow: StateFlow<List<ResultItem>>,
+    private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
     private val isResolvingFlow: StateFlow<Boolean>,
     private val downloadViewModel: DownloadViewModel,
     private val downloadCardViewModel: DownloadCardViewModel
 ) : BottomSheetDialogFragment() {
+
+    enum class SelectedQuality {
+        VIDEO_1080P,
+        VIDEO_720P,
+        VIDEO_360P,
+        AUDIO_MP3
+    }
+
+    private var currentQuality = SelectedQuality.VIDEO_720P
 
     private var _binding: DialogBrowserDetectedMediaBinding? = null
     private val binding get() = _binding!!
@@ -49,47 +80,219 @@ class DetectedMediaBottomSheetDialog(
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        adapter = DetectedMediaAdapter(
-            onItemClicked = { resultItem ->
-                openFormatSelection(resultItem)
-            }
-        )
-
+        adapter = DetectedMediaAdapter()
         binding.rvDetectedMedia.layoutManager = LinearLayoutManager(requireContext())
         binding.rvDetectedMedia.adapter = adapter
 
-        // Observe resolving state to show/hide loading indicator
-        viewLifecycleOwner.lifecycleScope.launch {
-            isResolvingFlow.collectLatest { isResolving ->
-                binding.progressBar.visibility = if (isResolving) View.VISIBLE else View.GONE
-                binding.tvEmptyMessage.visibility = if (isResolving) View.GONE else View.INVISIBLE
-                binding.tvHeaderTitle.text = if (isResolving) "Scanning page..." else ""
+        // Setup quality selector chips
+        setupQualitySelector()
+
+        // Header dismiss
+        binding.ivClose.setOnClickListener { dismiss() }
+
+        // "Tout sélectionner" toggle
+        binding.layoutSelectAll.setOnClickListener {
+            adapter.toggleSelectAll()
+        }
+
+        // Selection change → update sticky button text and select-all indicator
+        adapter.onSelectionChanged = { selectedCount, totalCount ->
+            updateDownloadButtonAndSelectAll(selectedCount, totalCount)
+        }
+
+        // Sticky download button — directly start download with selected quality and zero intermediate steps
+        binding.btnDownloadSelected.setOnClickListener {
+            val selected = adapter.getSelectedItems()
+            if (selected.isEmpty()) return@setOnClickListener
+
+            binding.btnDownloadSelected.isEnabled = false
+
+            val (downloadType, formatId, container) = when (currentQuality) {
+                SelectedQuality.VIDEO_1080P -> Triple(DownloadType.video, "1080p_MediaSavergeneric", "mp4")
+                SelectedQuality.VIDEO_720P  -> Triple(DownloadType.video, "720p_MediaSavergeneric",  "mp4")
+                SelectedQuality.VIDEO_360P  -> Triple(DownloadType.video, "360p_MediaSavergeneric",  "mp4")
+                SelectedQuality.AUDIO_MP3   -> Triple(DownloadType.audio, "best",                    "mp3")
+            }
+
+            val targetHeight = when (currentQuality) {
+                SelectedQuality.VIDEO_1080P -> 1080
+                SelectedQuality.VIDEO_720P  -> 720
+                SelectedQuality.VIDEO_360P  -> 360
+                else -> 720
+            }
+
+            val downloadItems = selected.map { resultItem ->
+                val item = downloadViewModel.createDownloadItemFromResult(
+                    result = resultItem,
+                    givenType = downloadType
+                )
+                item.type = downloadType
+                item.container = container
+
+                if (downloadType == DownloadType.audio) {
+                    val audioFormat = resultItem.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
+                        ?: Format(format_id = "best", container = "mp3", format_note = "MP3", encoding = "mp3")
+                    item.format = audioFormat
+                } else {
+                    val matchingFormat = resultItem.formats.firstOrNull { format ->
+                        (format.height == targetHeight || format.format_note.contains("${targetHeight}p", ignoreCase = true)) &&
+                        format.vcodec.isNotBlank() && format.vcodec != "none"
+                    }
+                    item.format = matchingFormat ?: Format(
+                        format_id = formatId,
+                        container = container,
+                        format_note = "${targetHeight}p",
+                        vcodec = "mp4"
+                    )
+                }
+                item
+            }
+
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    downloadViewModel.queueDownloads(downloadItems, ignoreDuplicates = true)
+                }
+                withContext(Dispatchers.Main) {
+                    val count = downloadItems.size
+                    val msg = if (result.message.isNotBlank()) {
+                        result.message
+                    } else if (count == 1) {
+                        getString(R.string.downloads_started)
+                    } else {
+                        "$count ${getString(R.string.downloads_started).lowercase()}"
+                    }
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+                    dismiss()
+                }
             }
         }
 
-        // Observe resolved results and update UI when they arrive
+        // Observe resolving state (spinner while yt-dlp is scanning)
         viewLifecycleOwner.lifecycleScope.launch {
-            resolvedResultsFlow.collectLatest { results ->
-                adapter.submitList(results)
+            isResolvingFlow.collectLatest { isResolving ->
+                binding.progressBar.visibility = if (isResolving) View.VISIBLE else View.GONE
+                if (isResolving) {
+                    binding.tvHeaderTitle.text = getString(R.string.scan_page)
+                }
+            }
+        }
 
-                val count = results.size
-                if (!isResolvingFlow.value) {
-                    binding.tvHeaderTitle.text = if (count > 0) "Found $count" else ""
+        // ── Merge both flows into a unified deduplicated list ──────────────────────────────────
+        viewLifecycleOwner.lifecycleScope.launch {
+            combine(resolvedResultsFlow, detectedLinksFlow) { resolved, links ->
+                val resolvedUrls = resolved.map { it.url }.toSet()
+
+                val linkItems = links
+                    .filter { link -> link.url !in resolvedUrls }
+                    .map { link ->
+                        ResultItem(
+                            0,
+                            link.url,
+                            link.title.ifBlank { "" },
+                            "",
+                            "",
+                            "",
+                            "",
+                            "",
+                            arrayListOf(),
+                            "",
+                            arrayListOf(),
+                            "",
+                            null,
+                            System.currentTimeMillis()
+                        )
+                    }
+
+                resolved + linkItems
+            }.collectLatest { mergedList ->
+                adapter.submitList(mergedList)
+
+                val count = mergedList.size
+                val isResolving = isResolvingFlow.value
+
+                if (!isResolving) {
+                    binding.tvHeaderTitle.text = if (count > 0) {
+                        getString(R.string.detected_media)
+                    } else {
+                        getString(R.string.scan_page)
+                    }
                     binding.tvEmptyMessage.visibility = if (count == 0) View.VISIBLE else View.GONE
                     binding.rvDetectedMedia.visibility = if (count == 0) View.GONE else View.VISIBLE
+                    binding.layoutSelectAll.visibility = if (count > 0) View.VISIBLE else View.GONE
+                    binding.layoutQualitySelection.visibility = if (count > 0) View.VISIBLE else View.GONE
+                    binding.dividerQuality.visibility = if (count > 0) View.VISIBLE else View.GONE
+                    binding.btnDownloadSelected.visibility = if (count > 0) View.VISIBLE else View.GONE
+                } else {
+                    binding.tvHeaderTitle.text = getString(R.string.scan_page)
+                    if (count > 0) {
+                        binding.tvEmptyMessage.visibility = View.GONE
+                        binding.rvDetectedMedia.visibility = View.VISIBLE
+                        binding.layoutSelectAll.visibility = View.VISIBLE
+                        binding.layoutQualitySelection.visibility = View.VISIBLE
+                        binding.dividerQuality.visibility = View.VISIBLE
+                        binding.btnDownloadSelected.visibility = View.VISIBLE
+                    } else {
+                        binding.tvEmptyMessage.visibility = View.GONE
+                        binding.rvDetectedMedia.visibility = View.GONE
+                        binding.layoutSelectAll.visibility = View.GONE
+                        binding.layoutQualitySelection.visibility = View.GONE
+                        binding.dividerQuality.visibility = View.GONE
+                        binding.btnDownloadSelected.visibility = View.GONE
+                    }
                 }
             }
         }
     }
 
-    private fun openFormatSelection(resultItem: ResultItem) {
-        downloadCardViewModel.setResultItem(resultItem)
-        downloadCardViewModel.setDownloadItem(null)
-        val dialog = DownloadBottomSheetDialog()
-        dialog.arguments = Bundle().apply {
-            putSerializable("type", DownloadType.video)
+    private fun setupQualitySelector() {
+        updateQualityUI(currentQuality)
+
+        binding.pillQuality1080.setOnClickListener {
+            updateQualityUI(SelectedQuality.VIDEO_1080P)
         }
-        dialog.show(childFragmentManager, "DownloadBottomSheetDialog")
+        binding.pillQuality720.setOnClickListener {
+            updateQualityUI(SelectedQuality.VIDEO_720P)
+        }
+        binding.pillQuality360.setOnClickListener {
+            updateQualityUI(SelectedQuality.VIDEO_360P)
+        }
+        binding.pillQualityAudio.setOnClickListener {
+            updateQualityUI(SelectedQuality.AUDIO_MP3)
+        }
+    }
+
+    private fun updateQualityUI(quality: SelectedQuality) {
+        currentQuality = quality
+        val onSurfaceColor = MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorOnSurface,
+            Color.DKGRAY
+        )
+        val selectedTextColor = Color.parseColor("#1A1A1A")
+
+        val pills = listOf(
+            Pair(binding.pillQuality1080, SelectedQuality.VIDEO_1080P),
+            Pair(binding.pillQuality720, SelectedQuality.VIDEO_720P),
+            Pair(binding.pillQuality360, SelectedQuality.VIDEO_360P),
+            Pair(binding.pillQualityAudio, SelectedQuality.AUDIO_MP3)
+        )
+
+        for ((pill, pillQuality) in pills) {
+            val isSelected = (pillQuality == quality)
+            pill.setBackgroundResource(
+                if (isSelected) R.drawable.bg_quality_pill_selected
+                else R.drawable.bg_quality_pill_unselected
+            )
+            pill.setTextColor(if (isSelected) selectedTextColor else onSurfaceColor)
+        }
+    }
+
+    private fun updateDownloadButtonAndSelectAll(selectedCount: Int, totalCount: Int) {
+        val downloadPrefix = getString(R.string.download_selected)
+        binding.btnDownloadSelected.text = "$downloadPrefix ($selectedCount)"
+        binding.btnDownloadSelected.isEnabled = selectedCount > 0
+        binding.btnDownloadSelected.alpha = if (selectedCount > 0) 1.0f else 0.5f
+        binding.ivSelectAll.isSelected = (selectedCount == totalCount && totalCount > 0)
     }
 
     override fun onDestroyView() {

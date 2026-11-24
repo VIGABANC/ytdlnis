@@ -9,15 +9,19 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.PopupMenu
 import androidx.activity.OnBackPressedCallback
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import com.mediasaver.app.R
+import com.mediasaver.app.browser.engine.BrowserEngine
 import com.mediasaver.app.browser.util.BrowserStartPage
+import com.mediasaver.app.database.enums.DownloadType
+import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.databinding.FragmentBrowserBinding
-import com.mediasaver.app.util.Extensions.isURL
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -42,7 +46,10 @@ class BrowserFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        browserViewModel = ViewModelProvider(requireActivity(), BrowserViewModel.Factory(requireContext()))[BrowserViewModel::class.java]
+        browserViewModel = ViewModelProvider(
+            requireActivity(),
+            BrowserViewModel.Factory(requireContext())
+        )[BrowserViewModel::class.java]
         downloadViewModel = ViewModelProvider(requireActivity())[DownloadViewModel::class.java]
 
         // Only create initial tab if no tabs exist yet (first launch)
@@ -58,6 +65,7 @@ class BrowserFragment : Fragment() {
             }
         }
         setupControls()
+        setupFloatingBubble()
         setupBackNavigation()
         observeTabCount()
     }
@@ -65,7 +73,12 @@ class BrowserFragment : Fragment() {
     private fun observeTabCount() {
         viewLifecycleOwner.lifecycleScope.launch {
             browserViewModel.tabManager.tabs.collectLatest { tabs ->
-                binding.tvTabCountBadge.text = tabs.size.toString()
+                if (tabs.size > 1) {
+                    binding.tvTabCountBadge.text = tabs.size.toString()
+                    binding.tvTabCountBadge.visibility = View.VISIBLE
+                } else {
+                    binding.tvTabCountBadge.visibility = View.GONE
+                }
             }
         }
     }
@@ -93,12 +106,9 @@ class BrowserFragment : Fragment() {
         observeEngine(engine, tabId)
     }
 
-    private fun observeEngine(engine: com.mediasaver.app.browser.engine.BrowserEngine, tabId: String) {
+    private fun observeEngine(engine: BrowserEngine, tabId: String) {
         viewLifecycleOwner.lifecycleScope.launch {
             engine.navigationState.collectLatest { state ->
-                binding.btnBack.isEnabled = state.canGoBack
-                binding.btnForward.isEnabled = state.canGoForward
-
                 if (state.isLoading) {
                     binding.browserProgress.visibility = View.VISIBLE
                     binding.browserProgress.progress = state.progress
@@ -129,27 +139,19 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        // Observe resolved results from server-side extraction only (same pipeline as Home)
+        // Observe resolved results and update bubble state
         viewLifecycleOwner.lifecycleScope.launch {
             engine.resolvedResultsFlow.collectLatest { resolvedResults ->
-                if (resolvedResults.isNotEmpty()) {
-                    binding.tvMediaBadge.text = resolvedResults.size.toString()
-                    binding.tvMediaBadge.visibility = View.VISIBLE
-                } else {
-                    binding.tvMediaBadge.visibility = View.GONE
-                }
+                binding.floatingDownloadBubble.setMediaCount(resolvedResults.size)
             }
         }
 
-        // Observe detected links and update badge
+        // Observe detected links and merge into bubble badge
         viewLifecycleOwner.lifecycleScope.launch {
             engine.detectedLinksFlow.collectLatest { links ->
-                if (links.isNotEmpty()) {
-                    binding.tvLinksBadge.text = links.size.toString()
-                    binding.tvLinksBadge.visibility = View.VISIBLE
-                } else {
-                    binding.tvLinksBadge.visibility = View.GONE
-                }
+                val engine = browserViewModel.tabManager.getActiveEngine()
+                val mediaCount = engine?.resolvedResultsFlow?.value?.size ?: 0
+                binding.floatingDownloadBubble.setMediaCount(mediaCount + links.size)
             }
         }
     }
@@ -171,14 +173,6 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        binding.btnBack.setOnClickListener {
-            browserViewModel.tabManager.getActiveEngine()?.goBack()
-        }
-
-        binding.btnForward.setOnClickListener {
-            browserViewModel.tabManager.getActiveEngine()?.goForward()
-        }
-
         binding.btnReload.setOnClickListener {
             val state = browserViewModel.tabManager.getActiveEngine()?.navigationState?.value
             if (state?.isLoading == true) {
@@ -188,47 +182,117 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        binding.btnHome.setOnClickListener {
-            browserViewModel.tabManager.getActiveEngine()?.loadUrl(BrowserStartPage.START_PAGE_URL)
+        // Tab count badge tap opens tab switcher
+        binding.tvTabCountBadge.setOnClickListener {
+            showOverflowMenu(it)
+        }
+    }
+
+    /**
+     * Setup the floating download bubble with all its behaviors.
+     * Aligns Browser with Home's detection & download pipeline:
+     * - Tap: opens DownloadBottomSheetDialog (same as Home) using the current page URL.
+     * - Drop: opens DownloadBottomSheetDialog (same as Home) using the dropped URL.
+     * - Long-press: opens detected links list (DOM-sniffed fallback for non-yt-dlp sites).
+     * Migration note:
+     * - Back button: Removed (system back handles navigation)
+     * - Forward button: Removed (system back handles forward via back stack)
+     * - Home button: Moved to overflow menu
+     * - Media download: Replaced by floating bubble tap → DownloadBottomSheetDialog
+     * - Links: Merged into bubble badge; long-press bubble opens links list
+     * - Tabs: Moved to URL bar trailing chip; tap opens tab switcher
+     * - Overflow menu: Accessible via tab chip tap or URL bar long-press
+     */
+    private fun setupFloatingBubble() {
+        val bubble = binding.floatingDownloadBubble
+        val downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
+
+        // Tap: ALWAYS open the unified selection sheet.
+        // Both yt-dlp resolution and DOM link extraction are triggered simultaneously.
+        // The sheet shows DOM links immediately (fast) while yt-dlp scans in the background.
+        // This mirrors Home's behaviour: any URL is a valid download target, resolved on-the-fly.
+        bubble.onDownloadClickListener = {
+            val engine = browserViewModel.tabManager.getActiveEngine()
+            val currentUrl = engine?.navigationState?.value?.currentUrl
+
+            if (engine != null && currentUrl != null &&
+                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
+
+                // Fire both detection methods at the same time:
+                // 1. yt-dlp server-side extraction (rich: formats, thumbnails)
+                // 2. DOM link extraction (fast: finds all <a href> video links on the page)
+                engine.resolvePage()
+                engine.extractLinks()
+
+                // Open the unified selection sheet backed by both flows.
+                // DOM links appear immediately; yt-dlp results merge in as they arrive.
+                val dialog = DetectedMediaBottomSheetDialog(
+                    engine.resolvedResultsFlow,
+                    engine.detectedLinksFlow,
+                    engine.isResolvingFlow,
+                    downloadViewModel,
+                    downloadCardViewModel
+                )
+                dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+            }
+            // If on start page, do nothing (no valid URL to scan)
         }
 
-        binding.btnMediaContainer.setOnClickListener {
-            val engine = browserViewModel.tabManager.getActiveEngine() ?: return@setOnClickListener
-            // Trigger a fresh extraction on demand (same pipeline as Home)
-            engine.resolvePage()
+        // Long-press: same selection sheet (no longer separate links dialog)
+        bubble.onLongPressListener = {
+            val engine = browserViewModel.tabManager.getActiveEngine()
+            val currentUrl = engine?.navigationState?.value?.currentUrl
+            if (engine != null && currentUrl != null &&
+                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
 
-            val downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
-            val dialog = DetectedMediaBottomSheetDialog(
-                engine.resolvedResultsFlow,
-                engine.isResolvingFlow,
-                downloadViewModel,
-                downloadCardViewModel
-            )
-            dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+                engine.resolvePage()
+                engine.extractLinks()
+
+                val dialog = DetectedMediaBottomSheetDialog(
+                    engine.resolvedResultsFlow,
+                    engine.detectedLinksFlow,
+                    engine.isResolvingFlow,
+                    downloadViewModel,
+                    downloadCardViewModel
+                )
+                dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+            }
         }
 
-        binding.btnLinksContainer.setOnClickListener {
-            val engine = browserViewModel.tabManager.getActiveEngine() ?: return@setOnClickListener
-            // Trigger a fresh link extraction
-            engine.extractLinks()
-
-            val dialog = DetectedLinksBottomSheetDialog(
-                engine.detectedLinksFlow
-            )
-            dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
+        // Drop handler: route to unified pipeline using the dropped URL
+        bubble.onDropListener = { url: String ->
+            if (url.isNotBlank()) {
+                // Use the unified pipeline: create ResultItem from dropped URL and navigate to
+                // DownloadBottomSheetDialog, exactly like Home does.
+                val resultItem = downloadViewModel.createEmptyResultItem(url)
+                showDownloadBottomSheet(resultItem, downloadCardViewModel)
+            }
         }
+    }
 
-        binding.btnTabsContainer.setOnClickListener {
-            val activeTabId = browserViewModel.tabManager.activeTabId.value
-            val isCurrentIncognito = browserViewModel.tabManager.tabs.value.find { it.id == activeTabId }?.isIncognito ?: false
-            val targetIncognito = isCurrentIncognito && browserViewModel.tabManager.canCreatePrivateTab()
-            val newTab = browserViewModel.tabManager.createTab("mediastart://newtab", isIncognito = targetIncognito)
-            attachEngineView(newTab.id)
-        }
+    /**
+     * Navigate to DownloadBottomSheetDialog using the same pattern as HomeFragment.
+     * This ensures Browser = Home in terms of detection and download capabilities.
+     */
+    private fun showDownloadBottomSheet(resultItem: ResultItem, downloadCardViewModel: DownloadCardViewModel) {
+        // Check if dialog is already in the back stack to avoid duplicates
+        val navController = findNavController()
+        val alreadyOpen = navController.currentBackStack.value
+            .any { it.destination.id == R.id.downloadBottomSheetDialog }
+        if (alreadyOpen) return
 
-        binding.btnMenu.setOnClickListener { v ->
-            showOverflowMenu(v)
-        }
+        // Set the result item on the shared ViewModel (same as HomeFragment)
+        downloadCardViewModel.setResultItem(resultItem)
+        downloadCardViewModel.setDownloadItem(null)
+
+        // Determine download type from preferences
+        val type = downloadViewModel.getDownloadType(DownloadType.video, resultItem.url)
+
+        // Navigate to the same dialog Home uses
+        val bundle = bundleOf(
+            "type" to type
+        )
+        navController.navigate(R.id.downloadBottomSheetDialog, bundle)
     }
 
     private fun showOverflowMenu(anchor: View) {
@@ -240,6 +304,7 @@ class BrowserFragment : Fragment() {
         }
         popup.menu.add(0, 3, 2, R.string.desktop_site)
         popup.menu.add(0, 4, 3, R.string.clear_history)
+        popup.menu.add(0, 5, 4, R.string.home)
 
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -248,8 +313,8 @@ class BrowserFragment : Fragment() {
                     attachEngineView(tab.id)
                     true
                 }
+
                 2 -> {
-                    // PROVISIONAL: Pending owner decision in ENGINE_DECISION_RECORD.md regarding fallback behavior on unsupported devices
                     if (!browserViewModel.tabManager.canCreatePrivateTab()) {
                         android.widget.Toast.makeText(
                             requireContext(),
@@ -262,16 +327,25 @@ class BrowserFragment : Fragment() {
                     }
                     true
                 }
+
                 3 -> {
                     browserViewModel.tabManager.getActiveEngine()?.setDesktopMode(true)
                     true
                 }
+
                 4 -> {
                     viewLifecycleOwner.lifecycleScope.launch {
                         browserViewModel.browserRepository.clearHistory()
                     }
                     true
                 }
+
+                5 -> {
+                    // Home action relocated from deleted toolbar
+                    browserViewModel.tabManager.getActiveEngine()?.loadUrl(BrowserStartPage.START_PAGE_URL)
+                    true
+                }
+
                 else -> false
             }
         }

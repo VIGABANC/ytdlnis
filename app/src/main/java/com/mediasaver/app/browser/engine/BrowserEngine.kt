@@ -13,7 +13,7 @@ interface BrowserEngine {
     val resolvedResultsFlow: StateFlow<List<ResultItem>>
     val isResolvingFlow: StateFlow<Boolean>
     val detectedLinksFlow: StateFlow<List<DetectedLink>>
-    
+
     fun getView(): View
     fun loadUrl(url: String)
     fun goBack()
@@ -24,7 +24,7 @@ interface BrowserEngine {
     fun evaluateJavascript(script: String, onResult: ((String?) -> Unit)? = null)
     fun clearMedia()
     fun addDetectedMedia(media: DetectedMedia)
-    fun resolvePage()
+    fun resolvePage(headers: Map<String, String>? = null)
     fun extractLinks()
     fun destroy()
 }

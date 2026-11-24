@@ -122,7 +122,7 @@ interface DownloadDao {
     @Query("SELECT id FROM downloads WHERE status in('Active','Queued', 'QueuedPaused', 'Paused')")
     fun getActiveAndQueuedDownloadIDs() : List<Long>
 
-    @Query("SELECT * FROM downloads WHERE status in('Active','Queued', 'QueuedPaused')")
+    @Query("SELECT * FROM downloads WHERE status in ('Active', 'Queued', 'QueuedPaused', 'Paused') ORDER BY CASE WHEN status='Active' THEN 0 WHEN status='Queued' THEN 1 WHEN status='Paused' THEN 2 ELSE 3 END, queueOrder, id")
     fun getActiveAndQueuedDownloads() : Flow<List<DownloadItem>>
 
     @RewriteQueriesToDropUnusedColumns

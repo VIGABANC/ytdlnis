@@ -2218,14 +2218,18 @@ object UiUtil {
         }
     }
 
-    fun handleNoResults(context: Activity, message: String, url: String? = null, continueAnyway: Boolean = false, continued: () -> Unit, closed: () -> Unit, cookieFetch: () -> Unit) {
+    fun handleNoResults(context: Activity, message: String, url: String? = null, continueAnyway: Boolean = false, continued: () -> Unit, closed: () -> Unit, cookieFetch: () -> Unit, exception: Throwable? = null) {
+        // Build a comprehensive diagnostic log for copying
+        val fullLog = buildDiagnosticLog(context, message, url, exception)
+
         val errDialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.no_results)
             .setMessage(message)
 
         errDialog.setPositiveButton(R.string.copy_log) { d:DialogInterface?, _:Int ->
             val clipboard: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setText(message)
+            clipboard.setText(fullLog)
+            Toast.makeText(context, context.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
             d?.dismiss()
         }
 
@@ -2247,6 +2251,70 @@ object UiUtil {
         }
 
         errDialog.show()
+    }
+
+    /**
+     * Build a comprehensive diagnostic log for extraction failures.
+     * Includes system info, URL, exception type, full error message, and stack trace.
+     */
+    private fun buildDiagnosticLog(context: Context, message: String, url: String?, exception: Throwable?): String {
+        val sb = StringBuilder()
+        sb.appendLine("=== YTDLnis Extraction Error Log ===")
+        sb.appendLine()
+
+        // System information
+        sb.appendLine("--- System Information ---")
+        sb.appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+        sb.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        sb.appendLine("App Version: ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "unknown"}")
+        sb.appendLine("Date: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}")
+        sb.appendLine()
+
+        // URL information
+        if (!url.isNullOrBlank()) {
+            sb.appendLine("--- URL ---")
+            sb.appendLine(url)
+            sb.appendLine()
+        }
+
+        // Error information
+        sb.appendLine("--- Error ---")
+        sb.appendLine(message)
+        sb.appendLine()
+
+        // Exception details
+        if (exception != null) {
+            sb.appendLine("--- Exception ---")
+            sb.appendLine("Type: ${exception.javaClass.name}")
+            if (exception.cause != null) {
+                sb.appendLine("Cause: ${exception.cause!!.javaClass.name}: ${exception.cause?.message}")
+            }
+            sb.appendLine()
+
+            // Full stack trace
+            sb.appendLine("--- Stack Trace ---")
+            val sw = java.io.StringWriter()
+            val pw = java.io.PrintWriter(sw)
+            exception.printStackTrace(pw)
+            sb.appendLine(sw.toString())
+
+            // Print cause stack traces too
+            var cause = exception.cause
+            var depth = 1
+            while (cause != null && cause !== exception) {
+                sb.appendLine("--- Cause ($depth) ---")
+                sb.appendLine("Type: ${cause.javaClass.name}")
+                sb.appendLine("Message: ${cause.message}")
+                sw.getBuffer().setLength(0)
+                cause.printStackTrace(pw)
+                sb.appendLine(sw.toString())
+                depth++
+                cause = cause.cause
+            }
+        }
+
+        sb.appendLine("=== End of Log ===")
+        return sb.toString()
     }
 
     fun showErrorDialog(context: Context, it: String){

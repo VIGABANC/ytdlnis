@@ -4,23 +4,17 @@
     android:width="200dp"
     android:gravity="fill_horizontal|fill_vertical"
     android:height="200dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
     <group
-        android:scaleX="2"
-        android:scaleY="2"
-        android:translateX="-54"
-        android:translateY="-54">
+        android:scaleX="1.35"
+        android:scaleY="1.35"
+        android:pivotX="512"
+        android:pivotY="512">
         <path
-            android:name="path"
-            android:pathData="M 54 28 C 54 28 64 28 68 34 C 72 40 72 52 72 52 L 72 62 C 72 62 72 74 66 78 C 60 82 54 82 54 82 C 54 82 48 82 42 78 C 36 74 36 62 36 62 L 36 52 C 36 52 36 40 40 34 C 44 28 54 28 54 28 Z"
+            android:name="arrow"
+            android:pathData="M 429,212 L 426,213 L 424,214 L 422,215 L 418,218 L 415,221 L 413,224 L 410,230 L 409,234 L 408,240 L 407,546 L 310,546 L 306,547 L 303,548 L 300,549 L 298,550 L 296,551 L 293,553 L 287,559 L 285,562 L 282,568 L 281,571 L 280,576 L 280,583 L 281,588 L 282,591 L 285,597 L 287,600 L 488,801 L 491,803 L 499,807 L 502,808 L 507,809 L 516,809 L 521,808 L 524,807 L 532,803 L 535,801 L 736,600 L 738,597 L 741,591 L 742,588 L 743,583 L 743,576 L 742,571 L 741,568 L 738,562 L 736,559 L 730,553 L 727,551 L 725,550 L 723,549 L 720,548 L 717,547 L 713,546 L 615,545 L 615,240 L 614,234 L 613,230 L 610,224 L 608,221 L 604,217 L 601,215 L 599,214 L 597,213 L 594,212 Z M 444,571 L 454,571 L 459,573 L 469,578 L 474,579 L 531,602 L 548,609 L 550,610 L 552,611 L 560,619 L 563,625 L 564,629 L 564,635 L 563,639 L 560,645 L 552,653 L 549,655 L 544,658 L 530,666 L 490,689 L 462,705 L 454,709 L 450,709 L 449,710 L 446,710 L 442,709 L 440,708 L 434,702 L 433,700 L 432,698 L 431,694 L 431,587 L 432,583 L 433,581 L 434,579 L 440,573 L 442,572 Z"
             android:fillColor="@color/icon_fg"
-            android:strokeWidth="1"
             android:fillType="evenOdd"/>
-        <path
-            android:name="play"
-            android:pathData="M 48 44 L 62 52 L 48 60 Z"
-            android:fillColor="@color/icon_bg"
-            android:strokeWidth="1"/>
     </group>
 </vector>

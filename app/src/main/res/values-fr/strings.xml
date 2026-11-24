@@ -609,4 +609,12 @@
     <string name="clear_info_json">Effacer les infojsons</string>
     <string name="internal_plugin_ffmpeg_preset">Préréglage FFmpeg du plugin interne</string>
     <string name="internal_plugin_ffmpeg_preset_summary">Réglage par défaut utilisé par FFmpeg pour les plugins internes, tels que l\'incrustation de sous-titres, etc. La modification de ce paramètre a une incidence sur la taille finale du fichier !</string>
+    <string name="detected_media">Vidéos détectées</string>
+    <string name="download_selected">Télécharger</string>
+    <string name="no_media_detected">Aucun média téléchargeable détecté sur cette page</string>
+    <string name="section_downloading">Téléchargement</string>
+    <string name="section_downloaded">Téléchargé</string>
+    <string name="filter">Filtrer</string>
+    <string name="select_quality">Sélectionner la qualité</string>
+    <string name="downloads_started">Téléchargement lancé</string>
 </resources>

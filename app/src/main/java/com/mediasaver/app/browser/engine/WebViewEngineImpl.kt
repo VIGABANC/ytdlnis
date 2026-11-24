@@ -5,6 +5,7 @@ import android.annotation.TargetApi
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.util.Log
 import android.os.Build
 import android.view.View
 import android.webkit.SslErrorHandler
@@ -12,6 +13,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ProfileStore
@@ -46,6 +48,7 @@ class WebViewEngineImpl(
     private val _navigationState = MutableStateFlow(BrowserNavigationState())
     override val navigationState: StateFlow<BrowserNavigationState> = _navigationState.asStateFlow()
 
+    // Media detection — feeds detectedMediaFlow and routes candidates through ResultRepository
     private val mediaDetector = MediaDetector { item ->
         addDetectedMedia(item)
     }
@@ -179,7 +182,14 @@ class WebViewEngineImpl(
                 if (BrowserStartPage.isStartPageUrl(current)) {
                     // Don't extract media from start page
                 } else {
-                    pageMediaResolver?.resolvePage(current)
+                    // Extract WebView cookies for yt-dlp so logged-in content works.
+                    // Incognito tabs must NOT leak cookies — preserve isolation.
+                    val pageHeaders = if (isIncognito) {
+                        null
+                    } else {
+                        extractWebViewCookies(current)
+                    }
+                    pageMediaResolver?.resolvePage(current, pageHeaders)
                 }
             }
 
@@ -348,10 +358,34 @@ class WebViewEngineImpl(
         _detectedMediaFlow.value = emptyList()
     }
 
-    override fun resolvePage() {
+    override fun addDetectedMedia(media: DetectedMedia) {
+        _detectedMediaFlow.update { current ->
+            if (current.any { it.id == media.id }) {
+                current
+            } else {
+                (current + media).takeLast(200)
+            }
+        }
+        // Route the detected candidate through ResultRepository for extraction.
+        // If pageMediaResolver is null (DB unavailable), log the candidate — never drop silently.
+        if (pageMediaResolver == null) {
+            Log.w("WebViewEngineImpl", "pageMediaResolver is null — cannot resolve candidate: ${media.streamUrl}")
+            return
+        }
+        pageMediaResolver.resolveCandidate(
+            streamUrl = media.streamUrl,
+            pageUrl = media.pageUrl,
+            isProtected = media.isProtected,
+            headers = if (media.headers.isEmpty()) null else media.headers
+        )
+    }
+
+    override fun resolvePage(headers: Map<String, String>?) {
         val currentUrl = navigationState.value.currentUrl
         if (!currentUrl.isBlank()) {
-            pageMediaResolver?.resolvePage(currentUrl)
+            // If caller didn't provide headers, extract from WebView (unless incognito)
+            val resolvedHeaders = headers ?: if (isIncognito) null else extractWebViewCookies(currentUrl)
+            pageMediaResolver?.resolvePage(currentUrl, resolvedHeaders)
         }
     }
 
@@ -361,21 +395,36 @@ class WebViewEngineImpl(
         }
     }
 
-    override fun addDetectedMedia(media: DetectedMedia) {
-        _detectedMediaFlow.update { current ->
-            if (current.any { it.id == media.id }) {
-                current
-            } else {
-                (current + media).takeLast(200)
-            }
-        }
-    }
-
     override fun destroy() {
         pageMediaResolver?.cancel()
         coroutineScope.cancel()
         webView.stopLoading()
         webView.destroy()
+    }
+
+    /**
+     * Extract cookies from the WebView for the given URL and return them as HTTP headers.
+     *
+     * This enables yt-dlp to access logged-in content (age-restricted, member-only)
+     * by passing the browser's session cookies via a Netscape cookies.txt file (--cookies),
+     * scoped to the page's registrable domain so yt-dlp sends them only to matching hosts.
+     *
+     * Returns a map with "Cookie", "User-Agent", and "X-Page-Url" headers.
+     * The "X-Page-Url" key is internal — YTDLPUtil uses it to scope cookies to the correct domain.
+     */
+    private fun extractWebViewCookies(url: String): Map<String, String>? {
+        val cookieManager = CookieManager.getInstance()
+        val cookies = cookieManager.getCookie(url)
+        val userAgent = webView.settings.userAgentString
+        val headers = mutableMapOf<String, String>()
+        if (!cookies.isNullOrBlank()) {
+            headers["Cookie"] = cookies
+        }
+        // Pass the page URL so YTDLPUtil can scope cookies to the correct domain.
+        // This is an internal key, not a real HTTP header.
+        headers["X-Page-Url"] = url
+        headers["User-Agent"] = userAgent
+        return headers
     }
 
     /**

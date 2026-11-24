@@ -12,6 +12,13 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Maximum number of candidate resolutions tracked per page.
+ * When exceeded, new candidates are dropped to prevent resource exhaustion.
+ */
+const val MAX_CANDIDATES_PER_PAGE = 50
 
 /**
  * Thin coordinator that wraps [ResultRepository] for browser page media extraction.
@@ -21,6 +28,16 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Provides debouncing (skips duplicate URLs), cancellation for in-flight extraction,
  * and a StateFlow of resolved results.
+ *
+ * Supports two modes:
+ * 1. `resolvePage(url)` — resolves an entire page URL (called on page load).
+ * 2. `resolveCandidate(streamUrl, pageUrl, ...)` — resolves an individual detected media
+ *    candidate URL (called from DOM detection, network interception, manifest parsing).
+ *
+ * Threading: [resolveCandidate] launches work on [Dispatchers.IO] via [SupervisorJob].
+ * The caller may invoke it from any thread (e.g. WebView background thread in
+ * shouldInterceptRequest). The launched coroutine is isolated: cancellation of one
+ * candidate does not affect others.
  */
 class PageMediaResolver(
     private val resultRepository: ResultRepository,
@@ -36,6 +53,10 @@ class PageMediaResolver(
     private var currentJob: Job? = null
     private var lastResolvedUrl: String? = null
 
+    // Candidate resolution tracking — capped at MAX_CANDIDATES_PER_PAGE
+    private val candidateJobs = mutableMapOf<String, Job>()
+    private val resolvedCandidateUrls = mutableSetOf<String>()
+
     /**
      * Resolve media for the given page URL using the shared extraction pipeline.
      *
@@ -43,8 +64,13 @@ class PageMediaResolver(
      * just resolved, this call is a no-op.
      *
      * Cancels any in-flight extraction for a different URL before starting.
+     *
+     * @param url the page URL to resolve
+     * @param headers optional HTTP headers to pass to yt-dlp (e.g. Referer, User-Agent, cookies).
+     *        This enables browser session cookie sync so logged-in pages (age-restricted,
+     *        member-only) can be extracted. Incognito tabs should pass null.
      */
-    fun resolvePage(url: String) {
+    fun resolvePage(url: String, headers: Map<String, String>? = null) {
         // Filter internal URLs
         if (!isExtractableUrl(url)) {
             return
@@ -67,11 +93,13 @@ class PageMediaResolver(
                 // Use the same extraction pipeline as Home.
                 // resetResults = false: don't delete Home's results
                 // addToResults = false: don't pollute the shared results table
+                // headers: pass WebView session cookies so yt-dlp can access logged-in content
                 val results = resultRepository.getResultsFromSource(
                     inputQuery = url,
                     resetResults = false,
                     addToResults = false,
-                    singleItem = false
+                    singleItem = false,
+                    headers = headers
                 )
 
                 if (isActive) {
@@ -98,6 +126,155 @@ class PageMediaResolver(
     }
 
     /**
+     * Resolve an individual detected media candidate URL through the shared extraction pipeline.
+     *
+     * Called when detection (DOM, network interception, manifest parsing) finds a media URL.
+     * De-duplicates by streamUrl: if the same candidate is already being resolved or was
+     * just resolved, this call is a no-op.
+     *
+     * DRM-protected candidates (isProtected=true) are shown as error items immediately
+     * without calling ResultRepository.
+     *
+     * The results are merged into [resolvedResults] so the bottom sheet shows all resolved
+     * candidates together.
+     *
+     * If extraction fails, a placeholder ResultItem with the error message is added so the
+     * user sees the reason. No fallback to direct download.
+     *
+     * @param streamUrl the candidate media URL to resolve
+     * @param pageUrl the page URL where the candidate was found (used as Referer)
+     * @param isProtected true if the candidate is DRM-protected (Widevine/PlayReady).
+     *        Such candidates are not resolved and shown as "Protected (DRM)".
+     * @param headers optional HTTP headers from the WebView (Referer, User-Agent, cookies).
+     *        Passed to yt-dlp via --add-header for sites that require them.
+     *
+     * Threading: launches work on [Dispatchers.IO]. Safe to call from any thread,
+     * including the WebView background thread used by shouldInterceptRequest.
+     */
+    fun resolveCandidate(
+        streamUrl: String,
+        pageUrl: String,
+        isProtected: Boolean = false,
+        headers: Map<String, String>? = null
+    ) {
+        // Filter internal URLs
+        if (!isExtractableUrl(streamUrl)) {
+            return
+        }
+
+        // De-duplicate: skip if already resolved or resolving this candidate
+        if (resolvedCandidateUrls.contains(streamUrl)) {
+            return
+        }
+        if (candidateJobs[streamUrl]?.isActive == true) {
+            return
+        }
+
+        // Cap candidates to prevent resource exhaustion
+        val totalTracked = resolvedCandidateUrls.size + candidateJobs.size
+        if (totalTracked >= MAX_CANDIDATES_PER_PAGE) {
+            Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl")
+            return
+        }
+
+        // Block DRM-protected candidates — show as error immediately
+        if (isProtected) {
+            addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
+            resolvedCandidateUrls.add(streamUrl)
+            return
+        }
+
+        resolvedCandidateUrls.add(streamUrl)
+        _isResolving.value = true
+
+        // Build request headers: always set Referer to pageUrl, add WebView headers if provided
+        val requestHeaders = mutableMapOf<String, String>()
+        requestHeaders["Referer"] = pageUrl
+        headers?.let { requestHeaders.putAll(it) }
+
+        val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+            try {
+                val results = resultRepository.getResultsFromSource(
+                    inputQuery = streamUrl,
+                    resetResults = false,
+                    addToResults = false,
+                    singleItem = false,
+                    headers = if (requestHeaders.isEmpty()) null else requestHeaders
+                )
+
+                if (isActive && results.isNotEmpty()) {
+                    // Merge results into the resolved list
+                    _resolvedResults.update { current: List<ResultItem> ->
+                        val existingUrls = current.map { item -> item.url }.toSet()
+                        val newResults = results.filter { item -> item.url !in existingUrls }
+                        if (newResults.isEmpty()) {
+                            current
+                        } else {
+                            current + newResults
+                        }
+                    }
+                    Log.d("PageMediaResolver", "Candidate $streamUrl resolved to ${results.size} items")
+                } else if (isActive && results.isEmpty()) {
+                    // Extraction returned no results — add a placeholder with error info
+                    addErrorCandidate(streamUrl, pageUrl, "No media found at this URL")
+                }
+            } catch (e: CancellationException) {
+                // Expected when navigation cancels the job
+                Log.d("PageMediaResolver", "Candidate extraction cancelled for $streamUrl")
+                throw e
+            } catch (e: Exception) {
+                if (isActive) {
+                    val message = e.message ?: "Extraction failed"
+                    Log.w("PageMediaResolver", "Candidate extraction failed for $streamUrl: $message")
+                    addErrorCandidate(streamUrl, pageUrl, message)
+                }
+            } finally {
+                candidateJobs.remove(streamUrl)
+                // Check if any jobs are still active
+                if (candidateJobs.isEmpty() && currentJob?.isActive != true) {
+                    _isResolving.value = false
+                }
+            }
+        }
+
+        candidateJobs[streamUrl] = job
+    }
+
+    /**
+     * Add an error candidate to the resolved results.
+     *
+     * Error items are marked with id=-1 and empty formats so they cannot be downloaded.
+     * [DetectedMediaAdapter] checks [ResultItem.formats].isEmpty() and id < 0 to
+     * distinguish error items from valid results.
+     */
+    private fun addErrorCandidate(streamUrl: String, pageUrl: String, errorMessage: String) {
+        val errorItem = ResultItem(
+            id = -1,
+            url = streamUrl,
+            title = errorMessage,
+            author = pageUrl,
+            duration = "",
+            thumb = "",
+            website = "",
+            playlistTitle = "",
+            formats = emptyList(),
+            urls = "",
+            chapters = null,
+            playlistURL = "",
+            playlistIndex = null,
+            creationTime = System.currentTimeMillis() / 1000,
+            availableSubtitles = emptyList()
+        )
+        _resolvedResults.update { current: List<ResultItem> ->
+            if (current.any { item -> item.url == streamUrl }) {
+                current
+            } else {
+                current + errorItem
+            }
+        }
+    }
+
+    /**
      * Get formats for a specific URL using the shared extraction pipeline.
      */
     suspend fun getFormats(url: String): List<Format> {
@@ -110,6 +287,9 @@ class PageMediaResolver(
      */
     fun cancel() {
         currentJob?.cancel()
+        candidateJobs.values.forEach { it.cancel() }
+        candidateJobs.clear()
+        resolvedCandidateUrls.clear()
         _isResolving.value = false
         lastResolvedUrl = null
     }
@@ -120,24 +300,21 @@ class PageMediaResolver(
     fun clearResolvedResults() {
         _resolvedResults.value = emptyList()
         lastResolvedUrl = null
+        resolvedCandidateUrls.clear()
+        candidateJobs.values.forEach { it.cancel() }
+        candidateJobs.clear()
+        _isResolving.value = false
     }
 
     /**
      * Check if a URL is eligible for extraction.
-     * Filters out internal URLs, direct media files, and non-HTTP URLs.
+     * Filters out internal URLs and non-HTTP URLs.
+     * Direct media files (.mp4, .m3u8, .mpd, etc.) are allowed through so yt-dlp can handle them.
      */
     private fun isExtractableUrl(url: String): Boolean {
         if (url.isBlank()) return false
         if (url.startsWith("mediastart://")) return false
         if (!url.startsWith("http://") && !url.startsWith("https://")) return false
-
-        val lower = url.lowercase()
-        // Skip direct media files
-        if (lower.contains(".mp4") || lower.contains(".m3u8") || lower.contains(".mpd") ||
-            lower.contains(".webm") || lower.contains(".mkv") || lower.contains(".mp3") ||
-            lower.contains(".m4a") || lower.contains(".ogg")) {
-            return false
-        }
 
         // Must be a valid web URL — check the base part before any hash fragment
         // because YouTube SPA URLs like https://m.youtube.com/#watch?v=... have hash fragments

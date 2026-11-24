@@ -1,0 +1,408 @@
+package com.mediasaver.app.browser.ui
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import com.google.android.material.color.MaterialColors
+import com.mediasaver.app.R
+
+/**
+ * Snaptube-style vibrant floating download bubble for the Browser tab.
+ *
+ * Features:
+ * - Draggable anywhere along screen edges with snap-to-edge (left/right)
+ * - Three visual states:
+ *   - IDLE: Neutral surface/secondary color (60% opacity), subtle breathing pulse
+ *   - MEDIA_DETECTED: Vibrant Golden Yellow (#FFCC00, 100% opacity), dark icon (#1A1A1A), bounce effect
+ *   - DRAG_HOVER: Slightly enlarged yellow circle (#FFB300) with elevated drop shadow
+ * - Top-right red badge indicating detected media count
+ * - Haptic feedback on drag start and click
+ * - Hide/show on scroll
+ */
+class FloatingDownloadBubble @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : FrameLayout(context, attrs, defStyleAttr) {
+
+    enum class BubbleState {
+        IDLE,
+        MEDIA_DETECTED,
+        DRAG_HOVER
+    }
+
+    private var currentState = BubbleState.IDLE
+    private var mediaCount = 0
+    private var isDragging = false
+    private var isHidden = false
+
+    // Dimensions
+    private val idleSize = dpToPx(56)
+    private val hoverSize = dpToPx(68)
+    private val currentSize: Int get() = if (currentState == BubbleState.DRAG_HOVER) hoverSize else idleSize
+
+    // Margins
+    private val defaultMargin = dpToPx(16)
+    private val navBarHeight = dpToPx(56)
+
+    // Drag tracking
+    private var initialX = 0f
+    private var initialY = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var dragThreshold = 0f
+
+    // Views & Paints
+    private lateinit var ivDownload: ImageView
+    private lateinit var tvBadge: TextView
+    private lateinit var bubblePaint: Paint
+
+    // Callbacks
+    var onDownloadClickListener: (() -> Unit)? = null
+    var onLongPressListener: (() -> Unit)? = null
+    var onDropListener: ((String) -> Unit)? = null
+
+    // Animations
+    private var pulseAnimation: android.animation.ValueAnimator? = null
+    private var bounceAnimation: android.animation.ValueAnimator? = null
+
+    init {
+        dragThreshold = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+
+        background = null
+        elevation = dpToPx(8).toFloat()
+
+        // Download icon - downward arrow
+        ivDownload = ImageView(context).apply {
+            setImageResource(R.drawable.baseline_download_24)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+        }
+        addView(ivDownload)
+
+        // Badge indicator
+        tvBadge = TextView(context).apply {
+            text = ""
+            visibility = GONE
+            gravity = Gravity.CENTER
+            textSize = 10f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            val badgeBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(10).toFloat()
+                setColor(Color.parseColor("#E53935")) // Vibrant Red
+            }
+            background = badgeBg
+            setPadding(dpToPx(5), dpToPx(2), dpToPx(5), dpToPx(2))
+        }
+        addView(tvBadge)
+
+        setupPaints()
+        startPulseAnimation()
+    }
+
+    private fun setupPaints() {
+        bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_OVER)
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val size = currentSize
+        super.onMeasure(
+            MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        val size = currentSize
+        val radius = size / 2f
+        val centerX = size / 2f
+        val centerY = size / 2f
+
+        when (currentState) {
+            BubbleState.IDLE -> {
+                bubblePaint.color = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurfaceVariant,
+                    Color.DKGRAY
+                )
+                bubblePaint.alpha = 153 // 60% opacity
+                ivDownload.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            }
+            BubbleState.MEDIA_DETECTED -> {
+                bubblePaint.color = Color.parseColor("#FFCC00") // Snaptube vibrant yellow
+                bubblePaint.alpha = 255 // 100% opacity
+                ivDownload.setColorFilter(Color.parseColor("#1A1A1A"), PorterDuff.Mode.SRC_IN)
+            }
+            BubbleState.DRAG_HOVER -> {
+                bubblePaint.color = Color.parseColor("#FFB300") // Slightly deeper amber-yellow
+                bubblePaint.alpha = 255 // 100% opacity
+                ivDownload.setColorFilter(Color.parseColor("#1A1A1A"), PorterDuff.Mode.SRC_IN)
+            }
+        }
+
+        canvas.drawCircle(centerX, centerY, radius, bubblePaint)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+
+        val size = currentSize
+
+        val iconSize = dpToPx(26)
+        val iconMargin = (size - iconSize) / 2
+        ivDownload.layout(
+            iconMargin, iconMargin,
+            iconMargin + iconSize, iconMargin + iconSize
+        )
+
+        if (tvBadge.visibility == VISIBLE) {
+            tvBadge.measure(
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            )
+            val badgeW = tvBadge.measuredWidth.coerceAtLeast(dpToPx(18))
+            val badgeH = tvBadge.measuredHeight.coerceAtLeast(dpToPx(18))
+            val badgeRight = size - dpToPx(2)
+            val badgeTop = dpToPx(2)
+            tvBadge.layout(
+                badgeRight - badgeW,
+                badgeTop,
+                badgeRight,
+                badgeTop + badgeH
+            )
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.rawX
+                downY = event.rawY
+                initialX = translationX
+                initialY = translationY
+                isDragging = false
+
+                postDelayed({
+                    if (!isDragging) {
+                        vibrate()
+                        currentState = BubbleState.DRAG_HOVER
+                        invalidate()
+                        requestLayout()
+                        onLongPressListener?.invoke()
+                    }
+                }, ViewConfiguration.getLongPressTimeout().toLong())
+
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - downX
+                val dy = event.rawY - downY
+
+                if (!isDragging && (Math.abs(dx) > dragThreshold || Math.abs(dy) > dragThreshold)) {
+                    isDragging = true
+                    vibrate()
+                    currentState = BubbleState.DRAG_HOVER
+                    invalidate()
+                    requestLayout()
+                }
+
+                if (isDragging) {
+                    translationX = initialX + dx
+                    translationY = initialY + dy
+                }
+
+                return true
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!isDragging) {
+                    performClick()
+                } else {
+                    snapToNearestEdge()
+                    currentState = if (mediaCount > 0) BubbleState.MEDIA_DETECTED else BubbleState.IDLE
+                    invalidate()
+                    requestLayout()
+                }
+
+                return true
+            }
+        }
+
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        vibrate()
+        onDownloadClickListener?.invoke()
+        return super.performClick()
+    }
+
+    /**
+     * Set the media count to display on the badge.
+     * Updates the bubble state to MEDIA_DETECTED if count > 0.
+     */
+    fun setMediaCount(count: Int) {
+        val previousCount = mediaCount
+        mediaCount = count
+        if (count > 0 && !isDragging) {
+            currentState = BubbleState.MEDIA_DETECTED
+            tvBadge.text = if (count > 99) "99+" else count.toString()
+            tvBadge.visibility = VISIBLE
+            if (previousCount == 0) {
+                startBounceAnimation()
+            }
+        } else if (count == 0) {
+            currentState = BubbleState.IDLE
+            tvBadge.visibility = GONE
+            stopBounceAnimation()
+            startPulseAnimation()
+        }
+        invalidate()
+        requestLayout()
+    }
+
+    fun hide() {
+        isHidden = true
+        visibility = GONE
+    }
+
+    fun show() {
+        isHidden = false
+        visibility = VISIBLE
+    }
+
+    fun isHidden(): Boolean = isHidden
+
+    private fun snapToNearestEdge() {
+        val parentView = parent as? View ?: return
+        val parentWidth = parentView.width
+        val parentHeight = parentView.height
+        if (parentWidth <= 0) return
+
+        val currentCenterX = translationX + width / 2f
+        val targetX = if (currentCenterX < parentWidth / 2f) {
+            defaultMargin.toFloat()
+        } else {
+            (parentWidth - width - defaultMargin).toFloat()
+        }
+
+        val minTop = defaultMargin.toFloat()
+        val maxTop = if (parentHeight > 0) {
+            (parentHeight - height - defaultMargin - navBarHeight).toFloat().coerceAtLeast(minTop)
+        } else {
+            translationY
+        }
+        val targetY = translationY.coerceIn(minTop, maxTop)
+
+        animate()
+            .translationX(targetX)
+            .translationY(targetY)
+            .setDuration(250)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+    }
+
+    private fun vibrate() {
+        val vibrator = context.getSystemService(Vibrator::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator?.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(40)
+        }
+    }
+
+    private fun startPulseAnimation() {
+        stopBounceAnimation()
+        pulseAnimation?.cancel()
+
+        pulseAnimation = android.animation.ValueAnimator.ofFloat(0.96f, 1.04f, 0.96f).apply {
+            duration = 2200
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.DecelerateInterpolator(0.5f)
+            addUpdateListener { animation ->
+                val value = animation.animatedValue as Float
+                scaleX = value
+                scaleY = value
+            }
+            start()
+        }
+    }
+
+    private fun startBounceAnimation() {
+        stopPulseAnimation()
+        bounceAnimation?.cancel()
+
+        bounceAnimation = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 600
+            interpolator = android.view.animation.OvershootInterpolator(2.0f)
+            addUpdateListener { animation ->
+                val fraction = animation.animatedFraction
+                val scale = if (fraction < 0.5f) {
+                    1.0f + 0.28f * (fraction / 0.5f)
+                } else {
+                    1.28f - 0.28f * ((fraction - 0.5f) / 0.5f)
+                }
+                scaleX = scale
+                scaleY = scale
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    scaleX = 1f
+                    scaleY = 1f
+                }
+            })
+            start()
+        }
+    }
+
+    private fun stopPulseAnimation() {
+        pulseAnimation?.cancel()
+        pulseAnimation = null
+        scaleX = 1f
+        scaleY = 1f
+    }
+
+    private fun stopBounceAnimation() {
+        bounceAnimation?.cancel()
+        bounceAnimation = null
+        scaleX = 1f
+        scaleY = 1f
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stopPulseAnimation()
+        stopBounceAnimation()
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            dp.toFloat(),
+            context.resources.displayMetrics
+        ).toInt()
+    }
+}

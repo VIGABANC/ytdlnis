@@ -248,10 +248,21 @@ class DownloadWorker(
 
 
                         val commandString = ytdlpUtil.parseYTDLRequestString(request)
+
+                        // Phase timing for performance benchmarking
+                        val phaseTiming = mutableMapOf<String, Long>()
+                        phaseTiming["download_start"] = System.currentTimeMillis()
+
+                        // Get yt-dlp version for log
+                        val ytdlpVersion = runCatching {
+                            RuntimeManager.getInstance().versionName(context)
+                        }.getOrNull() ?: "unknown"
+
                         val initialLogDetails = "Downloading:\n" +
                                 "Title: ${downloadItem.title}\n" +
                                 "URL: ${downloadItem.url}\n" +
                                 "Type: ${downloadItem.type}\n" +
+                                "yt-dlp version: $ytdlpVersion\n" +
                                 "Command:\n$commandString \n\n"
                         val logString = StringBuilder(initialLogDetails)
                         val logItem = LogItem(
@@ -300,6 +311,12 @@ class DownloadWorker(
                                 }
                             }
                         }.onSuccess {
+                            // Phase timing: download complete
+                            phaseTiming["download_end"] = System.currentTimeMillis()
+                            val downloadDuration = (phaseTiming["download_end"]!! - phaseTiming["download_start"]!!) / 1000.0
+                            logString.appendLine("\n=== Phase Timing ===")
+                            logString.appendLine("Download phase: ${String.format("%.1f", downloadDuration)}s")
+
                             notificationUtil.clearNotificationThrottleState(downloadItem.id.toInt())
                             resultRepo.updateDownloadItem(downloadItem)?.apply {
                                 dao.updateWithoutUpsert(this)
@@ -307,6 +324,9 @@ class DownloadWorker(
                             //val wasQuickDownloaded = resultDao.getCountInt() == 0
                             runBlocking {
                                 var finalPaths = mutableListOf<String>()
+
+                                // Phase timing: file move start
+                                phaseTiming["move_start"] = System.currentTimeMillis()
 
                                 //after move paths
                                 WorkerEventBus.post(
@@ -390,8 +410,15 @@ class DownloadWorker(
                                                 .show()
                                         }, 1000)
                                     }
-
                                 }
+
+                                // Phase timing: file move complete
+                                phaseTiming["move_end"] = System.currentTimeMillis()
+                                val moveDuration = (phaseTiming["move_end"]!! - phaseTiming["move_start"]!!) / 1000.0
+                                val totalDuration = (phaseTiming["move_end"]!! - phaseTiming["download_start"]!!) / 1000.0
+                                logString.appendLine("File move phase: ${String.format("%.1f", moveDuration)}s")
+                                logString.appendLine("Total time: ${String.format("%.1f", totalDuration)}s")
+                                logString.appendLine("=== End Phase Timing ===")
 
                                 val nonMediaExtensions = mutableListOf<String>().apply {
                                     addAll(context.getStringArray(R.array.thumbnail_containers_values))

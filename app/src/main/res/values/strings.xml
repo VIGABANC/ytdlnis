@@ -763,4 +763,9 @@
     <string name="privacy">Privacy</string>
     <string name="refresh">Refresh</string>
     <string name="forward">Forward</string>
+    <string name="section_downloading">Downloading</string>
+    <string name="section_downloaded">Downloaded</string>
+    <string name="filter">Filter</string>
+    <string name="select_quality">Select Quality</string>
+    <string name="downloads_started">Download started</string>
 </resources>

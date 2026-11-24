@@ -39,6 +39,7 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
     )
     val activeDownloads : Flow<List<DownloadItem>> = downloadDao.getActiveDownloads().distinctUntilChanged()
     val activePausedDownloads : Flow<List<DownloadItem>> = downloadDao.getActiveAndPausedDownloads().distinctUntilChanged()
+    val activeAndQueuedDownloads : Flow<List<DownloadItem>> = downloadDao.getActiveAndQueuedDownloads().distinctUntilChanged()
     val pausedDownloads : Flow<List<DownloadItem>> = downloadDao.getPausedDownloads().distinctUntilChanged()
     val queuedDownloads : Pager<Int, DownloadItemSimple> = Pager(
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),

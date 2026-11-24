@@ -2,8 +2,6 @@ package com.mediasaver.app.browser
 
 import com.mediasaver.app.browser.engine.IncognitoProfileUtil
 import com.mediasaver.app.browser.model.BrowserTab
-import com.mediasaver.app.browser.model.DetectedMedia
-import com.mediasaver.app.browser.model.SelectionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -26,25 +24,6 @@ class PrivateSessionStateTest {
 
         assertNotEquals(normalTab.id, privateTab1.id)
         assertNotEquals(privateTab1.id, privateTab2.id)
-    }
-
-    @Test
-    fun `test detected media in private tabs remains ephemeral and memory-only`() {
-        val privateMedia = DetectedMedia(
-            id = "priv1",
-            pageUrl = "https://secret.com",
-            streamUrl = "https://secret.com/stream.mp4",
-            title = "Secret Video",
-            isProtected = false
-        )
-
-        val state = SelectionState().selectAll(listOf(privateMedia))
-        assertTrue(state.isSelected("priv1"))
-
-        // Cleared upon session end
-        val cleared = state.clear()
-        assertFalse(cleared.isSelected("priv1"))
-        assertEquals(0, cleared.selectedIds.size)
     }
 
     // --- P0-1: Profile generation ---

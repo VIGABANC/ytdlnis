@@ -495,11 +495,12 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
                             },
                             closed = {
                                 dismiss()
-                            }
+                            },
+                            exception = res.errorException
                         )
                     }
 
-                    resultViewModel.uiState.update {it.copy(errorMessage  = null) }
+                    resultViewModel.uiState.update {it.copy(errorMessage  = null, errorException = null) }
                 }
             }
         }

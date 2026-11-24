@@ -225,18 +225,18 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
             }
         }else {
             var itemCounts = 0
-            ytdlpUtil.getFromYTDL(inputQuery) {
+            ytdlpUtil.getFromYTDL(inputQuery, false, { results ->
                 currentCoroutineContext().ensureActive()
                 if (addToResults) {
-                    val ids = resultDao.insertMultiple(it)
+                    val ids = resultDao.insertMultiple(results)
                     ids.forEachIndexed { index, id ->
-                        it[index].id = id
+                        results[index].id = id
                     }
                 }
-                finalResults.addAll(it)
-                itemCounts+=it.size
+                finalResults.addAll(results)
+                itemCounts+=results.size
                 itemCount.value = itemCounts
-            }
+            })
         }
 
         return finalResults
@@ -268,24 +268,24 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
             }
         }else {
             var itemCounts = 0
-            ytdlpUtil.getFromYTDL(url) {
+            ytdlpUtil.getFromYTDL(url, false, { results ->
                 currentCoroutineContext().ensureActive()
                 if (addToResults) {
-                    val ids = resultDao.insertMultiple(it)
+                    val ids = resultDao.insertMultiple(results)
                     ids.forEachIndexed { index, id ->
-                        it[index].id = id
+                        results[index].id = id
                     }
                 }
-                finalResults.addAll(it)
-                itemCounts+=it.size
+                finalResults.addAll(results)
+                itemCounts+=results.size
                 itemCount.value = itemCounts
-            }
+            })
         }
 
         return finalResults
     }
 
-    private suspend fun getFromYTDLP(inputQuery: String, resetResults: Boolean, addToResults: Boolean, singleItem: Boolean = false) : List<ResultItem> {
+    private suspend fun getFromYTDLP(inputQuery: String, resetResults: Boolean, addToResults: Boolean, singleItem: Boolean = false, headers: Map<String, String>? = null) : List<ResultItem> {
         if (resetResults) {
             deleteAll()
         }
@@ -293,7 +293,7 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
         var itemsCount = 0
         val itemsToReturn = mutableListOf<ResultItem>()
 
-        ytdlpUtil.getFromYTDL(inputQuery, singleItem) { results ->
+        ytdlpUtil.getFromYTDL(inputQuery, singleItem, { results ->
             currentCoroutineContext().ensureActive()
             if (resetResults) {
                 itemsCount += results.size
@@ -307,7 +307,7 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
                 }
             }
             itemsToReturn.addAll(results)
-        }
+        }, headers)
 
         return itemsToReturn
     }
@@ -409,7 +409,17 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
         resultDao.reorder(ids)
     }
 
-    suspend fun getResultsFromSource(inputQuery: String, resetResults: Boolean, addToResults: Boolean = true, singleItem: Boolean = false) : List<ResultItem> {
+    /**
+     * Get results from the appropriate source for the given input query.
+     *
+     * @param inputQuery URL or search query
+     * @param resetResults whether to clear existing results before fetching
+     * @param addToResults whether to insert results into the shared results table
+     * @param singleItem whether to fetch only a single item (flat playlist)
+     * @param headers optional HTTP headers to pass to yt-dlp (e.g. Referer, User-Agent, cookies).
+     *        Only used for YT_DLP source type. Home callers pass null.
+     */
+    suspend fun getResultsFromSource(inputQuery: String, resetResults: Boolean, addToResults: Boolean = true, singleItem: Boolean = false, headers: Map<String, String>? = null) : List<ResultItem> {
         return when(getQueryType(inputQuery)){
             SourceType.YOUTUBE_VIDEO -> {
                 getYoutubeVideo(inputQuery, resetResults, addToResults)
@@ -419,14 +429,14 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
             }
             SourceType.YOUTUBE_PLAYLIST -> {
                 if (singleItem){
-                    getFromYTDLP(inputQuery, resetResults, addToResults, true)
+                    getFromYTDLP(inputQuery, resetResults, addToResults, true, headers)
                 }else{
                     getYoutubePlaylist(inputQuery, resetResults, addToResults)
                 }
             }
             SourceType.YOUTUBE_CHANNEL -> {
                 if (singleItem) {
-                    getFromYTDLP(inputQuery, resetResults, addToResults, true)
+                    getFromYTDLP(inputQuery, resetResults, addToResults, true, headers)
                 }else{
                     getYoutubeChannel(inputQuery, resetResults, addToResults)
                 }
@@ -435,7 +445,7 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
                 search(inputQuery, resetResults, addToResults)
             }
             SourceType.YT_DLP -> {
-                getFromYTDLP(inputQuery, resetResults, addToResults, singleItem)
+                getFromYTDLP(inputQuery, resetResults, addToResults, singleItem, headers)
             }
         }
 

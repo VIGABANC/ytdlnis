@@ -79,6 +79,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
     val queuedDownloads : Flow<PagingData<DownloadItemSimple>>
     val activeDownloads : Flow<List<DownloadItem>>
     val activePausedDownloads : Flow<List<DownloadItem>>
+    val activeAndQueuedDownloads : Flow<List<DownloadItem>>
+    val completedHistoryDownloads : Flow<List<HistoryItem>>
     val cancelledDownloads : Flow<PagingData<DownloadItemSimple>>
     val erroredDownloads : Flow<PagingData<DownloadItemSimple>>
     val savedDownloads : Flow<PagingData<DownloadItemSimple>>
@@ -151,6 +153,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         queuedDownloads = repository.queuedDownloads.flow
         activeDownloads = repository.activeDownloads
         activePausedDownloads = repository.activePausedDownloads
+        activeAndQueuedDownloads = repository.activeAndQueuedDownloads
+        completedHistoryDownloads = historyRepository.items
         savedDownloads = repository.savedDownloads.flow
         scheduledDownloads = repository.scheduledDownloads.flow
         cancelledDownloads = repository.cancelledDownloads.flow
@@ -1174,8 +1178,16 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
     }
 
     fun cancelDownloadOnly(id : Long) {
-        RuntimeManager.getInstance().destroyProcessById(id.toString())
-        notificationUtil.cancelDownloadNotification(id.toInt())
+        try {
+            RuntimeManager.getInstance().destroyProcessById(id.toString())
+        } catch (e: Exception) {
+            Log.e("DownloadViewModel", "Error destroying process for download $id", e)
+        }
+        try {
+            notificationUtil.cancelDownloadNotification(id.toInt())
+        } catch (e: Exception) {
+            Log.e("DownloadViewModel", "Error cancelling notification for download $id", e)
+        }
     }
 
     suspend fun cancelDownload(id: Long) {
@@ -1189,7 +1201,9 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
     }
 
     suspend fun pauseAllDownloads() {
-        pausedAllDownloads.value = PausedAllDownloadsState.PROCESSING
+        withContext(Dispatchers.Main) {
+            pausedAllDownloads.value = PausedAllDownloadsState.PROCESSING
+        }
         isPausingResuming = true
         WorkManager.getInstance(application).cancelAllWorkByTag("download")
         val activeDownloadsList = withContext(Dispatchers.IO){
@@ -1204,11 +1218,15 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
             repository.setDownloadStatusMultiple(activeDownloadsList.map { it.id }, DownloadRepository.Status.Paused)
             repository.setDownloadStatusMultiple(dao.getQueuedDownloadIDs(), DownloadRepository.Status.QueuedPaused)
         }
-        pausedAllDownloads.value = PausedAllDownloadsState.RESUME
+        withContext(Dispatchers.Main) {
+            pausedAllDownloads.value = PausedAllDownloadsState.RESUME
+        }
     }
 
     fun resumeAllDownloads() = viewModelScope.launch {
-        pausedAllDownloads.value = PausedAllDownloadsState.PROCESSING
+        withContext(Dispatchers.Main) {
+            pausedAllDownloads.value = PausedAllDownloadsState.PROCESSING
+        }
         isPausingResuming = true
         WorkManager.getInstance(application).cancelAllWorkByTag("download")
         val paused = withContext(Dispatchers.IO) {
@@ -1221,7 +1239,9 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         }
         delay(1000)
         isPausingResuming = false
-        pausedAllDownloads.value = PausedAllDownloadsState.PAUSE
+        withContext(Dispatchers.Main) {
+            pausedAllDownloads.value = PausedAllDownloadsState.PAUSE
+        }
     }
 
     fun deleteAll() = viewModelScope.launch {

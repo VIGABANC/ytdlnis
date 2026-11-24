@@ -117,7 +117,9 @@
   - Intercepts network stream requests in real time.
 - **Manifest Stream Parsing (`ManifestParser`):** Automatically detects and parses **HLS (`.m3u8`)** and **DASH (`.mpd`)** manifests, presenting resolutions, bitrates, and audio streams without cluttering lists with segmented chunk files (`.ts` / `.m4s`).
 - **DRM & Encryption Safeguards:** Identifies Widevine, PlayReady, and CENC encryption indicators with clear protective markers.
-- **Batch Enqueuing (`BrowserBatchEnqueuer`):** Interactive bottom sheet supporting multi-selection, select all, kind filters (Video, Audio, Manifests), and direct enqueue into the downloader queue.
+- **Unified Detection & Download Pipeline:** Full **100% feature parity with Home**. Tapping the floating download action button (`FloatingDownloadBubble`) routes directly into the rich `DownloadBottomSheetDialog` powered by `PageMediaResolver` and `ResultRepository` (yt-dlp / NewPipeExtractor), enabling complete format trees (4K/1080p, audio bitrates, subtitle tracks, and cuts).
+- **Session Cookie Synchronization:** `WebViewEngineImpl` extracts active session cookies via `CookieManager` and forwards them to yt-dlp via `--add-header` for private and authenticated media, while preserving incognito privacy isolation.
+- **Direct Sniffing Fallback:** Standalone media detector continues to sniff raw DOM streams (`<video>`, `<audio>`) and manifests for non-yt-dlp supported sites.
 - **Private / Incognito Browsing:** Isolated multi-profile incognito engine powered by `WebViewFeature.MULTI_PROFILE` (`IncognitoProfileUtil`), preventing history logging, cookie leakage, and performing cold-start cleanup of stale private sessions.
 - **Dedicated Browser Database:** Separate Room database (`browser_database.db`) storing user bookmarks, history, and per-site configurations (desktop mode, custom user agents).
 
@@ -213,17 +215,18 @@ Located in `app/src/main/java/com/mediasaver/app/browser/`:
 - **`detection/`**
   - `MediaDetector.kt` — Injected JavaScript bridge (`AndroidMediaDetector`) receiving batch detections of DOM `<video>`/`<audio>`, OpenGraph tags, JSON-LD `VideoObject`s, and `MutationObserver` triggers.
   - `ManifestParser.kt` — High-performance stream manifest parser for HLS (`.m3u8`) and DASH (`.mpd`), extracting quality variants, audio tracks, bandwidths, codecs, and DRM indicators.
-- **`download/`**
-  - `BrowserBatchEnqueuer.kt` — Bridges detected media items directly into the downloader database pipeline (`DBManager`), converting streams into configured `DownloadItem`s.
+- **`resolve/`**
+  - `PageMediaResolver.kt` — Unified bridge resolving active browser page URLs through `ResultRepository` (`yt-dlp` / `NewPipeExtractor`) with forwarded session cookie headers, ensuring 100% detection and download parity with Home.
 - **`data/`**
   - `BrowserDatabase.kt` — Room database (`browser_database.db`) maintaining bookmarks, browsing history, and site-specific rules.
   - `BrowserDao.kt`, `BrowserBookmarkEntity.kt`, `BrowserHistoryEntity.kt`, `BrowserSiteRuleEntity.kt`, `BrowserRepository.kt` — DAOs, entities, and repository abstraction for browser persistence.
 - **`model/`**
-  - `BrowserTab.kt`, `DetectedMedia.kt`, `MediaKind.kt`, `DetectionSource.kt`, `BrowserNavigationState.kt`, `SelectionState.kt` — Data models representing tabs, sniffed media, detection origins, and selection state.
+  - `BrowserTab.kt`, `DetectedMedia.kt`, `MediaKind.kt`, `DetectionSource.kt`, `BrowserNavigationState.kt` — Data models representing tabs, sniffed media, detection origins, and navigation state.
 - **`ui/`**
-  - `BrowserFragment.kt` — User interface featuring URL/search bar, navigation controls, progress indicator, desktop toggle, and detected media badge.
-  - `BrowserViewModel.kt` — ViewModel managing tab states, history/bookmarks queries, and active engine bindings.
-  - `DetectedMediaBottomSheetDialog.kt` & `DetectedMediaAdapter.kt` — Bottom sheet displaying detected media items with format tags, resolution badges, duration, checkboxes, and batch enqueue actions.
+  - `BrowserFragment.kt` — User interface featuring URL/search bar, navigation controls, progress indicator, desktop toggle, and download bubble trigger.
+  - `FloatingDownloadBubble.kt` — Draggable / floating download trigger communicating detected media count and invoking `DownloadBottomSheetDialog`.
+  - `BrowserViewModel.kt` — ViewModel managing tab states, history/bookmarks queries, page resolution, and active engine bindings.
+  - `DetectedMediaBottomSheetDialog.kt` & `DetectedMediaAdapter.kt` — Bottom sheet displaying detected media items with DRM error indicators and routing item clicks directly into `DownloadBottomSheetDialog`.
 
 ### 3. Core Engine & Package Orchestration
 Located in `app/src/main/java/com/mediasaver/app/core/`:

@@ -335,10 +335,11 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
                                     myIntent.putExtra("url", "https://${URL(queryList.first()).host}")
                                     cookiesFetchedResultLauncher.launch(myIntent)
                                 },
-                                closed = {}
+                                closed = {},
+                                exception = res.errorException
                             )
                         }
-                        resultViewModel.uiState.update {it.copy(errorMessage  = null) }
+                        resultViewModel.uiState.update {it.copy(errorMessage  = null, errorException = null) }
                     }
 
                     loadingItems = res.processing

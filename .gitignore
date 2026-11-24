@@ -9,5 +9,7 @@
 .externalNativeBuild
 /benchmark
 *.png
+!app/src/main/res/**/*.png
+!fastlane/**/*.png
 app/src/main/jniLibs
 .kotlin

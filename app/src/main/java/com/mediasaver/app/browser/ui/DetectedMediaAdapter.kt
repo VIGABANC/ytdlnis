@@ -13,14 +13,18 @@ import com.squareup.picasso.Picasso
 import java.net.URI
 
 /**
- * Adapter for the browser media detection bottom sheet.
+ * Snaptube-style multi-video adapter for detected media.
  *
- * Displays only server-side extraction results (ResultItem from yt-dlp/NewPipe).
- * Clicking an item opens the format selection dialog.
+ * Displays detected items with circular yellow selection checkboxes,
+ * 16:9 thumbnails with duration badges, title, and domain.
+ * Supports batch selection ("Select All" / individual toggling).
  */
 class DetectedMediaAdapter(
-    private val onItemClicked: (ResultItem) -> Unit
+    var onItemClicked: ((ResultItem) -> Unit)? = null
 ) : ListAdapter<ResultItem, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
+
+    private val selectedUrls = mutableSetOf<String>()
+    var onSelectionChanged: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
 
     companion object {
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<ResultItem>() {
@@ -30,7 +34,57 @@ class DetectedMediaAdapter(
             override fun areContentsTheSame(oldItem: ResultItem, newItem: ResultItem): Boolean =
                 oldItem == newItem
         }
+
+        fun isErrorItem(item: ResultItem): Boolean = item.isErrorItem
     }
+
+    override fun submitList(list: List<ResultItem>?) {
+        val nonErrorItems = list?.filter { !it.isErrorItem } ?: emptyList()
+        // By default, select all valid detected items (matching Snaptube playlist flow)
+        if (selectedUrls.isEmpty()) {
+            nonErrorItems.forEach { selectedUrls.add(it.url) }
+        } else {
+            // Retain existing selections that are still in list, add any new ones
+            val currentValidUrls = nonErrorItems.map { it.url }.toSet()
+            selectedUrls.retainAll(currentValidUrls)
+        }
+        super.submitList(list) {
+            onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+        }
+    }
+
+    fun selectAll() {
+        val nonError = currentList.filter { !it.isErrorItem }
+        nonError.forEach { selectedUrls.add(it.url) }
+        notifyDataSetChanged()
+        onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+    }
+
+    fun deselectAll() {
+        selectedUrls.clear()
+        notifyDataSetChanged()
+        onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+    }
+
+    fun toggleSelectAll() {
+        if (isAllSelected()) {
+            deselectAll()
+        } else {
+            selectAll()
+        }
+    }
+
+    fun isAllSelected(): Boolean {
+        val selectable = getSelectableCount()
+        return selectable > 0 && getSelectedCount() == selectable
+    }
+
+    fun getSelectedCount(): Int = currentList.count { selectedUrls.contains(it.url) && !it.isErrorItem }
+
+    fun getSelectableCount(): Int = currentList.count { !it.isErrorItem }
+
+    fun getSelectedItems(): List<ResultItem> =
+        currentList.filter { selectedUrls.contains(it.url) && !it.isErrorItem }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ResultItemViewHolder {
         val binding = ItemBrowserDetectedMediaBinding.inflate(
@@ -49,41 +103,64 @@ class DetectedMediaAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: ResultItem) {
+            val error = isErrorItem(item)
+
             binding.tvTitle.text = item.title.ifBlank { "Untitled" }
             val domain = try { URI(item.url).host ?: item.website } catch (e: Exception) { item.website }
             binding.tvDomain.text = domain
 
-            // Show format count badge
-            val formatCount = item.formats.size
-            binding.tvFormat.text = if (formatCount > 0) "$formatCount formats" else "Media"
-
-            // Duration is already formatted as a string (e.g. "03:45")
-            if (!item.duration.isBlank()) {
+            // Duration badge overlaid on thumbnail
+            if (item.duration.isNotBlank()) {
                 binding.tvDuration.text = item.duration
                 binding.tvDuration.visibility = View.VISIBLE
             } else {
                 binding.tvDuration.visibility = View.GONE
             }
 
-            // No checkbox or protected badge for server-side results
-            binding.tvProtected.visibility = View.GONE
-            binding.cbSelect.visibility = View.GONE
-            binding.root.alpha = 1.0f
+            if (error) {
+                binding.root.alpha = 0.5f
+                binding.root.isEnabled = false
+                binding.cbSelect.visibility = View.INVISIBLE
+                binding.tvProtected.visibility = View.VISIBLE
+                binding.tvProtected.text = binding.root.context.getString(R.string.protected_content)
+                binding.root.setOnClickListener(null)
+            } else {
+                binding.root.alpha = 1.0f
+                binding.root.isEnabled = true
+                binding.cbSelect.visibility = View.VISIBLE
+                binding.tvProtected.visibility = View.GONE
 
-            if (!item.thumb.isBlank()) {
+                val isSelected = selectedUrls.contains(item.url)
+                binding.cbSelect.isSelected = isSelected
+
+                // Tapping row or checkbox ONLY toggles selection — does not open format picker.
+                // The user confirms the full batch via the yellow "Download Selected (N)" button.
+                val toggleAction = View.OnClickListener {
+                    if (selectedUrls.contains(item.url)) {
+                        selectedUrls.remove(item.url)
+                    } else {
+                        selectedUrls.add(item.url)
+                    }
+                    val pos = bindingAdapterPosition
+                    if (pos != RecyclerView.NO_POSITION) {
+                        notifyItemChanged(pos)
+                    }
+                    onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+                }
+
+                binding.root.setOnClickListener(toggleAction)
+                binding.cbSelect.setOnClickListener(toggleAction)
+            }
+
+            if (item.thumb.isNotBlank()) {
                 Picasso.get()
                     .load(item.thumb)
                     .placeholder(R.drawable.ic_video)
+                    .error(R.drawable.ic_video)
                     .into(binding.ivThumb)
             } else {
                 binding.ivThumb.setImageResource(R.drawable.ic_video)
             }
-
-            // Click opens format selection
-            binding.root.setOnClickListener {
-                onItemClicked(item)
-            }
         }
     }
 }
-

@@ -66,6 +66,10 @@ object BrowserStartPage {
     fun resolveSearchOrUrl(input: String): String {
         val trimmed = input.trim()
 
+        if (trimmed.isEmpty()) {
+            return GOOGLE_SEARCH_URL
+        }
+
         // Already has a scheme — navigate directly
         if (trimmed.startsWith("http://", ignoreCase = true) ||
             trimmed.startsWith("https://", ignoreCase = true)) {
@@ -77,8 +81,15 @@ object BrowserStartPage {
             return "https://$trimmed"
         }
 
-        // Contains a dot and no spaces — likely a domain
-        if (trimmed.contains('.') && !trimmed.contains(' ')) {
+        // Localhost with optional port (e.g. localhost:8080 or localhost)
+        if (trimmed.equals("localhost", ignoreCase = true) ||
+            trimmed.startsWith("localhost:", ignoreCase = true)) {
+            return "https://$trimmed"
+        }
+
+        // Contains a dot and no spaces — check if it's a valid domain (not just a single dot or starting/ending with dot)
+        if (trimmed.contains('.') && !trimmed.contains(' ') &&
+            trimmed != "." && !trimmed.startsWith(".") && !trimmed.endsWith(".")) {
             return "https://$trimmed"
         }
 

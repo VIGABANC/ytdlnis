@@ -78,6 +78,7 @@ class ResultViewModel(private val application: Application) : AndroidViewModel(a
     data class ResultsUiState(
         var processing: Boolean,
         var errorMessage: String?,
+        var errorException: Throwable? = null,
         var canContinueOnError: Boolean = false
     )
 
@@ -311,7 +312,7 @@ class ResultViewModel(private val application: Application) : AndroidViewModel(a
                                 }
                                 // with multiple queries the failures are collected instead of showing a dialog for each one
                                 if (showErrorDialog && (!trackFailures || inputQueries.size == 1)) {
-                                    uiState.update { it.copy(processing = false, errorMessage = e.message.toString()) }
+                                    uiState.update { it.copy(processing = false, errorMessage = e.message.toString(), errorException = e) }
                                 }
                             }
                         }

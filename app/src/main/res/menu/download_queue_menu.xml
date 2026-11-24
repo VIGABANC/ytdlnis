@@ -3,13 +3,35 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/clear_queue"
-        android:icon="@drawable/ic_delete_all"
-        android:title="@string/remove_downloading"
-        app:showAsAction="never" />
+        android:id="@+id/action_pause_resume_all"
+        android:icon="@drawable/ic_play_arrow_24"
+        android:title="@string/resume_all"
+        app:showAsAction="ifRoom" />
+
     <item
         android:id="@+id/clear_all"
         android:icon="@drawable/ic_delete_all"
         android:title="@string/remove_all"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/view_scheduled"
+        android:title="@string/scheduled"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/view_errored"
+        android:title="@string/errored"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/view_cancelled"
+        android:title="@string/cancelled"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/view_saved"
+        android:title="@string/saved"
+        app:showAsAction="never" />
+
 </menu>

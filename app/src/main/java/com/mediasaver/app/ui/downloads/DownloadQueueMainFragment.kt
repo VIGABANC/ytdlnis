@@ -6,47 +6,62 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.widget.ViewPager2
-import androidx.work.WorkManager
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.mediasaver.app.MainActivity
 import com.mediasaver.app.R
+import com.mediasaver.app.database.models.DownloadItem
+import com.mediasaver.app.database.models.HistoryItem
+import com.mediasaver.app.database.repository.DownloadRepository
 import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
-import com.mediasaver.app.util.Extensions.createBadge
+import com.mediasaver.app.database.viewmodel.HistoryViewModel
+import com.mediasaver.app.util.FileUtil
 import com.mediasaver.app.util.NavbarUtil
 import com.mediasaver.app.util.NotificationUtil
 import com.mediasaver.app.util.UiUtil
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
+import com.mediasaver.app.util.WorkerEventBus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Snaptube-style Unified Single-Page Download Manager.
+ *
+ * All downloads live together on ONE clean scrollable page:
+ * - Section 1: "Téléchargement (X)" — Active, paused, and queued downloads with 1-tap Play/Pause
+ * - Section 2: "Téléchargé" — Completed downloads with thumbnail, duration badge, and file size
+ * - Global top actions: "Tout continuer" / "Tout suspendre", Clear
+ */
+class DownloadQueueMainFragment : Fragment() {
 
-class DownloadQueueMainFragment : Fragment(){
     private lateinit var downloadViewModel: DownloadViewModel
+    private lateinit var historyViewModel: HistoryViewModel
     private lateinit var downloadCardViewModel: DownloadCardViewModel
     private lateinit var topAppBar: MaterialToolbar
-    private lateinit var workManager: WorkManager
-    private lateinit var tabLayout: TabLayout
-    private lateinit var viewPager2: ViewPager2
-    private lateinit var fragmentAdapter : DownloadListFragmentAdapter
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var adapter: UnifiedDownloadAdapter
     private lateinit var mainActivity: MainActivity
     private lateinit var notificationUtil: NotificationUtil
     private lateinit var sharedPreferences: SharedPreferences
 
-    private var selectedTabIndex = 0
+    private var anyActiveDownloads = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -61,183 +76,273 @@ class DownloadQueueMainFragment : Fragment(){
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        workManager = WorkManager.getInstance(requireContext())
-        downloadViewModel = ViewModelProvider(requireActivity())[DownloadViewModel::class.java]
-        downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
 
-        if (savedInstanceState != null) {
-            selectedTabIndex = savedInstanceState.getInt("selected_download_tab", 0)
-        }
+        downloadViewModel = ViewModelProvider(requireActivity())[DownloadViewModel::class.java]
+        historyViewModel = ViewModelProvider(requireActivity())[HistoryViewModel::class.java]
+        downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
 
         topAppBar = view.findViewById(R.id.downloads_toolbar)
         val isInNavBar = NavbarUtil.getNavBarItems(requireActivity()).any { n -> n.itemId == R.id.downloadQueueMainFragment && n.isVisible }
         if (isInNavBar) {
             topAppBar.navigationIcon = null
-        }else{
+        } else {
             mainActivity.hideBottomNavigation()
         }
         topAppBar.setNavigationOnClickListener {
             mainActivity.onBackPressedDispatcher.onBackPressed()
         }
 
-        tabLayout = view.findViewById(R.id.download_tablayout)
-        viewPager2 = view.findViewById(R.id.download_viewpager)
-
-        (viewPager2.getChildAt(0) as? RecyclerView)?.apply {
-            isNestedScrollingEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-
-        val fragments = mutableListOf(
-            ActiveQueuedDownloadsFragment(),
-            ScheduledDownloadsFragment(),
-            CancelledDownloadsFragment(),
-            ErroredDownloadsFragment(),
-            SavedDownloadsFragment()
-        )
-
-        fragmentAdapter = DownloadListFragmentAdapter(
-            childFragmentManager,
-            lifecycle,
-            fragments
-        )
-
-        viewPager2.adapter = fragmentAdapter
-        viewPager2.isSaveFromParentEnabled = false
-
-        TabLayoutMediator(tabLayout, viewPager2) { tab, position ->
-            when (position) {
-                0 -> tab.text = getString(R.string.running)
-                1 -> tab.text = getString(R.string.scheduled)
-                2 -> tab.text = getString(R.string.cancelled)
-                3 -> tab.text = getString(R.string.errored)
-                4 -> tab.text = getString(R.string.saved)
-            }
-        }.attach()
-
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                viewPager2.setCurrentItem(tab!!.position, true)
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
-            }
-
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-            }
-        })
-
-        viewPager2.registerOnPageChangeCallback(object: ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                tabLayout.selectTab(tabLayout.getTabAt(position))
-                initMenu()
-                selectedTabIndex = position
-            }
-        })
-        viewPager2.setCurrentItem(selectedTabIndex, false)
+        setupRecyclerView(view)
         initMenu()
+        observeData()
+        observeWorkerEvents()
+    }
 
-        if (arguments?.getString("tab") != null){
-            tabLayout.getTabAt(3)!!.select()
-            viewPager2.postDelayed( {
-                viewPager2.setCurrentItem(3, false)
-                val reconfigureID = arguments?.getLong("reconfigure")
-                reconfigureID?.apply {
-                    notificationUtil.cancelErroredNotification(this.toInt())
-                    lifecycleScope.launch {
-                        kotlin.runCatching {
-                            val item = withContext(Dispatchers.IO){
-                                downloadViewModel.getItemByID(reconfigureID)
+    private fun setupRecyclerView(view: View) {
+        recyclerView = view.findViewById(R.id.rvUnifiedDownloads)
+        recyclerView.layoutManager = LinearLayoutManager(requireContext())
+
+        adapter = UnifiedDownloadAdapter(
+            onPlayPauseClick = { item ->
+                handlePlayPause(item)
+            },
+            onCancelClick = { item ->
+                handleCancel(item)
+            },
+            onToggleAllClick = {
+                handleToggleAll()
+            },
+            onCompletedItemClick = { historyItem ->
+                handleCompletedItemClick(historyItem)
+            },
+            onCompletedMoreClick = { historyItem, anchor ->
+                showCompletedItemMenu(historyItem, anchor)
+            },
+            onHistoryClearClick = {
+                handleHistoryClear()
+            }
+        )
+
+        recyclerView.adapter = adapter
+    }
+
+    private fun handlePlayPause(item: DownloadItem) {
+        val isPaused = item.status == DownloadRepository.Status.Paused.toString() ||
+                item.status == DownloadRepository.Status.QueuedPaused.toString()
+        val isQueued = item.status == DownloadRepository.Status.Queued.toString()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (isPaused || isQueued) {
+                    downloadViewModel.resumeDownload(item.id)
+                } else {
+                    withContext(Dispatchers.IO) {
+                        downloadViewModel.pauseDownload(item.id)
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("DownloadQueueMain", "Error toggling play/pause for download ${item.id}", e)
+            }
+        }
+    }
+
+    private fun handleCancel(item: DownloadItem) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    downloadViewModel.cancelDownload(item.id)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("DownloadQueueMain", "Error cancelling download ${item.id}", e)
+            }
+        }
+    }
+
+    private fun handleToggleAll() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (anyActiveDownloads) {
+                    downloadViewModel.pauseAllDownloads()
+                } else {
+                    downloadViewModel.resumeAllDownloads()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("DownloadQueueMain", "Error toggling all downloads", e)
+            }
+        }
+    }
+
+    private fun handleCompletedItemClick(historyItem: HistoryItem) {
+        val path = historyItem.downloadPath.firstOrNull()
+        if (!path.isNullOrBlank()) {
+            FileUtil.openFileIntent(requireActivity(), path)
+        }
+    }
+
+    private fun showCompletedItemMenu(historyItem: HistoryItem, anchor: View) {
+        val popup = PopupMenu(requireContext(), anchor)
+        popup.menu.add(0, 1, 0, R.string.open_file)
+        popup.menu.add(0, 2, 1, R.string.share)
+        popup.menu.add(0, 3, 2, R.string.Remove)
+
+        popup.setOnMenuItemClickListener { menuItem ->
+            val path = historyItem.downloadPath.firstOrNull()
+            when (menuItem.itemId) {
+                1 -> {
+                    if (!path.isNullOrBlank()) {
+                        FileUtil.openFileIntent(requireActivity(), path)
+                    }
+                    true
+                }
+                2 -> {
+                    if (!path.isNullOrBlank()) {
+                        FileUtil.shareFileIntent(requireContext(), listOf(path))
+                    }
+                    true
+                }
+                3 -> {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.Remove)
+                        .setMessage(R.string.delete_file_too)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            historyViewModel.delete(historyItem, deleteFile = true)
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun handleHistoryClear() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.clear)
+            .setMessage(R.string.confirm_delete_history_desc)
+            .setPositiveButton(R.string.confirm_delete_history) { _, _ ->
+                historyViewModel.deleteAll(deleteFile = false)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun observeData() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            combine(
+                downloadViewModel.activeAndQueuedDownloads,
+                downloadViewModel.completedHistoryDownloads
+            ) { activeList, historyList ->
+                val list = mutableListOf<UnifiedDownloadListItem>()
+
+                anyActiveDownloads = activeList.any { it.status == DownloadRepository.Status.Active.toString() }
+                val isAllPaused = !anyActiveDownloads && activeList.isNotEmpty()
+
+                // Section 1: Active & Queued downloads
+                if (activeList.isNotEmpty()) {
+                    list.add(UnifiedDownloadListItem.ActiveHeader(activeList.size, isAllPaused))
+                    activeList.forEach { list.add(UnifiedDownloadListItem.ActiveItem(it)) }
+                }
+
+                // Section 2: Completed downloads
+                if (historyList.isNotEmpty()) {
+                    list.add(UnifiedDownloadListItem.CompletedHeader(historyList.size))
+                    historyList.forEach { list.add(UnifiedDownloadListItem.CompletedItem(it)) }
+                }
+
+                if (list.isEmpty()) {
+                    list.add(UnifiedDownloadListItem.EmptyState)
+                }
+
+                updateToolbarMenu(activeList.isNotEmpty(), anyActiveDownloads)
+                list
+            }.collectLatest { items ->
+                adapter.submitList(items)
+            }
+        }
+    }
+
+    private fun updateToolbarMenu(hasItems: Boolean, isDownloading: Boolean) {
+        val resumePauseItem = topAppBar.menu.findItem(R.id.action_pause_resume_all)
+        if (resumePauseItem != null) {
+            resumePauseItem.isVisible = hasItems
+            if (isDownloading) {
+                resumePauseItem.setIcon(R.drawable.ic_pause_24)
+                resumePauseItem.setTitle(R.string.pause_all)
+            } else {
+                resumePauseItem.setIcon(R.drawable.ic_play_arrow_24)
+                resumePauseItem.setTitle(R.string.resume_all)
+            }
+        }
+    }
+
+    private fun observeWorkerEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WorkerEventBus.events.collectLatest { event ->
+                    val progressBar = recyclerView.findViewWithTag<LinearProgressIndicator>("${event.downloadItemID}##progress")
+                    val tvProgress = recyclerView.findViewWithTag<TextView>("${event.downloadItemID}##progressText")
+
+                    requireActivity().runOnUiThread {
+                        try {
+                            if (event.progress in 0..100) {
+                                progressBar?.setProgressCompat(event.progress, true)
+                                tvProgress?.text = "${event.progress} %"
                             }
-                            downloadCardViewModel.setResultItem(downloadViewModel.createResultItemFromDownload(item))
-                            downloadCardViewModel.setDownloadItem(item)
-                            findNavController().navigate(R.id.downloadBottomSheetDialog, bundleOf(
-                                Pair("type", item.type)
-                                )
-                            )
-                        }
-                    }
-
-                }
-            }, 200)
-        }
-
-        arguments?.clear()
-
-        if (sharedPreferences.getBoolean("show_count_downloads", false)){
-            lifecycleScope.launch {
-                combine(downloadViewModel.activeDownloadsCount, downloadViewModel.queuedDownloadsCount) { active, queued -> active + queued }
-                    .collectLatest {
-                        tabLayout.getTabAt(0)?.apply {
-                            createBadge(it)
-                        }
-                    }
-            }
-            lifecycleScope.launch {
-                downloadViewModel.scheduledDownloadsCount.collectLatest {
-                    tabLayout.getTabAt(1)?.apply {
-                        createBadge(it)
-                    }
-                }
-            }
-            lifecycleScope.launch {
-                downloadViewModel.cancelledDownloadsCount.collectLatest {
-                    tabLayout.getTabAt(2)?.apply {
-                        createBadge(it)
-                    }
-                }
-            }
-            lifecycleScope.launch {
-                downloadViewModel.erroredDownloadsCount.collectLatest {
-                    tabLayout.getTabAt(3)?.apply {
-                        removeBadge()
-                        if (it > 0) createBadge(it)
-                    }
-                }
-            }
-            lifecycleScope.launch {
-                downloadViewModel.savedDownloadsCount.collectLatest {
-                    tabLayout.getTabAt(4)?.apply {
-                        removeBadge()
-                        if (it > 0) createBadge(it)
+                        } catch (ignored: Exception) {}
                     }
                 }
             }
         }
-
     }
 
     private fun initMenu() {
-
-        topAppBar.setOnMenuItemClickListener { m: MenuItem ->
-            try{
-                when(m.itemId){
-                    R.id.clear_all -> {
-                        UiUtil.showGenericDeleteAllDialog(requireContext()) {
-                            downloadViewModel.deleteAll()
-                        }
-                    }
-                    R.id.clear_queue -> {
-                        UiUtil.showGenericDeleteAllDialog(requireContext()) {
-                            downloadViewModel.cancelAllDownloads()
-                        }
-                    }
+        topAppBar.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                R.id.action_pause_resume_all -> {
+                    handleToggleAll()
+                    true
                 }
-            }catch (e: Exception){
-                Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
+                R.id.clear_all -> {
+                    UiUtil.showGenericDeleteAllDialog(requireContext()) {
+                        downloadViewModel.deleteAll()
+                    }
+                    true
+                }
+                R.id.view_scheduled -> {
+                    showSubFragmentSheet(ScheduledDownloadsFragment(), getString(R.string.scheduled))
+                    true
+                }
+                R.id.view_errored -> {
+                    showSubFragmentSheet(ErroredDownloadsFragment(), getString(R.string.errored))
+                    true
+                }
+                R.id.view_cancelled -> {
+                    showSubFragmentSheet(CancelledDownloadsFragment(), getString(R.string.cancelled))
+                    true
+                }
+                R.id.view_saved -> {
+                    showSubFragmentSheet(SavedDownloadsFragment(), getString(R.string.saved))
+                    true
+                }
+                else -> false
             }
-
-            true
         }
     }
 
-    fun scrollToActive(){
-        tabLayout.getTabAt(0)!!.select()
-        viewPager2.setCurrentItem(0, true)
+    private fun showSubFragmentSheet(fragment: Fragment, title: String) {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(requireContext())
+        val sheetView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_fragment_container, null)
+        sheetView.findViewById<TextView>(R.id.tvSheetTitle)?.text = title
+        childFragmentManager.beginTransaction()
+            .replace(R.id.sheetFragmentContainer, fragment)
+            .commit()
+        dialog.setContentView(sheetView)
+        dialog.show()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putInt("selected_download_tab", selectedTabIndex)
+    fun scrollToActive() {
+        recyclerView.smoothScrollToPosition(0)
     }
 }
