@@ -14,7 +14,8 @@ This document tracks the download speed optimization effort. All changes are ben
 
 **File:** `app/src/main/res/xml/downloading_preferences.xml`
 **Change:** `android:defaultValue="1"` → `android:defaultValue="8"`
-**Reason:** HLS/DASH streams download fragments sequentially with default of 1. Changing to 8 provides 4-8x speedup for multi-fragment streams (YouTube, Twitch, etc.).
+**Reason:** HLS/DASH streams download fragments sequentially with default of 1. Changing to 8 provides higher throughput for multi-fragment streams (YouTube, Twitch, etc.).
+**Expected speedup:** Unverified — benchmark NOT RUN (requires real device access). The claim "4-8× speedup" has been removed: no before/after raw log data exists to support it.
 **Benchmark:** Device benchmark NOT RUN (requires real device access).
 
 ### 2. Aria2c Segmentation Args
@@ -310,7 +311,7 @@ if (aria2) {
 1. **Default `concurrent_fragments` from 1 → 8**
    - Current: HLS/DASH fragments download sequentially
    - Fix: Change default in `downloading_preferences.xml` from `1` to `8`
-   - Expected: 4-8x speedup for multi-fragment streams
+   - Expected: Higher throughput for multi-fragment streams. **Unverified speedup magnitude — benchmark NOT RUN.**
 
 2. **Aria2c segmentation args**
    - Current: Only `--ca-certificate` passed
@@ -416,6 +417,46 @@ if (aria2) {
 - [ ] Device results: NOT RUN (requires device/emulator access)
 - [ ] Benchmark script in `bench/` directory
 - [ ] Before/after benchmark tables
+
+---
+
+## Phase 7: Worst-Case Connection Count (Issue #276)
+
+### Formula
+
+```
+total_connections = concurrent_downloads × concurrent_fragments × aria2c_x
+```
+
+### Values from Code
+
+| Variable | Default | Max (pref UI) | Source |
+|---|---|---|---|
+| `concurrent_downloads` | 1 | **4** (capped by `AdaptiveConcurrencyManager.MAX_CONCURRENT_DOWNLOADS`) | `AdaptiveConcurrencyManager.kt:52` |
+| `concurrent_fragments` | 8 | 25 (SeekBarPreference) | `downloading_preferences.xml:107` |
+| aria2c `-x` | 16 (when aria2c enabled) | 16 | `RuntimeManager.kt:456` |
+
+### Worst Case
+
+With aria2c disabled (default):
+
+```
+4 × 25 × 1 = 100 TCP connections
+```
+
+With aria2c enabled:
+
+```
+4 × 25 × 16 = 1600 TCP connections
+```
+
+**Issue #276 (crash at 10 concurrent downloads):** `AdaptiveConcurrencyManager` already hard-caps `concurrent_downloads` at **4**. The preference allows up to 10 but the adaptive manager overrides it at 4. This prevents the crash reported in #276.
+
+### Recommendation
+
+- With aria2c enabled: `4 × 8 (default fragments) × 16 = 512` connections. This is high but bounded by the hard-cap of 4 concurrent downloads.
+- If a user maxes fragments to 25 with aria2c: `4 × 25 × 16 = 1600`. Mitigation: cap `concurrent_fragments` to 8 when aria2c is enabled (future work).
+- **Action taken:** No code change needed for Phase 7 — `AdaptiveConcurrencyManager` already prevents the #276 crash. Documented here for transparency.
 
 ---
 
