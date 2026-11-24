@@ -1,5 +1,6 @@
 package com.mediasaver.app.browser.ui
 
+import android.content.ClipDescription
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -77,6 +79,17 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     var onDownloadClickListener: (() -> Unit)? = null
     var onLongPressListener: (() -> Unit)? = null
     var onDropListener: ((String) -> Unit)? = null
+    var onPositionChangedListener: ((Float, Float) -> Unit)? = null
+
+    private val longPressRunnable = Runnable {
+        if (!isDragging) {
+            vibrate()
+            currentState = BubbleState.DRAG_HOVER
+            invalidate()
+            requestLayout()
+            onLongPressListener?.invoke()
+        }
+    }
 
     // Animations
     private var pulseAnimation: android.animation.ValueAnimator? = null
@@ -115,7 +128,49 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         addView(tvBadge)
 
         setupPaints()
+        setupDragAndDrop()
         startPulseAnimation()
+    }
+
+    private fun setupDragAndDrop() {
+        setOnDragListener { _, dragEvent ->
+            when (dragEvent.action) {
+                DragEvent.ACTION_DRAG_STARTED -> {
+                    val desc = dragEvent.clipDescription
+                    desc?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true ||
+                        desc?.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST) == true
+                }
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    currentState = BubbleState.DRAG_HOVER
+                    invalidate()
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    currentState = if (mediaCount > 0) BubbleState.MEDIA_DETECTED else BubbleState.IDLE
+                    invalidate()
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    vibrate()
+                    val clipData = dragEvent.clipData
+                    val text = if (clipData != null && clipData.itemCount > 0) {
+                        clipData.getItemAt(0).text?.toString() ?: clipData.getItemAt(0).uri?.toString()
+                    } else null
+                    if (!text.isNullOrBlank()) {
+                        onDropListener?.invoke(text)
+                    }
+                    currentState = if (mediaCount > 0) BubbleState.MEDIA_DETECTED else BubbleState.IDLE
+                    invalidate()
+                    true
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    currentState = if (mediaCount > 0) BubbleState.MEDIA_DETECTED else BubbleState.IDLE
+                    invalidate()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun setupPaints() {
@@ -152,15 +207,33 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             }
 
             BubbleState.MEDIA_DETECTED -> {
-                bubblePaint.color = Color.parseColor("#FFCC00") // Snaptube vibrant yellow
+                bubblePaint.color = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorPrimary,
+                    Color.parseColor("#FFCC00")
+                )
                 bubblePaint.alpha = 255 // 100% opacity
-                ivDownload.setColorFilter(Color.parseColor("#1A1A1A"), PorterDuff.Mode.SRC_IN)
+                val iconColor = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                    Color.parseColor("#1A1A1A")
+                )
+                ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
             }
 
             BubbleState.DRAG_HOVER -> {
-                bubblePaint.color = Color.parseColor("#FFB300") // Slightly deeper amber-yellow
+                bubblePaint.color = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorPrimary,
+                    Color.parseColor("#FFB300")
+                )
                 bubblePaint.alpha = 255 // 100% opacity
-                ivDownload.setColorFilter(Color.parseColor("#1A1A1A"), PorterDuff.Mode.SRC_IN)
+                val iconColor = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnPrimary,
+                    Color.parseColor("#1A1A1A")
+                )
+                ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
             }
         }
 
@@ -206,16 +279,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                 initialY = translationY
                 isDragging = false
 
-                postDelayed({
-                    if (!isDragging) {
-                        vibrate()
-                        currentState = BubbleState.DRAG_HOVER
-                        invalidate()
-                        requestLayout()
-                        onLongPressListener?.invoke()
-                    }
-                }, ViewConfiguration.getLongPressTimeout().toLong())
-
+                postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
                 return true
             }
 
@@ -224,8 +288,9 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                 val dy = event.rawY - downY
 
                 if (!isDragging && (Math.abs(dx) > dragThreshold || Math.abs(dy) > dragThreshold)) {
+                    removeCallbacks(longPressRunnable)
                     isDragging = true
-                    vibrate()
+                    // Vibrate only on long press and on drop — do not vibrate on move
                     currentState = BubbleState.DRAG_HOVER
                     invalidate()
                     requestLayout()
@@ -240,6 +305,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressRunnable)
                 if (!isDragging) {
                     performClick()
                 } else {
@@ -257,7 +323,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     }
 
     override fun performClick(): Boolean {
-        vibrate()
+        // Vibrate only on long press and drop — no vibrate on click
         onDownloadClickListener?.invoke()
         return super.performClick()
     }
@@ -319,33 +385,52 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
     fun isHidden(): Boolean = isHidden
 
-    private fun snapToNearestEdge() {
+    fun snapToNearestEdge() {
         val parentView = parent as? View ?: return
         val parentWidth = parentView.width
         val parentHeight = parentView.height
         if (parentWidth <= 0) return
 
-        val currentCenterX = translationX + width / 2f
+        val currentCenterX = left + translationX + width / 2f
         val targetX = if (currentCenterX < parentWidth / 2f) {
-            defaultMargin.toFloat()
+            defaultMargin.toFloat() - left
         } else {
-            (parentWidth - width - defaultMargin).toFloat()
+            (parentWidth - width - defaultMargin).toFloat() - left
         }
 
         val minTop = defaultMargin.toFloat()
         val maxTop = if (parentHeight > 0) {
             (parentHeight - height - defaultMargin - navBarHeight).toFloat().coerceAtLeast(minTop)
         } else {
-            translationY
+            top + translationY
         }
-        val targetY = translationY.coerceIn(minTop, maxTop)
+        val currentTop = top + translationY
+        val targetY = currentTop.coerceIn(minTop, maxTop) - top
 
         animate()
             .translationX(targetX)
             .translationY(targetY)
             .setDuration(250)
             .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                val normX = (left + targetX) / parentWidth.toFloat()
+                val normY = if (parentHeight > 0) (top + targetY) / parentHeight.toFloat() else 0f
+                onPositionChangedListener?.invoke(normX, normY)
+            }
             .start()
+    }
+
+    fun setNormalizedPosition(normX: Float, normY: Float) {
+        post {
+            val parentView = parent as? View ?: return@post
+            val pw = parentView.width
+            val ph = parentView.height
+            if (pw <= 0 || ph <= 0) return@post
+            val targetLeft = normX * pw
+            val targetTop = normY * ph
+            translationX = targetLeft - left
+            translationY = targetTop - top
+        }
     }
 
     private fun vibrate() {
