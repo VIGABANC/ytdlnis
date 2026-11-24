@@ -6,13 +6,13 @@
 
 **Architecture:** Add GeckoView behind `BrowserEngine`, preserve MediaSaver's page extraction and download manager, and use a bundled uBlock Origin WebExtension for request and cosmetic filtering. Add local protection/list controls and a deterministic Kotlin media classifier that gates all DOM, network, manifest, and extractor candidates before resolution or display.
 
-**Tech Stack:** Kotlin/JVM 17, Android minSdk 24 / compileSdk 36, GeckoView release `160.0.20261116130455`, uBlock Origin release `1.77.0`, EasyList/EasyPrivacy, AndroidX Room, WorkManager `2.11.0`, OkHttp `5.3.2`, JUnit 4, AndroidX instrumentation.
+**Tech Stack:** Kotlin/JVM 17, Android minSdk 24 / compileSdk 36, GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455`, uBlock Origin `1.76.0` (`aa9236c`), EasyList/EasyPrivacy, AndroidX Room, WorkManager `2.11.0`, OkHttp `5.3.2`, JUnit 4, AndroidX instrumentation.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-mediasaver-protection-design.md`
 
 ## Global Constraints
 
-- Record approval and name `org.mozilla.geckoview:geckoview-release:160.0.20261116130455` in `DECISIONS.md` before adding the dependency; do not add another dependency without an explicit decision entry.
+- Record approval and name `org.mozilla.geckoview:geckoview:160.0.20261116130455` plus its exact transitive dependency graph in `DECISIONS.md` before adding the dependency; do not add another dependency without an explicit decision entry.
 - Keep the main application database at version 29 and do not change Home behavior; the separate browser database may be migrated only with a tested migration.
 - Ad blocking and video-ad filtering are on by default in balanced mode; strict mode is opt-in. Balanced applies EasyList/EasyPrivacy with their exceptions; strict additionally enables the bundled uBlock Origin default protection lists and stricter third-party cosmetic/network rules while preserving the explicit site whitelist. Uncertain media stays out of the verified-download list unless review mode is enabled.
 - Keep request matching local and in-memory; never send visited URLs/history to list providers. Do not persist private-tab request or candidate logs, forward private cookies, weaken TLS validation, bypass authentication, or bypass DRM.
@@ -63,7 +63,7 @@ Expected: all tasks succeed; record suite and package totals from XML reports. I
 
 - [ ] **Step 3: Confirm decision entries before dependency work**
 
-Update `DECISIONS.md` to approve item 16 (extractor-sourced metadata display/accuracy), item 15 (request-level ad blocking), and name GeckoView `org.mozilla.geckoview:geckoview-release:160.0.20261116130455`. Keep item 13 (cookie-policy change) and item 14 (direct-file probe) blocked; retain the exact-host cookie rule and do not add a HEAD probe. Record that uBlock Origin is bundled rather than adding `adblock-rust`/JNI.
+Update `DECISIONS.md` to approve item 16 (extractor-sourced metadata display/accuracy), item 15 (request-level ad blocking), and name GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455` plus its exact Gradle transitive graph. Keep item 13 (cookie-policy change) and item 14 (direct-file probe) blocked; retain the exact-host cookie rule and do not add a HEAD probe. Record that uBlock Origin is bundled rather than adding `adblock-rust`/JNI.
 
 - [ ] **Step 4: Confirm the path-specific commit boundary**
 
@@ -78,7 +78,7 @@ After the baseline, decision entries, and plan are approved, commit only `DECISI
 **Files:**
 - Modify: `settings.gradle`
 - Modify: `app/build.gradle`
-- Create: `app/src/main/assets/browser/extensions/ublock/` (official unpacked build from uBlock Origin `1.77.0`; include its license, tag, source commit, and attribution)
+- Create: `app/src/main/assets/browser/extensions/ublock/` (official unpacked build from uBlock Origin `1.76.0`; include its license, tag, source commit, and attribution)
 - Create: `app/src/androidTest/java/com/mediasaver/app/browser/engine/GeckoViewProtectionProofTest.kt`
 - Create: `app/src/androidTest/java/com/mediasaver/app/browser/engine/GeckoViewProtectionTestPage.kt` (local loopback fixture server)
 - Create: `app/src/main/assets/browser/filters/easylist.txt`
@@ -91,7 +91,7 @@ After the baseline, decision entries, and plan are approved, commit only `DECISI
 
 - [ ] **Step 1: Add the approved GeckoView dependency and test scaffold**
 
-Add Mozilla's Maven repository and `org.mozilla.geckoview:geckoview-release:160.0.20261116130455`. Confirm Gradle resolves artifacts for all four configured ABIs before adding engine code.
+Add Mozilla's Maven repository and `org.mozilla.geckoview:geckoview:160.0.20261116130455`. Run the app dependency report and confirm the resolved graph matches item 15, including the approved Media3 `1.11.1` upgrade, and resolves for all four configured ABIs before adding engine code.
 
 - [ ] **Step 2: Add instrumentation tests for the compatibility gate**
 
@@ -109,7 +109,7 @@ Expected before implementation: tests fail because GeckoView/extension integrati
 
 - [ ] **Step 4: Add and pin the official extension and filter assets**
 
-Verify uBlock Origin `1.77.0` source commit and exact licenses, record them in `DECISIONS.md`, then package the reviewed unpacked build with EasyList and EasyPrivacy snapshots and exact notices. Do not package a signed desktop `.xpi` as the built-in extension.
+Verify uBlock Origin `1.76.0` source commit and exact licenses, record them in `DECISIONS.md`, then package the reviewed unpacked build with EasyList and EasyPrivacy snapshots and exact notices. Do not package a signed desktop `.xpi` as the built-in extension.
 
 - [ ] **Step 5: Implement only the proof runtime and extension bridge**
 
