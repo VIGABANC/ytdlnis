@@ -2,15 +2,15 @@ package com.mediasaver.app.browser.engine
 
 import android.view.View
 import com.mediasaver.app.browser.model.BrowserNavigationState
+import com.mediasaver.app.browser.model.CandidateMediaResult
 import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.browser.model.DetectedMedia
-import com.mediasaver.app.database.models.ResultItem
 import kotlinx.coroutines.flow.StateFlow
 
 interface BrowserEngine {
     val navigationState: StateFlow<BrowserNavigationState>
     val detectedMediaFlow: StateFlow<List<DetectedMedia>>
-    val resolvedResultsFlow: StateFlow<List<ResultItem>>
+    val resolvedResultsFlow: StateFlow<List<CandidateMediaResult>>
     val isResolvingFlow: StateFlow<Boolean>
     val detectedLinksFlow: StateFlow<List<DetectedLink>>
 

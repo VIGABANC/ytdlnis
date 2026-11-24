@@ -29,14 +29,4 @@ data class ResultItem(
     var creationTime: Long = System.currentTimeMillis() / 1000,
     @ColumnInfo(defaultValue = "[]")
     var availableSubtitles: List<String> = listOf()
-) : Parcelable {
-    /**
-     * Check if this item is an error placeholder (cannot be downloaded).
-     *
-     * Error items are created by the browser's PageMediaResolver when extraction
-     * fails or when a DRM-protected candidate is detected. They have id=-1 and
-     * empty formats list.
-     */
-    val isErrorItem: Boolean
-        get() = id < 0 && formats.isEmpty()
-}
+) : Parcelable

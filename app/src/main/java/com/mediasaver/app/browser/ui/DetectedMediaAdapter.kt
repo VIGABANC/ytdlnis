@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.mediasaver.app.R
+import com.mediasaver.app.browser.model.CandidateMediaResult
 import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.databinding.ItemBrowserDetectedMediaBinding
 import com.squareup.picasso.Picasso
@@ -21,31 +22,29 @@ import java.net.URI
  */
 class DetectedMediaAdapter(
     var onItemClicked: ((ResultItem) -> Unit)? = null
-) : ListAdapter<ResultItem, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
+) : ListAdapter<CandidateMediaResult, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
 
     private val selectedUrls = mutableSetOf<String>()
     var onSelectionChanged: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
 
     companion object {
-        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<ResultItem>() {
-            override fun areItemsTheSame(oldItem: ResultItem, newItem: ResultItem): Boolean =
+        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<CandidateMediaResult>() {
+            override fun areItemsTheSame(oldItem: CandidateMediaResult, newItem: CandidateMediaResult): Boolean =
                 oldItem.url == newItem.url
 
-            override fun areContentsTheSame(oldItem: ResultItem, newItem: ResultItem): Boolean =
+            override fun areContentsTheSame(oldItem: CandidateMediaResult, newItem: CandidateMediaResult): Boolean =
                 oldItem == newItem
         }
-
-        fun isErrorItem(item: ResultItem): Boolean = item.isErrorItem
     }
 
-    override fun submitList(list: List<ResultItem>?) {
-        val nonErrorItems = list?.filter { !it.isErrorItem } ?: emptyList()
+    override fun submitList(list: List<CandidateMediaResult>?) {
+        val validItems = list?.filterIsInstance<CandidateMediaResult.Success>() ?: emptyList()
         // By default, select all valid detected items (matching Snaptube playlist flow)
         if (selectedUrls.isEmpty()) {
-            nonErrorItems.forEach { selectedUrls.add(it.url) }
+            validItems.forEach { selectedUrls.add(it.url) }
         } else {
             // Retain existing selections that are still in list, add any new ones
-            val currentValidUrls = nonErrorItems.map { it.url }.toSet()
+            val currentValidUrls = validItems.map { it.url }.toSet()
             selectedUrls.retainAll(currentValidUrls)
         }
         super.submitList(list) {
@@ -54,8 +53,8 @@ class DetectedMediaAdapter(
     }
 
     fun selectAll() {
-        val nonError = currentList.filter { !it.isErrorItem }
-        nonError.forEach { selectedUrls.add(it.url) }
+        val valid = currentList.filterIsInstance<CandidateMediaResult.Success>()
+        valid.forEach { selectedUrls.add(it.url) }
         notifyDataSetChanged()
         onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
     }
@@ -79,12 +78,14 @@ class DetectedMediaAdapter(
         return selectable > 0 && getSelectedCount() == selectable
     }
 
-    fun getSelectedCount(): Int = currentList.count { selectedUrls.contains(it.url) && !it.isErrorItem }
+    fun getSelectedCount(): Int = currentList.count { it is CandidateMediaResult.Success && selectedUrls.contains(it.url) }
 
-    fun getSelectableCount(): Int = currentList.count { !it.isErrorItem }
+    fun getSelectableCount(): Int = currentList.count { it is CandidateMediaResult.Success }
 
     fun getSelectedItems(): List<ResultItem> =
-        currentList.filter { selectedUrls.contains(it.url) && !it.isErrorItem }
+        currentList.filterIsInstance<CandidateMediaResult.Success>()
+            .filter { selectedUrls.contains(it.url) }
+            .map { it.item }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ResultItemViewHolder {
         val binding = ItemBrowserDetectedMediaBinding.inflate(
@@ -102,64 +103,71 @@ class DetectedMediaAdapter(
     inner class ResultItemViewHolder(private val binding: ItemBrowserDetectedMediaBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(item: ResultItem) {
-            val error = isErrorItem(item)
-
-            binding.tvTitle.text = item.title.ifBlank { binding.root.context.getString(R.string.untitled) }
-            val domain = try { URI(item.url).host ?: item.website } catch (e: Exception) { item.website }
-            binding.tvDomain.text = domain
-
-            // Duration badge overlaid on thumbnail
-            if (item.duration.isNotBlank()) {
-                binding.tvDuration.text = item.duration
-                binding.tvDuration.visibility = View.VISIBLE
-            } else {
-                binding.tvDuration.visibility = View.GONE
-            }
-
-            if (error) {
-                binding.root.alpha = 0.5f
-                binding.root.isEnabled = false
-                binding.cbSelect.visibility = View.INVISIBLE
-                binding.tvProtected.visibility = View.VISIBLE
-                binding.tvProtected.text = binding.root.context.getString(R.string.protected_content)
-                binding.root.setOnClickListener(null)
-            } else {
-                binding.root.alpha = 1.0f
-                binding.root.isEnabled = true
-                binding.cbSelect.visibility = View.VISIBLE
-                binding.tvProtected.visibility = View.GONE
-
-                val isSelected = selectedUrls.contains(item.url)
-                binding.cbSelect.isSelected = isSelected
-
-                // Tapping row or checkbox ONLY toggles selection — does not open format picker.
-                // The user confirms the full batch via the yellow "Download Selected (N)" button.
-                val toggleAction = View.OnClickListener {
-                    if (selectedUrls.contains(item.url)) {
-                        selectedUrls.remove(item.url)
-                    } else {
-                        selectedUrls.add(item.url)
+        fun bind(candidate: CandidateMediaResult) {
+            when (candidate) {
+                is CandidateMediaResult.Failure -> {
+                    binding.tvTitle.text = candidate.errorMessage.ifBlank {
+                        binding.root.context.getString(R.string.protected_content)
                     }
-                    val pos = bindingAdapterPosition
-                    if (pos != RecyclerView.NO_POSITION) {
-                        notifyItemChanged(pos)
-                    }
-                    onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+                    val domain = try { URI(candidate.url).host ?: "" } catch (_: Exception) { "" }
+                    binding.tvDomain.text = domain
+                    binding.tvDuration.visibility = View.GONE
+                    binding.root.alpha = 0.5f
+                    binding.root.isEnabled = false
+                    binding.cbSelect.visibility = View.INVISIBLE
+                    binding.tvProtected.visibility = View.VISIBLE
+                    binding.tvProtected.text = binding.root.context.getString(R.string.protected_content)
+                    binding.root.setOnClickListener(null)
+                    binding.ivThumb.setImageResource(R.drawable.ic_video)
                 }
 
-                binding.root.setOnClickListener(toggleAction)
-                binding.cbSelect.setOnClickListener(toggleAction)
-            }
+                is CandidateMediaResult.Success -> {
+                    val item = candidate.item
+                    binding.tvTitle.text = item.title.ifBlank { binding.root.context.getString(R.string.untitled) }
+                    val domain = try { URI(item.url).host ?: item.website } catch (_: Exception) { item.website }
+                    binding.tvDomain.text = domain
 
-            if (item.thumb.isNotBlank()) {
-                Picasso.get()
-                    .load(item.thumb)
-                    .placeholder(R.drawable.ic_video)
-                    .error(R.drawable.ic_video)
-                    .into(binding.ivThumb)
-            } else {
-                binding.ivThumb.setImageResource(R.drawable.ic_video)
+                    if (item.duration.isNotBlank()) {
+                        binding.tvDuration.text = item.duration
+                        binding.tvDuration.visibility = View.VISIBLE
+                    } else {
+                        binding.tvDuration.visibility = View.GONE
+                    }
+
+                    binding.root.alpha = 1.0f
+                    binding.root.isEnabled = true
+                    binding.cbSelect.visibility = View.VISIBLE
+                    binding.tvProtected.visibility = View.GONE
+
+                    val isSelected = selectedUrls.contains(item.url)
+                    binding.cbSelect.isSelected = isSelected
+
+                    val toggleAction = View.OnClickListener {
+                        if (selectedUrls.contains(item.url)) {
+                            selectedUrls.remove(item.url)
+                        } else {
+                            selectedUrls.add(item.url)
+                        }
+                        val pos = bindingAdapterPosition
+                        if (pos != RecyclerView.NO_POSITION) {
+                            notifyItemChanged(pos)
+                        }
+                        onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
+                    }
+
+                    binding.root.setOnClickListener(toggleAction)
+                    binding.cbSelect.setOnClickListener(toggleAction)
+
+                    if (item.thumb.isNotBlank()) {
+                        Picasso.get()
+                            .load(item.thumb)
+                            .placeholder(R.drawable.ic_video)
+                            .error(R.drawable.ic_video)
+                            .into(binding.ivThumb)
+                    } else {
+                        binding.ivThumb.setImageResource(R.drawable.ic_video)
+                    }
+                }
             }
         }
     }

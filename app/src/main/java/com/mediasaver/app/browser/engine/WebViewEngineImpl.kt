@@ -69,8 +69,8 @@ class WebViewEngineImpl(
         PageMediaResolver(resultRepository, context.applicationContext)
     }
 
-    private val _resolvedResultsFlow = MutableStateFlow<List<ResultItem>>(emptyList())
-    override val resolvedResultsFlow: StateFlow<List<ResultItem>> = _resolvedResultsFlow.asStateFlow()
+    private val _resolvedResultsFlow = MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
+    override val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> = _resolvedResultsFlow.asStateFlow()
 
     private val _isResolvingFlow = MutableStateFlow(false)
     override val isResolvingFlow: StateFlow<Boolean> = _isResolvingFlow.asStateFlow()

@@ -39,13 +39,43 @@ const val MAX_CANDIDATES_PER_PAGE = 20
  * shouldInterceptRequest). The launched coroutine is isolated: cancellation of one
  * candidate does not affect others.
  */
-class PageMediaResolver(
-    private val resultRepository: ResultRepository,
-    private val context: Context
+class PageMediaResolver internal constructor(
+    private val fetchResults: suspend (
+        inputQuery: String,
+        resetResults: Boolean,
+        addToResults: Boolean,
+        singleItem: Boolean,
+        headers: Map<String, String>?
+    ) -> List<ResultItem>,
+    private val fetchFormats: suspend (url: String) -> List<Format>
 ) {
 
-    private val _resolvedResults = MutableStateFlow<List<ResultItem>>(emptyList())
-    val resolvedResults: StateFlow<List<ResultItem>> = _resolvedResults.asStateFlow()
+    constructor(
+        resultRepository: ResultRepository,
+        context: Context
+    ) : this(
+        fetchResults = { inputQuery, resetResults, addToResults, singleItem, headers ->
+            resultRepository.getResultsFromSource(
+                inputQuery = inputQuery,
+                resetResults = resetResults,
+                addToResults = addToResults,
+                singleItem = singleItem,
+                headers = headers
+            )
+        },
+        fetchFormats = { url -> resultRepository.getFormats(url) }
+    )
+
+    private val _resolvedResults = MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
+    val resolvedResults: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> = _resolvedResults.asStateFlow()
+
+    private fun logDebug(msg: String) {
+        runCatching { Log.d("PageMediaResolver", msg) }
+    }
+
+    private fun logWarn(msg: String) {
+        runCatching { Log.w("PageMediaResolver", msg) }
+    }
 
     private val _isResolving = MutableStateFlow(false)
     val isResolving: StateFlow<Boolean> = _isResolving.asStateFlow()
@@ -95,27 +125,27 @@ class PageMediaResolver(
                 // resetResults = false: don't delete Home's results
                 // addToResults = false: don't pollute the shared results table
                 // headers: pass WebView session cookies so yt-dlp can access logged-in content
-                val results = resultRepository.getResultsFromSource(
-                    inputQuery = url,
-                    resetResults = false,
-                    addToResults = false,
-                    singleItem = false,
-                    headers = headers
+                val results = fetchResults(
+                    url,
+                    false,
+                    false,
+                    false,
+                    headers
                 )
 
                 if (isActive) {
                     // When resetResults=false, ResultRepository sets playlistTitle to MediaSaver_SEARCH.
                     // Keep all results — don't filter by playlistTitle since that would remove everything.
-                    _resolvedResults.value = results
-                    Log.d("PageMediaResolver", "Resolved ${results.size} items for $url")
+                    _resolvedResults.value = results.map { com.mediasaver.app.browser.model.CandidateMediaResult.Success(it) }
+                    logDebug("Resolved ${results.size} items for $url")
                 }
             } catch (e: CancellationException) {
                 // Expected when navigation cancels the job
-                Log.d("PageMediaResolver", "Extraction cancelled for $url")
+                logDebug("Extraction cancelled for $url")
                 throw e
             } catch (e: Exception) {
                 if (isActive) {
-                    Log.w("PageMediaResolver", "Extraction failed for $url: ${e.message}")
+                    logWarn("Extraction failed for $url: ${e.message}")
                     _resolvedResults.value = emptyList()
                 }
             } finally {
@@ -172,11 +202,11 @@ class PageMediaResolver(
                 return
             }
 
-            // Cap candidates to prevent resource exhaustion
-            val totalTracked = resolvedCandidateUrls.size + candidateJobs.size
+            // Cap candidates to prevent resource exhaustion (resolvedCandidateUrls tracks both in-flight and completed)
+            val totalTracked = resolvedCandidateUrls.size
             if (totalTracked >= MAX_CANDIDATES_PER_PAGE) {
                 val dropped = totalTracked - MAX_CANDIDATES_PER_PAGE + 1
-                Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl [dropped so far: $dropped]")
+                logWarn("Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl [dropped so far: $dropped]")
                 return
             }
 
@@ -196,38 +226,40 @@ class PageMediaResolver(
 
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
-                val results = resultRepository.getResultsFromSource(
-                    inputQuery = streamUrl,
-                    resetResults = false,
-                    addToResults = false,
-                    singleItem = false,
-                    headers = if (requestHeaders.isEmpty()) null else requestHeaders
+                val results = fetchResults(
+                    streamUrl,
+                    false,
+                    false,
+                    false,
+                    if (requestHeaders.isEmpty()) null else requestHeaders
                 )
 
                 if (isActive && results.isNotEmpty()) {
                     // Merge results into the resolved list
-                    _resolvedResults.update { current: List<ResultItem> ->
+                    _resolvedResults.update { current ->
                         val existingUrls = current.map { item -> item.url }.toSet()
-                        val newResults = results.filter { item -> item.url !in existingUrls }
+                        val newResults = results
+                            .filter { item -> item.url !in existingUrls }
+                            .map { item -> com.mediasaver.app.browser.model.CandidateMediaResult.Success(item) }
                         if (newResults.isEmpty()) {
                             current
                         } else {
                             current + newResults
                         }
                     }
-                    Log.d("PageMediaResolver", "Candidate $streamUrl resolved to ${results.size} items")
+                    logDebug("Candidate $streamUrl resolved to ${results.size} items")
                 } else if (isActive && results.isEmpty()) {
-                    // Extraction returned no results — add a placeholder with error info
+                    // Extraction returned no results — add a failure item with error info
                     addErrorCandidate(streamUrl, pageUrl, "No media found at this URL")
                 }
             } catch (e: CancellationException) {
                 // Expected when navigation cancels the job
-                Log.d("PageMediaResolver", "Candidate extraction cancelled for $streamUrl")
+                logDebug("Candidate extraction cancelled for $streamUrl")
                 throw e
             } catch (e: Exception) {
                 if (isActive) {
                     val message = e.message ?: "Extraction failed"
-                    Log.w("PageMediaResolver", "Candidate extraction failed for $streamUrl: $message")
+                    logWarn("Candidate extraction failed for $streamUrl: $message")
                     addErrorCandidate(streamUrl, pageUrl, message)
                 }
             } finally {
@@ -247,18 +279,14 @@ class PageMediaResolver(
 
     /**
      * Add an error candidate to the resolved results using [CandidateMediaResult.Failure].
-     *
-     * The error item is created from the sealed failure model and guarded against conversion
-     * to download requests.
      */
     private fun addErrorCandidate(streamUrl: String, pageUrl: String, errorMessage: String) {
         val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(streamUrl, errorMessage, pageUrl)
-        val errorItem = failure.toPlaceholderResultItem()
-        _resolvedResults.update { current: List<ResultItem> ->
+        _resolvedResults.update { current ->
             if (current.any { item -> item.url == streamUrl }) {
                 current
             } else {
-                current + errorItem
+                current + failure
             }
         }
     }
@@ -267,7 +295,7 @@ class PageMediaResolver(
      * Get formats for a specific URL using the shared extraction pipeline.
      */
     suspend fun getFormats(url: String): List<Format> {
-        return resultRepository.getFormats(url)
+        return fetchFormats(url)
     }
 
     /**

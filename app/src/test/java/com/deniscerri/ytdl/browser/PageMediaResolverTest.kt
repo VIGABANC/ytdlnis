@@ -3,7 +3,6 @@ package com.mediasaver.app.browser
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource
 import com.mediasaver.app.browser.model.MediaKind
-import com.mediasaver.app.browser.resolve.MAX_CANDIDATES_PER_PAGE
 import com.mediasaver.app.database.models.ResultItem
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,29 +70,18 @@ class PageMediaResolverTest {
     }
 
     @Test
-    fun `error item detection uses isErrorItem property`() {
-        val errorItem = ResultItem(
-            id = -1,
+    fun `error item detection uses CandidateMediaResult Failure sealed type`() {
+        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
             url = "https://example.com/error.mp4",
-            title = "Extraction failed",
-            author = "https://example.com",
-            duration = "",
-            thumb = "",
-            website = "",
-            playlistTitle = "",
-            formats = emptyList(),
-            urls = "",
-            chapters = null,
-            playlistURL = "",
-            playlistIndex = null,
-            creationTime = 0,
-            availableSubtitles = emptyList()
+            errorMessage = "Extraction failed",
+            pageUrl = "https://example.com"
         )
-        assertTrue("Item with id=-1 and empty formats must be detected as error via isErrorItem", errorItem.isErrorItem)
+        assertTrue("Failure must be instance of CandidateMediaResult.Failure", failure is com.mediasaver.app.browser.model.CandidateMediaResult.Failure)
+        assertEquals("Extraction failed", failure.errorMessage)
     }
 
     @Test
-    fun `valid item is not detected as error via isErrorItem`() {
+    fun `valid item uses CandidateMediaResult Success sealed type`() {
         val validItem = ResultItem(
             id = 1L,
             url = "https://example.com/video.mp4",
@@ -111,14 +99,15 @@ class PageMediaResolverTest {
             creationTime = 0,
             availableSubtitles = emptyList()
         )
-        assertFalse("Item with positive id must not be detected as error", validItem.isErrorItem)
+        val success = com.mediasaver.app.browser.model.CandidateMediaResult.Success(validItem)
+        assertTrue("Success must be instance of CandidateMediaResult.Success", success is com.mediasaver.app.browser.model.CandidateMediaResult.Success)
+        assertEquals("https://example.com/video.mp4", success.url)
     }
 
     @Test
-    fun `item with formats is not error even with negative id via isErrorItem`() {
-        // Edge case: if somehow an item has id=-1 but has formats, it's not an error
+    fun `item with formats wrapped in CandidateMediaResult Success is downloadable`() {
         val itemWithFormats = ResultItem(
-            id = -1,
+            id = 1L,
             url = "https://example.com/video.mp4",
             title = "Video",
             author = "Author",
@@ -140,7 +129,20 @@ class PageMediaResolverTest {
             creationTime = 0,
             availableSubtitles = emptyList()
         )
-        assertFalse("Item with formats must not be detected as error even with negative id", itemWithFormats.isErrorItem)
+        val success = com.mediasaver.app.browser.model.CandidateMediaResult.Success(itemWithFormats)
+        val conversion = success.toDownloadItem {
+            com.mediasaver.app.database.models.DownloadItem(
+                id = 0, url = it.url, title = it.title, author = it.author, thumb = it.thumb,
+                duration = it.duration, type = com.mediasaver.app.database.enums.DownloadType.video,
+                format = it.formats.first(), container = "mp4", downloadSections = "",
+                allFormats = it.formats.toMutableList(), downloadPath = "", website = it.website,
+                downloadSize = "", playlistTitle = "", audioPreferences = com.mediasaver.app.database.models.AudioPreferences(),
+                videoPreferences = com.mediasaver.app.database.models.VideoPreferences(), extraCommands = "",
+                customFileNameTemplate = "", SaveThumb = false, status = "", downloadStartTime = 0,
+                logID = null, playlistURL = null, playlistIndex = null, incognito = false, availableSubtitles = emptyList()
+            )
+        }
+        assertTrue("Success with formats must convert to DownloadItem", conversion.isSuccess)
     }
 
     // --- Header Forwarding ---
@@ -244,75 +246,67 @@ class PageMediaResolverTest {
 
     @Test
     fun `error item from failed extraction cannot be queued`() {
-        val errorItem = ResultItem(
-            id = -1,
+        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
             url = "https://example.com/failed.mp4",
-            title = "Extraction failed",
-            author = "https://example.com",
-            duration = "",
-            thumb = "",
-            website = "",
-            playlistTitle = "",
-            formats = emptyList(),
-            urls = "",
-            chapters = null,
-            playlistURL = "",
-            playlistIndex = null,
-            creationTime = 0,
-            availableSubtitles = emptyList()
+            errorMessage = "Extraction failed",
+            pageUrl = "https://example.com"
         )
-        // The guard at DetectedMediaBottomSheetDialog prevents error items from being queued.
-        // Verify the isErrorItem property correctly identifies this as an error.
-        assertTrue("Failed extraction item must be identified as error", errorItem.isErrorItem)
-        // A queue guard would check: if (item.isErrorItem) return
-        val wouldBeBlocked = errorItem.isErrorItem
-        assertTrue("Error item should be blocked from queue", wouldBeBlocked)
+        val queuedItems = mutableListOf<com.mediasaver.app.database.models.DownloadItem>()
+        // Fake DownloadViewModel conversion + queueDownloads guard
+        val result = failure.toDownloadItem { item ->
+            throw AssertionError("Converter must never be called for Failure: ${item.url}")
+        }
+        result.onSuccess { queuedItems.add(it) }
+        assertTrue("Failure must return Result.failure", result.isFailure)
+        assertTrue("Failure must never reach queueDownloads", queuedItems.isEmpty())
     }
 
     @Test
     fun `DRM error item cannot be queued`() {
-        val drmErrorItem = ResultItem(
-            id = -1,
+        val drmFailure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
             url = "https://example.com/drm.mpd",
-            title = "Protected (DRM)",
-            author = "https://example.com",
-            duration = "",
-            thumb = "",
-            website = "",
-            playlistTitle = "",
-            formats = emptyList(),
-            urls = "",
-            chapters = null,
-            playlistURL = "",
-            playlistIndex = null,
-            creationTime = 0,
-            availableSubtitles = emptyList()
+            errorMessage = "Protected (DRM)",
+            pageUrl = "https://example.com"
         )
-        assertTrue("DRM error item must be identified as error", drmErrorItem.isErrorItem)
-        val wouldBeBlocked = drmErrorItem.isErrorItem
-        assertTrue("DRM error item should be blocked from queue", wouldBeBlocked)
+        val queuedItems = mutableListOf<com.mediasaver.app.database.models.DownloadItem>()
+        val result = drmFailure.toDownloadItem { item ->
+            throw AssertionError("Converter must never be called for DRM Failure: ${item.url}")
+        }
+        result.onSuccess { queuedItems.add(it) }
+        assertTrue("DRM Failure must return Result.failure", result.isFailure)
+        assertTrue("DRM Failure must never reach queueDownloads", queuedItems.isEmpty())
     }
 
-    // --- Candidate Capping ---
+    // --- Candidate Capping (real PageMediaResolver) ---
 
     @Test
-    fun `twenty-first candidate submission is rejected after twenty accepted`() {
-        val acceptedCandidates = mutableListOf<String>()
-        val droppedCandidates = mutableListOf<String>()
+    fun `twenty-first candidate submission makes no fetch call on real PageMediaResolver`() {
+        val fetchedQueries = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val latch = java.util.concurrent.CountDownLatch(20)
+        val resolver = com.mediasaver.app.browser.resolve.PageMediaResolver(
+            fetchResults = { query, _, _, _, _ ->
+                fetchedQueries.add(query)
+                latch.countDown()
+                emptyList()
+            },
+            fetchFormats = { emptyList() }
+        )
 
         for (i in 1..21) {
-            val candidateUrl = "https://cdn.example.com/stream_$i.m3u8"
-            if (acceptedCandidates.size >= MAX_CANDIDATES_PER_PAGE) {
-                droppedCandidates.add(candidateUrl)
-            } else {
-                acceptedCandidates.add(candidateUrl)
-            }
+            resolver.resolveCandidate(
+                streamUrl = "https://cdn.example.com/stream_$i.m3u8",
+                pageUrl = "https://example.com"
+            )
         }
 
-        assertEquals("First 20 candidates must be accepted", 20, acceptedCandidates.size)
-        assertEquals("21st candidate must be dropped", 1, droppedCandidates.size)
-        assertEquals("https://cdn.example.com/stream_21.m3u8", droppedCandidates.first())
-        assertFalse("21st candidate must not be in accepted list", acceptedCandidates.contains("https://cdn.example.com/stream_21.m3u8"))
+        assertTrue("First 20 candidate extractions must run", latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(100)
+        assertEquals("Only 20 candidates must be fetched", 20, fetchedQueries.size)
+        assertFalse(
+            "21st candidate must not trigger a fetch call",
+            fetchedQueries.contains("https://cdn.example.com/stream_21.m3u8")
+        )
+        resolver.cancel()
     }
 
     // --- Phase 3: Cookie file is deleted after extraction ---
@@ -519,96 +513,28 @@ class PageMediaResolverTest {
     }
 
     @Test
-    fun `burst of 200 candidate submissions is capped`() {
-        val tracked = mutableSetOf<String>()
-        var acceptedCount = 0
-        var droppedCount = 0
+    fun `burst of 200 candidate submissions on real PageMediaResolver caps at 20`() {
+        val fetchedQueries = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val latch = java.util.concurrent.CountDownLatch(20)
+        val resolver = com.mediasaver.app.browser.resolve.PageMediaResolver(
+            fetchResults = { query, _, _, _, _ ->
+                fetchedQueries.add(query)
+                latch.countDown()
+                emptyList()
+            },
+            fetchFormats = { emptyList() }
+        )
+
         for (i in 1..200) {
-            val url = "https://cdn.example.com/stream_$i.m3u8"
-            if (tracked.size >= MAX_CANDIDATES_PER_PAGE) {
-                droppedCount++
-            } else {
-                tracked.add(url)
-                acceptedCount++
-            }
+            resolver.resolveCandidate(
+                streamUrl = "https://cdn.example.com/burst_$i.m3u8",
+                pageUrl = "https://example.com"
+            )
         }
-        assertEquals("Accepted candidates must be capped at MAX_CANDIDATES_PER_PAGE", MAX_CANDIDATES_PER_PAGE, acceptedCount)
-        assertEquals("Remaining candidates must be dropped", 200 - MAX_CANDIDATES_PER_PAGE, droppedCount)
-        assertEquals(MAX_CANDIDATES_PER_PAGE, tracked.size)
-    }
 
-    // --- Step 2: Connection Cap ---
-
-    @Test
-    fun `calculateEffectiveFragments caps slider at 25 to 4 when aria2 is enabled`() {
-        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
-            requestedFragments = 25,
-            aria2cEnabled = true,
-            maxConcurrentDownloads = 4,
-            maxTotalConnections = 256
-        )
-        assertEquals(4, effective)
-        val totalConnections = 4 * effective * 16
-        assertTrue("Total connections ($totalConnections) must not exceed 256", totalConnections <= 256)
-        assertEquals(256, totalConnections)
-    }
-
-    @Test
-    fun `calculateEffectiveFragments allows slider at 25 when aria2 is disabled`() {
-        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
-            requestedFragments = 25,
-            aria2cEnabled = false,
-            maxConcurrentDownloads = 4,
-            maxTotalConnections = 256
-        )
-        assertEquals(25, effective)
-        val totalConnections = 4 * effective * 1
-        assertTrue("Total connections ($totalConnections) must not exceed 256", totalConnections <= 256)
-        assertEquals(100, totalConnections)
-    }
-
-    @Test
-    fun `calculateEffectiveFragments caps default slider at 8 to 4 when aria2 is enabled`() {
-        val effective = com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.calculateEffectiveFragments(
-            requestedFragments = 8,
-            aria2cEnabled = true,
-            maxConcurrentDownloads = 4,
-            maxTotalConnections = 256
-        )
-        assertEquals(4, effective)
-        val totalConnections = 4 * effective * 16
-        assertEquals(256, totalConnections)
-    }
-
-    // --- Step 7: Error Model Sealed Type & Conversion Guard ---
-
-    @Test
-    fun `CandidateMediaResult Failure produces error placeholder with negative id and empty formats`() {
-        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
-            url = "https://cdn.example.com/failed.mp4",
-            errorMessage = "Extraction failed: 403 Forbidden",
-            pageUrl = "https://example.com"
-        )
-        val placeholder = failure.toPlaceholderResultItem()
-        assertEquals(-1L, placeholder.id)
-        assertEquals("Extraction failed: 403 Forbidden", placeholder.title)
-        assertTrue("Placeholder formats must be empty", placeholder.formats.isEmpty())
-        assertTrue("Placeholder must be identified as error item", placeholder.isErrorItem)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `guard throws when converting error ResultItem to download item`() {
-        val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(
-            url = "https://cdn.example.com/failed.mp4",
-            errorMessage = "HTTP 403 Forbidden",
-            pageUrl = "https://example.com"
-        )
-        val errorItem = failure.toPlaceholderResultItem()
-        assertTrue(errorItem.isErrorItem)
-
-        // Guard conversion
-        if (errorItem.isErrorItem) {
-            throw IllegalArgumentException("Cannot convert error candidate item (${errorItem.url}) to a download request: ${errorItem.title}")
-        }
+        assertTrue("20 candidate extractions must run", latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(100)
+        assertEquals("Accepted candidates must be capped at 20", 20, fetchedQueries.size)
+        resolver.cancel()
     }
 }

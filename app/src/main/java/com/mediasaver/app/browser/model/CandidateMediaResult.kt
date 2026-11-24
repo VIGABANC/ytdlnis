@@ -1,38 +1,33 @@
 package com.mediasaver.app.browser.model
 
+import com.mediasaver.app.database.models.DownloadItem
 import com.mediasaver.app.database.models.ResultItem
 
 /**
- * Explicit sealed type representing candidate media extraction outcomes,
- * replacing the sentinel id = -1 pattern with type-safe representations.
+ * Explicit sealed type representing candidate media extraction outcomes.
+ * Replaces the sentinel id = -1 pattern across the entire browser candidate flow.
  */
 sealed class CandidateMediaResult {
-    data class Success(val item: ResultItem) : CandidateMediaResult()
+    abstract val url: String
+
+    data class Success(val item: ResultItem) : CandidateMediaResult() {
+        override val url: String get() = item.url
+    }
+
     data class Failure(
-        val url: String,
+        override val url: String,
         val errorMessage: String,
         val pageUrl: String = ""
-    ) : CandidateMediaResult() {
-        /**
-         * Converts this failure to a placeholder [ResultItem] for UI adapters
-         * that display extraction errors to the user.
-         */
-        fun toPlaceholderResultItem(): ResultItem = ResultItem(
-            id = -1,
-            url = url,
-            title = errorMessage,
-            author = pageUrl,
-            duration = "",
-            thumb = "",
-            website = "",
-            playlistTitle = "",
-            formats = emptyList(),
-            urls = "",
-            chapters = null,
-            playlistURL = "",
-            playlistIndex = null,
-            creationTime = System.currentTimeMillis() / 1000,
-            availableSubtitles = emptyList()
+    ) : CandidateMediaResult()
+
+    /**
+     * Safely converts a candidate to a [DownloadItem] via [converter].
+     * A [Failure] returns [Result.failure] and never throws or reaches download queuing.
+     */
+    fun toDownloadItem(converter: (ResultItem) -> DownloadItem): Result<DownloadItem> = when (this) {
+        is Success -> Result.success(converter(item))
+        is Failure -> Result.failure(
+            IllegalStateException(errorMessage.ifBlank { "Cannot download failed candidate: $url" })
         )
     }
 }
