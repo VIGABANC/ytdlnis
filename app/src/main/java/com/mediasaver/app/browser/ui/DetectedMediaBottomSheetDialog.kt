@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  * - queueDownloads() is NEVER called directly from this sheet (Phase 7)
  */
 class DetectedMediaBottomSheetDialog(
-    private val resolvedResultsFlow: StateFlow<List<ResultItem>>,
+    private val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>,
     private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
     private val isResolvingFlow: StateFlow<Boolean>,
     private val downloadViewModel: DownloadViewModel,
@@ -104,16 +104,32 @@ class DetectedMediaBottomSheetDialog(
         // This sheet NEVER calls queueDownloads() directly.
         binding.btnDownloadSelected.setOnClickListener {
             val selected = adapter.getSelectedItems()
-                .filter { !it.isErrorItem }   // guard — error items must never reach the queue
-            if (selected.isEmpty()) return@setOnClickListener
+            if (selected.isEmpty()) {
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    getString(R.string.protected_content),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
 
             binding.btnDownloadSelected.isEnabled = false
 
-            val (downloadType, formatId, container) = when (currentQuality) {
-                SelectedQuality.VIDEO_1080P -> Triple(DownloadType.video, "1080p_MediaSavergeneric", "mp4")
-                SelectedQuality.VIDEO_720P  -> Triple(DownloadType.video, "720p_MediaSavergeneric",  "mp4")
-                SelectedQuality.VIDEO_360P  -> Triple(DownloadType.video, "360p_MediaSavergeneric",  "mp4")
-                SelectedQuality.AUDIO_MP3   -> Triple(DownloadType.audio, "best",                    "mp3")
+            val formatUtil = com.mediasaver.app.util.FormatUtil(requireContext())
+            val genericAudioFormats = formatUtil.getGenericAudioFormats(resources)
+            val genericVideoFormats = formatUtil.getGenericVideoFormats(resources)
+
+            val (downloadType, presetFormat) = when (currentQuality) {
+                SelectedQuality.VIDEO_1080P -> DownloadType.video to (
+                    genericVideoFormats.firstOrNull { it.format_id.startsWith("1080p") } ?: genericVideoFormats.first()
+                )
+                SelectedQuality.VIDEO_720P -> DownloadType.video to (
+                    genericVideoFormats.firstOrNull { it.format_id.startsWith("720p") } ?: genericVideoFormats.first()
+                )
+                SelectedQuality.VIDEO_360P -> DownloadType.video to (
+                    genericVideoFormats.firstOrNull { it.format_id.startsWith("360p") } ?: genericVideoFormats.first()
+                )
+                SelectedQuality.AUDIO_MP3 -> DownloadType.audio to genericAudioFormats.first()
             }
 
             val targetHeight = when (currentQuality) {
@@ -123,31 +139,39 @@ class DetectedMediaBottomSheetDialog(
                 else -> 720
             }
 
-            val downloadItems = selected.map { resultItem ->
-                val item = downloadViewModel.createDownloadItemFromResult(
-                    result = resultItem,
-                    givenType = downloadType
-                )
-                item.type = downloadType
-                item.container = container
-
-                if (downloadType == DownloadType.audio) {
-                    val audioFormat = resultItem.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
-                        ?: Format(format_id = "best", container = "mp3", format_note = "MP3", encoding = "mp3")
-                    item.format = audioFormat
-                } else {
-                    val matchingFormat = resultItem.formats.firstOrNull { format ->
-                        (format.height == targetHeight || format.format_note.contains("${targetHeight}p", ignoreCase = true)) &&
-                        format.vcodec.isNotBlank() && format.vcodec != "none"
-                    }
-                    item.format = matchingFormat ?: Format(
-                        format_id = formatId,
-                        container = container,
-                        format_note = "${targetHeight}p",
-                        vcodec = "mp4"
+            val conversionResults = selected.map { resultItem ->
+                com.mediasaver.app.browser.model.CandidateMediaResult.Success(resultItem).toDownloadItem { validResult ->
+                    val item = downloadViewModel.createDownloadItemFromResult(
+                        result = validResult,
+                        givenType = downloadType
                     )
+                    item.type = downloadType
+                    if (presetFormat.container.isNotBlank()) {
+                        item.container = presetFormat.container
+                    }
+
+                    if (downloadType == DownloadType.audio) {
+                        val audioFormat = validResult.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
+                            ?: presetFormat
+                        item.format = audioFormat
+                    } else {
+                        val matchingFormat = validResult.formats.firstOrNull { format ->
+                            (format.height == targetHeight || format.format_note.contains("${targetHeight}p", ignoreCase = true)) &&
+                            format.vcodec.isNotBlank() && format.vcodec != "none"
+                        }
+                        item.format = matchingFormat ?: presetFormat
+                    }
+                    item
                 }
-                item
+            }
+
+            val downloadItems = conversionResults.mapNotNull { it.getOrNull() }
+            if (downloadItems.isEmpty()) {
+                val failureMessage = conversionResults.firstOrNull { it.isFailure }?.exceptionOrNull()?.message
+                    ?: getString(R.string.protected_content)
+                android.widget.Toast.makeText(requireContext(), failureMessage, android.widget.Toast.LENGTH_SHORT).show()
+                binding.btnDownloadSelected.isEnabled = true
+                return@setOnClickListener
             }
 
             if (downloadItems.size == 1) {
@@ -186,21 +210,23 @@ class DetectedMediaBottomSheetDialog(
                 val linkItems = links
                     .filter { link -> link.url !in resolvedUrls }
                     .map { link ->
-                        ResultItem(
-                            0,
-                            link.url,
-                            link.title.ifBlank { "" },
-                            "",
-                            "",
-                            "",
-                            "",
-                            "",
-                            arrayListOf(),
-                            "",
-                            arrayListOf(),
-                            "",
-                            null,
-                            System.currentTimeMillis()
+                        com.mediasaver.app.browser.model.CandidateMediaResult.Success(
+                            ResultItem(
+                                0,
+                                link.url,
+                                link.title.ifBlank { "" },
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                arrayListOf(),
+                                "",
+                                arrayListOf(),
+                                "",
+                                null,
+                                System.currentTimeMillis()
+                            )
                         )
                     }
 
