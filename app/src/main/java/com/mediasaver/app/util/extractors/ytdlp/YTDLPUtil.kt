@@ -1119,8 +1119,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             //request.addOption("--external-downloader-args", "aria2c:\"--check-certificate=false\"")
         }
 
-        val rawFragments = sharedPreferences.getInt("concurrent_fragments", 1)
-        val concurrentFragments = calculateEffectiveFragments(rawFragments, aria2)
+        val concurrentFragments = sharedPreferences.getInt("concurrent_fragments", 1)
         if (concurrentFragments > 1) request.addOption("-N", concurrentFragments)
 
         val retries = sharedPreferences.getString("retries", "")!!
@@ -1869,27 +1868,6 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     }
 
     companion object {
-        const val MAX_TOTAL_CONNECTIONS = 256
-        const val ARIA2C_CONNECTIONS_PER_DOWNLOAD = 16
-        const val MAX_CONCURRENT_DOWNLOADS = 4
-
-        /**
-         * Hard cap on concurrent downloads × concurrent fragments × aria2c connections.
-         * Enforces that the total worst-case connection load does not exceed [maxTotalConnections] (256).
-         * With aria2c enabled (16 conns/download) and 4 concurrent downloads:
-         * 4 * fragments * 16 <= 256 => fragments <= 4.
-         */
-        fun calculateEffectiveFragments(
-            requestedFragments: Int,
-            aria2cEnabled: Boolean,
-            maxConcurrentDownloads: Int = MAX_CONCURRENT_DOWNLOADS,
-            maxTotalConnections: Int = MAX_TOTAL_CONNECTIONS
-        ): Int {
-            val connectionsPerDownload = if (aria2cEnabled) ARIA2C_CONNECTIONS_PER_DOWNLOAD else 1
-            val maxAllowedFragments = maxTotalConnections / (maxConcurrentDownloads * connectionsPerDownload)
-            return requestedFragments.coerceIn(1, kotlin.math.max(1, maxAllowedFragments))
-        }
-
         /**
          * Writes a temporary Netscape cookies file scoped to the target domain.
          */
