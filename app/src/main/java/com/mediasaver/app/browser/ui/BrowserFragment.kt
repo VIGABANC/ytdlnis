@@ -182,9 +182,12 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        // Tab count badge tap opens tab switcher
+        // Tab count badge tap opens tab switcher sheet
         binding.tvTabCountBadge.setOnClickListener {
-            showOverflowMenu(it)
+            TabSwitcherBottomSheetDialog(
+                tabManager = browserViewModel.tabManager,
+                onTabSelected = { tabId -> attachEngineView(tabId) }
+            ).show(childFragmentManager, "TabSwitcher")
         }
     }
 
@@ -251,6 +254,18 @@ class BrowserFragment : Fragment() {
 
                 val dialog = DetectedLinksBottomSheetDialog(engine.detectedLinksFlow)
                 dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
+            }
+        }
+
+        // Bubble position persistence: save normalized position to ViewModel on every move
+        bubble.onPositionChangedListener = { normX, normY ->
+            browserViewModel.bubblePosition.value = Pair(normX, normY)
+        }
+
+        // Restore bubble position after view is laid out (survives rotation / tab switch)
+        binding.root.post {
+            browserViewModel.bubblePosition.value?.let { (normX, normY) ->
+                bubble.setNormalizedPosition(normX, normY)
             }
         }
 

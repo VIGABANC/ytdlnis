@@ -16,6 +16,9 @@ class BrowserViewModel(context: Context) : ViewModel() {
     val tabManager = BrowserTabManager(context.applicationContext)
     val browserRepository = BrowserRepository(context.applicationContext)
 
+    // Bubble position StateFlow persisted across configuration changes / rotation
+    val bubblePosition = kotlinx.coroutines.flow.MutableStateFlow<Pair<Float, Float>?>(null)
+
     override fun onCleared() {
         super.onCleared()
         tabManager.destroy()
