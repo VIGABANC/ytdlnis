@@ -24,7 +24,8 @@ Status: APPROVED
 Status: APPROVED
 
 ## 7. Forward navigation button
-Status: DEFER
+Status: APPROVED
+Note: Show Back/Forward toolbar controls when the address field remains at least 128dp wide; otherwise put Forward in the menu opened by an always-visible 48dp overflow button. Route every action through the active tab's engine. The revised design is in `docs/superpowers/specs/2026-11-24-browser-navigation-fix-design.md`.
 
 ## 8. Speed changes (concurrent fragments default 8, aria2c args, DownloadWorker timing)
 Status: APPROVED
@@ -46,17 +47,18 @@ Status: CHANGE
 Note: The README says the ID is com.mediasaver.app. Users on the old ID won't upgrade in place.
 
 ## 13. Cookie policy: exact host match vs registrable-domain matching
-Status:
-Note: Exact host matching prevents cross-host cookie leakage but strips cookies when a page (e.g. `example.com`) embeds authenticated media on a CDN subdomain or third-party CDN host.
-
-## 13. Browser metadata accuracy
 Status: BLOCKED
-Reason: No item 13 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
+Note: Exact host matching prevents cross-host cookie leakage but strips cookies when a page (e.g. `example.com`) embeds authenticated media on a CDN subdomain or third-party CDN host.
+Reason: This task does not approve changing the existing exact-host cookie policy; keep it unchanged.
+
+## 16. Browser metadata accuracy and display
+Status: APPROVED
+Scope: Reuse the existing `ResultRepository`/`YTDLPUtil` path for browser URL metadata, with a metadata-only mode that uses yt-dlp `-J --no-playlist` regardless of the NewPipe preference. Do not add a second extractor implementation or change Home's normal extractor preference. Show title, resolution, format, duration, thumbnail, and extractor-reported size; preserve exact/approximate/unknown size semantics (`~` for approximate, `-` for unknown), with merged size exact only when every part is exact. Do not add a direct-file HEAD probe.
 
 ## 14. Direct-file size probe
 Status: BLOCKED
-Reason: No item 14 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
+Reason: Direct-file HEAD probes are outside this approved scope; use extractor-provided size only.
 
 ## 15. Request-level ad blocking
-Status: BLOCKED
-Reason: No item 15 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
+Status: APPROVED
+Implementation: GeckoView `org.mozilla.geckoview:geckoview-release:160.0.20261116130455` plus the bundled official uBlock Origin `1.77.0` WebExtension source and EasyList/EasyPrivacy. Ad blocking defaults on in balanced mode; strict mode is opt-in. Bundle the extension source rather than adding adblock-rust/JNI.
