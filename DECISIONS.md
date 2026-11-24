@@ -48,3 +48,7 @@ Note: The README says the ID is com.mediasaver.app. Users on the old ID won't up
 ## 13. Browser metadata accuracy
 Status: BLOCKED
 Reason: No item 13 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
+
+## 14. Direct-file size probe
+Status: BLOCKED
+Reason: No item 14 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
