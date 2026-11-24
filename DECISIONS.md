@@ -45,6 +45,10 @@ Status: KEEP
 Status: CHANGE
 Note: The README says the ID is com.mediasaver.app. Users on the old ID won't upgrade in place.
 
+## 13. Cookie policy: exact host match vs registrable-domain matching
+Status:
+Note: Exact host matching prevents cross-host cookie leakage but strips cookies when a page (e.g. `example.com`) embeds authenticated media on a CDN subdomain or third-party CDN host.
+
 ## 13. Browser metadata accuracy
 Status: BLOCKED
 Reason: No item 13 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
