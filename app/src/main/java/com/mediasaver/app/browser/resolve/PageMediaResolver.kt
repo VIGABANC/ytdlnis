@@ -54,6 +54,7 @@ class PageMediaResolver(
     private var lastResolvedUrl: String? = null
 
     // Candidate resolution tracking — capped at MAX_CANDIDATES_PER_PAGE
+    private val candidateLock = Any()
     private val candidateJobs = mutableMapOf<String, Job>()
     private val resolvedCandidateUrls = mutableSetOf<String>()
 
@@ -157,41 +158,41 @@ class PageMediaResolver(
         isProtected: Boolean = false,
         headers: Map<String, String>? = null
     ) {
-        // Filter internal URLs
+        // Filter internal URLs / SSRF
         if (!isExtractableUrl(streamUrl)) {
             return
         }
 
-        // De-duplicate: skip if already resolved or resolving this candidate
-        if (resolvedCandidateUrls.contains(streamUrl)) {
-            return
-        }
-        if (candidateJobs[streamUrl]?.isActive == true) {
-            return
-        }
+        synchronized(candidateLock) {
+            // De-duplicate: skip if already resolved or resolving this candidate
+            if (resolvedCandidateUrls.contains(streamUrl)) {
+                return
+            }
+            if (candidateJobs[streamUrl]?.isActive == true) {
+                return
+            }
 
-        // Cap candidates to prevent resource exhaustion
-        val totalTracked = resolvedCandidateUrls.size + candidateJobs.size
-        if (totalTracked >= MAX_CANDIDATES_PER_PAGE) {
-            val dropped = totalTracked - MAX_CANDIDATES_PER_PAGE + 1
-            Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl [dropped so far: $dropped]")
-            return
-        }
+            // Cap candidates to prevent resource exhaustion
+            val totalTracked = resolvedCandidateUrls.size + candidateJobs.size
+            if (totalTracked >= MAX_CANDIDATES_PER_PAGE) {
+                val dropped = totalTracked - MAX_CANDIDATES_PER_PAGE + 1
+                Log.w("PageMediaResolver", "Candidate cap reached ($MAX_CANDIDATES_PER_PAGE). Dropping $streamUrl [dropped so far: $dropped]")
+                return
+            }
 
-        // Block DRM-protected candidates — show as error immediately
-        if (isProtected) {
-            addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
+            // Block DRM-protected candidates — show as error immediately
+            if (isProtected) {
+                addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
+                resolvedCandidateUrls.add(streamUrl)
+                return
+            }
+
             resolvedCandidateUrls.add(streamUrl)
-            return
         }
-
-        resolvedCandidateUrls.add(streamUrl)
         _isResolving.value = true
 
-        // Build request headers: always set Referer to pageUrl, add WebView headers if provided
-        val requestHeaders = mutableMapOf<String, String>()
-        requestHeaders["Referer"] = pageUrl
-        headers?.let { requestHeaders.putAll(it) }
+        // Build request headers: scope cookies only to candidate's own host (remove cross-host Cookie/X-Page-Url)
+        val requestHeaders = sanitizeCandidateHeaders(streamUrl, pageUrl, headers)
 
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
@@ -230,15 +231,18 @@ class PageMediaResolver(
                     addErrorCandidate(streamUrl, pageUrl, message)
                 }
             } finally {
-                candidateJobs.remove(streamUrl)
-                // Check if any jobs are still active
-                if (candidateJobs.isEmpty() && currentJob?.isActive != true) {
-                    _isResolving.value = false
+                synchronized(candidateLock) {
+                    candidateJobs.remove(streamUrl)
+                    if (candidateJobs.isEmpty() && currentJob?.isActive != true) {
+                        _isResolving.value = false
+                    }
                 }
             }
         }
 
-        candidateJobs[streamUrl] = job
+        synchronized(candidateLock) {
+            candidateJobs[streamUrl] = job
+        }
     }
 
     /**
@@ -288,9 +292,11 @@ class PageMediaResolver(
      */
     fun cancel() {
         currentJob?.cancel()
-        candidateJobs.values.forEach { it.cancel() }
-        candidateJobs.clear()
-        resolvedCandidateUrls.clear()
+        synchronized(candidateLock) {
+            candidateJobs.values.forEach { it.cancel() }
+            candidateJobs.clear()
+            resolvedCandidateUrls.clear()
+        }
         _isResolving.value = false
         lastResolvedUrl = null
     }
@@ -301,25 +307,126 @@ class PageMediaResolver(
     fun clearResolvedResults() {
         _resolvedResults.value = emptyList()
         lastResolvedUrl = null
-        resolvedCandidateUrls.clear()
-        candidateJobs.values.forEach { it.cancel() }
-        candidateJobs.clear()
+        synchronized(candidateLock) {
+            candidateJobs.values.forEach { it.cancel() }
+            candidateJobs.clear()
+            resolvedCandidateUrls.clear()
+        }
         _isResolving.value = false
     }
 
-    /**
-     * Check if a URL is eligible for extraction.
-     * Filters out internal URLs and non-HTTP URLs.
-     * Direct media files (.mp4, .m3u8, .mpd, etc.) are allowed through so yt-dlp can handle them.
-     */
-    private fun isExtractableUrl(url: String): Boolean {
-        if (url.isBlank()) return false
-        if (url.startsWith("mediastart://")) return false
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return false
+    companion object {
+        /**
+         * Sanitize headers for candidate extraction.
+         * Enforces that cookies and X-Page-Url are ONLY sent to candidate URLs matching the page host.
+         * Third-party candidates (CDNs, external hosts) have Cookie and X-Page-Url stripped.
+         */
+        fun sanitizeCandidateHeaders(
+            streamUrl: String,
+            pageUrl: String,
+            headers: Map<String, String>?
+        ): Map<String, String> {
+            val sanitized = mutableMapOf<String, String>()
+            sanitized["Referer"] = pageUrl
+            if (headers != null) {
+                sanitized.putAll(headers)
+            }
 
-        // Must be a valid web URL — check the base part before any hash fragment
-        // because YouTube SPA URLs like https://m.youtube.com/#watch?v=... have hash fragments
-        val baseUrl = url.split("#").first()
-        return Patterns.WEB_URL.matcher(baseUrl).matches()
+            val streamHost = runCatching { java.net.URI(streamUrl).host?.lowercase() }.getOrNull()
+            val pageHost = runCatching { java.net.URI(pageUrl).host?.lowercase() }.getOrNull()
+
+            val isSameHost = streamHost != null && pageHost != null && streamHost == pageHost
+            if (!isSameHost) {
+                // Cross-host candidate: strip cookies and X-Page-Url to prevent leaking cookies
+                val keysToRemove = sanitized.keys.filter {
+                    it.equals("Cookie", ignoreCase = true) || it.equals("X-Page-Url", ignoreCase = true)
+                }
+                keysToRemove.forEach { sanitized.remove(it) }
+            }
+            return sanitized
+        }
+
+        /**
+         * Validate if a URL is safe and extractable.
+         * Only accepts http:// and https:// schemes.
+         * Rejects loopback, link-local, private-range (IPv4 and IPv6), and local/internal hosts.
+         * Allows public CDN domains and any valid public internet host.
+         */
+        fun isExtractableUrl(url: String): Boolean {
+            if (url.isBlank()) return false
+            if (url.startsWith("mediastart://", ignoreCase = true)) return false
+            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return false
+
+            val baseUrl = url.split("#").first()
+            val uri = runCatching { java.net.URI(baseUrl) }.getOrNull() ?: return false
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+
+            val rawHost = uri.host ?: return false
+            val host = rawHost.removePrefix("[").removeSuffix("]").trim().lowercase()
+            if (host.isEmpty()) return false
+
+            // Reject local and internal hostnames
+            if (host == "localhost" || host.endsWith(".localhost") ||
+                host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan")
+            ) {
+                return false
+            }
+
+            // Reject loopback, link-local, private-range, multicast, and any-local IP addresses
+            if (isBlockedIpAddress(host)) {
+                return false
+            }
+
+            return true
+        }
+
+        private fun isBlockedIpAddress(host: String): Boolean {
+            val isIpv6 = host.contains(':')
+            val isIpv4 = host.split('.').let { parts ->
+                parts.size == 4 && parts.all { it.toIntOrNull() != null }
+            }
+            val isNumeric = host.toLongOrNull() != null
+
+            if (!isIpv6 && !isIpv4 && !isNumeric) {
+                // Regular hostname (e.g. example.com, cdn.foo.bar) — allowed
+                return false
+            }
+
+            val inetAddr = runCatching { java.net.InetAddress.getByName(host) }.getOrNull() ?: return true
+
+            // Standard loopback check (127.0.0.0/8, ::1)
+            if (inetAddr.isLoopbackAddress) return true
+
+            // Link-local (169.254.0.0/16, fe80::/10)
+            if (inetAddr.isLinkLocalAddress) return true
+
+            // Site-local / private IPv4 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) and IPv6 site-local
+            if (inetAddr.isSiteLocalAddress) return true
+
+            // Any-local (0.0.0.0, ::)
+            if (inetAddr.isAnyLocalAddress) return true
+
+            // Multicast (224.0.0.0/4, ff00::/8)
+            if (inetAddr.isMulticastAddress) return true
+
+            val bytes = inetAddr.address
+            if (bytes.size == 16) {
+                // IPv6 ULA (fc00::/7 - private range fc00:: to fdff::)
+                val firstByte = bytes[0].toInt() and 0xFF
+                if ((firstByte and 0xFE) == 0xFC) return true
+            } else if (bytes.size == 4) {
+                val b0 = bytes[0].toInt() and 0xFF
+                val b1 = bytes[1].toInt() and 0xFF
+                if (b0 == 0) return true // 0.0.0.0/8
+                if (b0 == 127) return true // 127.0.0.0/8
+                if (b0 == 10) return true // 10.0.0.0/8
+                if (b0 == 172 && b1 in 16..31) return true // 172.16.0.0/12
+                if (b0 == 192 && b1 == 168) return true // 192.168.0.0/16
+                if (b0 == 169 && b1 == 254) return true // 169.254.0.0/16
+            }
+
+            return false
+        }
     }
 }

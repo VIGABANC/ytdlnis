@@ -160,10 +160,15 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             // can be scoped to the correct domain.
             val pageUrlForCookies = headers?.get("X-Page-Url")
             val cookieHeaderValue = headers?.get("Cookie")
-            tempCookiesFile = if (cookieHeaderValue != null && pageUrlForCookies != null) {
-                writeCookiesToFile(cookieHeaderValue, pageUrlForCookies)
-            } else if (cookieHeaderValue != null) {
-                // Fallback: no page URL, scope to query URL's domain
+            val queryHost = runCatching { java.net.URI(query).host?.lowercase() }.getOrNull()
+            val cookieHost = if (pageUrlForCookies != null) {
+                runCatching { java.net.URI(pageUrlForCookies).host?.lowercase() }.getOrNull()
+            } else queryHost
+
+            // Enforce host match: send cookies only if candidate query host matches cookie host
+            tempCookiesFile = if (cookieHeaderValue != null && cookieHost != null && queryHost != null && cookieHost == queryHost) {
+                writeCookiesToFile(cookieHeaderValue, pageUrlForCookies ?: query)
+            } else if (cookieHeaderValue != null && pageUrlForCookies == null) {
                 writeCookiesToFile(cookieHeaderValue, query)
             } else {
                 null
