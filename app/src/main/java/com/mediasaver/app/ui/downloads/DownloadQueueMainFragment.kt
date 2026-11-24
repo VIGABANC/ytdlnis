@@ -332,14 +332,10 @@ class DownloadQueueMainFragment : Fragment() {
     }
 
     private fun showSubFragmentSheet(fragment: Fragment, title: String) {
-        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(requireContext())
-        val sheetView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_fragment_container, null)
-        sheetView.findViewById<TextView>(R.id.tvSheetTitle)?.text = title
-        childFragmentManager.beginTransaction()
-            .replace(R.id.sheetFragmentContainer, fragment)
-            .commit()
-        dialog.setContentView(sheetView)
-        dialog.show()
+        // Uses SubFragmentSheetDialog so the FragmentContainerView lives inside the
+        // BottomSheetDialogFragment's own view hierarchy, avoiding the
+        // IllegalArgumentException from childFragmentManager.replace on a Dialog-owned view.
+        SubFragmentSheetDialog.show(childFragmentManager, fragment, title)
     }
 
     fun scrollToActive() {

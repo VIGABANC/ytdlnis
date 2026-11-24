@@ -83,6 +83,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     private var bounceAnimation: android.animation.ValueAnimator? = null
 
     init {
+        setWillNotDraw(false)
         dragThreshold = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
         background = null
@@ -149,11 +150,13 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                 bubblePaint.alpha = 153 // 60% opacity
                 ivDownload.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
             }
+
             BubbleState.MEDIA_DETECTED -> {
                 bubblePaint.color = Color.parseColor("#FFCC00") // Snaptube vibrant yellow
                 bubblePaint.alpha = 255 // 100% opacity
                 ivDownload.setColorFilter(Color.parseColor("#1A1A1A"), PorterDuff.Mode.SRC_IN)
             }
+
             BubbleState.DRAG_HOVER -> {
                 bubblePaint.color = Color.parseColor("#FFB300") // Slightly deeper amber-yellow
                 bubblePaint.alpha = 255 // 100% opacity
@@ -278,6 +281,27 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             tvBadge.visibility = GONE
             stopBounceAnimation()
             startPulseAnimation()
+        }
+        invalidate()
+        requestLayout()
+    }
+
+    /**
+     * Explicitly set the bubble state (IDLE, MEDIA_DETECTED, DRAG_HOVER).
+     */
+    fun setBubbleState(state: BubbleState, count: Int = 0) {
+        currentState = state
+        mediaCount = count
+        if (state == BubbleState.MEDIA_DETECTED) {
+            tvBadge.text = if (count > 99) "99+" else count.toString()
+            tvBadge.visibility = if (count > 0) VISIBLE else GONE
+            startBounceAnimation()
+        } else {
+            tvBadge.visibility = GONE
+            stopBounceAnimation()
+            if (state == BubbleState.IDLE) {
+                startPulseAnimation()
+            }
         }
         invalidate()
         requestLayout()
