@@ -52,3 +52,7 @@ Reason: No item 13 entry or APPROVED status is present in DECISIONS.md; per task
 ## 14. Direct-file size probe
 Status: BLOCKED
 Reason: No item 14 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
+
+## 15. Request-level ad blocking
+Status: BLOCKED
+Reason: No item 15 entry or APPROVED status is present in DECISIONS.md; per task rules, do not implement.
