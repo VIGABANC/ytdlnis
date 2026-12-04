@@ -1,5 +1,6 @@
 package com.mediasaver.app
 
+import com.mediasaver.app.core.models.YTDLRequest
 import org.junit.Test
 import org.junit.Assert.*
 
@@ -220,5 +221,21 @@ class ArgumentBuilderTest {
         // Each operation has its own socket timeout - this is correct
         assertEquals("Fetch should have socket timeout", 1, fetchArgs.count { it == "--socket-timeout" })
         assertEquals("Download should have socket timeout", 1, downloadArgs.count { it == "--socket-timeout" })
+    }
+
+    @Test
+    fun `urls starting with dash are protected by end-of-options`() {
+        val request = YTDLRequest(listOf("-o/tmp/evil", "https://example.com/v"))
+        val cmd = request.buildCommand()
+        val dashIdx = cmd.indexOf("--")
+        val urlIdx = cmd.indexOf("-o/tmp/evil")
+        assertTrue("expected -- before urls", dashIdx in 0 until urlIdx)
+    }
+
+    @Test
+    fun `existing -- in custom commands is not duplicated`() {
+        val request = YTDLRequest(listOf("https://example.com/v"))
+            .addCommands(listOf("--"))
+        assertEquals(1, request.buildCommand().count { it == "--" })
     }
 }

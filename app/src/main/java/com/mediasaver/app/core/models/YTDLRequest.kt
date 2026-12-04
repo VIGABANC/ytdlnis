@@ -49,6 +49,9 @@ class YTDLRequest {
         val commandList: MutableList<String> = ArrayList()
         commandList.addAll(options.buildOptions())
         commandList.addAll(customCommandList)
+        if (urls.isNotEmpty() && "--" !in customCommandList) {
+            commandList.add("--")
+        }
         commandList.addAll(urls)
         return commandList
     }
