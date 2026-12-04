@@ -34,8 +34,10 @@ class MediaDetector(
                     continue
                 }
 
-                // 1. Block advertising and tracker resources immediately
-                if (AdvertisingBlocklist.isAdvertisingResource(streamUrl)) {
+                // 1. Block advertising, tracker, and executable resources immediately
+                if (AdvertisingBlocklist.isAdvertisingResource(streamUrl) ||
+                    BrowserBlockingPolicy.isBlockedExecutableUrl(streamUrl)
+                ) {
                     diagnostics.rejectedByAdFilter.incrementAndGet()
                     continue
                 }

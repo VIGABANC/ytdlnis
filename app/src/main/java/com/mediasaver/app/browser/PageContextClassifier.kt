@@ -242,6 +242,12 @@ object PageContextClassifier {
             return false
         }
 
+        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url) ||
+            com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)
+        ) {
+            return false
+        }
+
         // Direct media files are always eligible
         if (isDirectMediaUrl(lower)) {
             return true

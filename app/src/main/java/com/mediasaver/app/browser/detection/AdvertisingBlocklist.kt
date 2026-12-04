@@ -51,7 +51,29 @@ object AdvertisingBlocklist {
         // Common tracker networks
         "analytics.google.com",
         "www.google-analytics.com",
-        "google-analytics.com"
+        "google-analytics.com",
+
+        // Additional ad, popunder, and tracker networks
+        "exoclick.com",
+        "juicyads.com",
+        "popads.net",
+        "popcash.net",
+        "propellerads.com",
+        "taboola.com",
+        "outbrain.com",
+        "criteo.com",
+        "adnxs.com",
+        "rubiconproject.com",
+        "casalemedia.com",
+        "moatads.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "hotjar.com",
+        "mgid.com",
+        "revcontent.com",
+        "adsterra.com",
+        "hilltopads.net",
+        "yandexadexchange.net"
     )
 
     /**

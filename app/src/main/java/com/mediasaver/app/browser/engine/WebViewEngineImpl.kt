@@ -275,10 +275,27 @@ class WebViewEngineImpl(
             ): WebResourceResponse? {
                 val reqUrl = request?.url?.toString()
                 if (reqUrl != null) {
-                    // Use request URLs instead of webView.url/title to avoid thread issues
-                    // shouldInterceptRequest runs on a background thread
-                    val pageUrl = request.url?.toString() ?: reqUrl
-                    checkAndInterceptMedia(reqUrl, pageUrl)
+                    if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(reqUrl) ||
+                        com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(reqUrl)
+                    ) {
+                        scanDiagnostics.rejectedByAdFilter.incrementAndGet()
+                        return WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            java.io.ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                    val mainPageUrl = navigationState.value.currentUrl.ifBlank { reqUrl }
+                    val frameOriginUrl = request.requestHeaders?.get("Origin")
+                        ?: request.requestHeaders?.get("Referer")
+                    if (request.isForMainFrame ||
+                        com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isAllowedCandidateFrame(
+                            frameOriginUrl,
+                            mainPageUrl
+                        )
+                    ) {
+                        checkAndInterceptMedia(reqUrl, mainPageUrl)
+                    }
                 }
                 return super.shouldInterceptRequest(view, request)
             }
@@ -401,7 +418,9 @@ class WebViewEngineImpl(
     }
 
     private fun checkAndInterceptMedia(url: String, pageUrl: String = url) {
-        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url)) {
+        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url) ||
+            com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)
+        ) {
             return
         }
         val lower = url.lowercase()

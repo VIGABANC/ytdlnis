@@ -21,8 +21,10 @@ class LinkDetector(
                     continue
                 }
 
-                // Never treat advertising or tracking URLs as detected links
-                if (AdvertisingBlocklist.isAdvertisingResource(url)) {
+                // Never treat advertising, tracking, or executable URLs as detected links
+                if (AdvertisingBlocklist.isAdvertisingResource(url) ||
+                    BrowserBlockingPolicy.isBlockedExecutableUrl(url)
+                ) {
                     continue
                 }
 
