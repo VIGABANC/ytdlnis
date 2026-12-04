@@ -143,12 +143,24 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             gravity = Gravity.CENTER
             textSize = 10f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(
+                MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnError,
+                    Color.WHITE
+                )
+            )
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             val badgeBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#E53935")) // Vibrant Red
+                setColor(
+                    MaterialColors.getColor(
+                        context,
+                        androidx.appcompat.R.attr.colorError,
+                        Color.RED
+                    )
+                )
             }
             background = badgeBg
             setPadding(dpToPx(5), dpToPx(2), dpToPx(5), dpToPx(2))
@@ -239,13 +251,13 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                 bubblePaint.color = MaterialColors.getColor(
                     context,
                     com.google.android.material.R.attr.colorPrimary,
-                    Color.parseColor("#FFCC00")
+                    Color.YELLOW
                 )
                 bubblePaint.alpha = 255 // 100% opacity
                 val iconColor = MaterialColors.getColor(
                     context,
                     com.google.android.material.R.attr.colorOnPrimary,
-                    Color.parseColor("#1A1A1A")
+                    Color.BLACK
                 )
                 ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
             }
@@ -253,14 +265,14 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             BubbleState.DRAG_HOVER -> {
                 bubblePaint.color = MaterialColors.getColor(
                     context,
-                    com.google.android.material.R.attr.colorPrimary,
-                    Color.parseColor("#FFB300")
+                    com.google.android.material.R.attr.colorPrimaryContainer,
+                    Color.YELLOW
                 )
                 bubblePaint.alpha = 255 // 100% opacity
                 val iconColor = MaterialColors.getColor(
                     context,
-                    com.google.android.material.R.attr.colorOnPrimary,
-                    Color.parseColor("#1A1A1A")
+                    com.google.android.material.R.attr.colorOnPrimaryContainer,
+                    Color.BLACK
                 )
                 ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
             }
