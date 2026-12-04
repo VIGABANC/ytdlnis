@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.text.format.DateFormat
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,8 +26,15 @@ import com.mediasaver.app.util.Extensions.popup
 import com.mediasaver.app.util.FileUtil
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
-class GenericDownloadAdapter(onItemClickListener: OnItemClickListener, activity: Activity) : PagingDataAdapter<DownloadItemSimple, GenericDownloadAdapter.ViewHolder>(
+class GenericDownloadAdapter(
+    onItemClickListener: OnItemClickListener,
+    activity: Activity,
+    private val showScheduledTime: Boolean = false
+) : PagingDataAdapter<DownloadItemSimple, GenericDownloadAdapter.ViewHolder>(
     DIFF_CALLBACK
 ), DragSelectTouchListener.Selectable {
     private val onItemClickListener: OnItemClickListener
@@ -44,15 +52,14 @@ class GenericDownloadAdapter(onItemClickListener: OnItemClickListener, activity:
     }
 
     class ViewHolder(itemView: View, onItemClickListener: OnItemClickListener?) : RecyclerView.ViewHolder(itemView) {
-        val cardView: MaterialCardView
-        init {
-            cardView = itemView.findViewById(R.id.download_card_view)
-        }
+        val cardView: MaterialCardView = itemView.findViewById(R.id.download_card_view)
+        val scheduledTimeView: TextView? = itemView.findViewById(R.id.scheduled_time)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val layoutRes = if (showScheduledTime) R.layout.scheduled_download_card else R.layout.download_card
         val cardView = LayoutInflater.from(parent.context)
-            .inflate(R.layout.download_card, parent, false)
+            .inflate(layoutRes, parent, false)
         return ViewHolder(cardView, onItemClickListener)
     }
 
@@ -63,6 +70,15 @@ class GenericDownloadAdapter(onItemClickListener: OnItemClickListener, activity:
 
         if (item == null) return
         card.tag = item.id.toString()
+        holder.itemView.tag = item.id.toString()
+
+        if (showScheduledTime) {
+            val calendar = Calendar.getInstance().apply { timeInMillis = item.downloadStartTime }
+            holder.scheduledTimeView?.text = SimpleDateFormat(
+                DateFormat.getBestDateTimePattern(Locale.getDefault(), "ddMMMyyyy - HHmm"),
+                Locale.getDefault()
+            ).format(calendar.time)
+        }
 
         val uiHandler = Handler(Looper.getMainLooper())
         val thumbnail = card.findViewById<ImageView>(R.id.downloads_image_view)
@@ -144,7 +160,8 @@ class GenericDownloadAdapter(onItemClickListener: OnItemClickListener, activity:
                 actionButton.setIconResource(R.drawable.ic_refresh)
                 actionButton.contentDescription = activity.getString(R.string.download)
             }
-            DownloadRepository.Status.Saved.toString() -> {
+            DownloadRepository.Status.Saved.toString(),
+            DownloadRepository.Status.Scheduled.toString() -> {
                 actionButton.setIconResource(R.drawable.ic_downloads)
                 actionButton.contentDescription = activity.getString(R.string.download)
             }

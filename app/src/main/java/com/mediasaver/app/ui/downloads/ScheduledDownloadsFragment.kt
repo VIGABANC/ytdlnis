@@ -35,7 +35,7 @@ import com.mediasaver.app.database.repository.DownloadRepository
 import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.database.viewmodel.YTDLPViewModel
-import com.mediasaver.app.ui.adapter.ScheduledDownloadAdapter
+import com.mediasaver.app.ui.adapter.GenericDownloadAdapter
 import com.mediasaver.app.util.DragSelectTouchListener
 import com.mediasaver.app.util.Extensions.enableFastScroll
 import com.mediasaver.app.util.Extensions.forceFastScrollMode
@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemClickListener {
+class ScheduledDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClickListener {
     private var fragmentView: View? = null
     private var activity: Activity? = null
     private lateinit var downloadViewModel : DownloadViewModel
@@ -59,7 +59,7 @@ class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemCl
     private lateinit var downloadCardViewModel : DownloadCardViewModel
     private lateinit var scheduledRecyclerView : RecyclerView
     private lateinit var preferences : SharedPreferences
-    private lateinit var adapter : ScheduledDownloadAdapter
+    private lateinit var adapter : GenericDownloadAdapter
     private lateinit var noResults : RelativeLayout
     private var actionMode : ActionMode? = null
     private var totalSize = 0
@@ -87,9 +87,10 @@ class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemCl
         super.onViewCreated(view, savedInstanceState)
 
         adapter =
-            ScheduledDownloadAdapter(
+            GenericDownloadAdapter(
                 this,
-                requireActivity()
+                requireActivity(),
+                showScheduledTime = true
             )
 
         noResults = view.findViewById(R.id.no_results)
@@ -171,7 +172,7 @@ class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemCl
         }
     }
 
-    override fun onCardClick(itemID: Long, position: Int) {
+    override fun onCardClick(itemID: Long) {
         lifecycleScope.launch {
             val item = withContext(Dispatchers.IO){
                 downloadViewModel.getItemByID(itemID)
