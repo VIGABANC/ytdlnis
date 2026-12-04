@@ -655,4 +655,24 @@ class PageMediaResolverTest {
         assertEquals("Accepted candidates must be capped at 20", 20, fetchedQueries.size)
         resolver.cancel()
     }
+
+    @Test
+    fun `PH-03 sanitizeCandidateHeaders sets Referer to pageUrl while stripping cross-host Cookie`() {
+        val pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph5f9e8d0c3a456"
+        val cdnUrl = "https://ev.phncdn.com/hls/videos/123456/master.m3u8"
+        val sanitized = com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(
+            streamUrl = cdnUrl,
+            pageUrl = pageUrl,
+            headers = mapOf(
+                "Cookie" to "age_verified=1",
+                "X-Page-Url" to pageUrl,
+                "User-Agent" to "TestAgent"
+            )
+        )
+        assertEquals(pageUrl, sanitized["Referer"])
+        assertEquals("www.pornhub.com", java.net.URI(sanitized["Referer"]).host)
+        assertFalse("Cross-host Cookie must be stripped", sanitized.containsKey("Cookie"))
+        assertFalse("Cross-host X-Page-Url must be stripped", sanitized.containsKey("X-Page-Url"))
+        assertEquals("TestAgent", sanitized["User-Agent"])
+    }
 }
