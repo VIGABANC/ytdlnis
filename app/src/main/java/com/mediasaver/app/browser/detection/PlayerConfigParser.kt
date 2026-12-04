@@ -70,6 +70,7 @@ object PlayerConfigParser {
 
         val thumbnailUrl = extractThumbnail(config)
         val durationSeconds = extractDuration(config)
+        val author = extractAuthor(config)
         val pageTitle = optString(config, "video_title")
             ?: optString(config, "title")
 
@@ -94,7 +95,7 @@ object PlayerConfigParser {
             // Reject advertising resources
             if (AdvertisingBlocklist.isAdvertisingResource(videoUrl)) continue
 
-            val quality = optInt(def, "quality") ?: 0
+            val quality = extractQuality(def) ?: 0
             val defFormat = if (quality > 0) "${quality}p" else null
 
             val media = DetectedMedia(
@@ -107,10 +108,128 @@ object PlayerConfigParser {
                 format = defFormat,
                 mediaKind = resolveMediaKind(videoUrl),
                 source = DetectionSource.PLAYER_CONFIG,
-                isProtected = false
+                isProtected = false,
+                author = author
             )
             onMediaDetected(media)
         }
+    }
+
+    /**
+     * Extract author/channel/uploader name from a player config object.
+     */
+    fun extractAuthor(config: JsonObject): String? {
+        val candidates = listOf("author", "uploader", "channel", "owner", "user", "creator")
+        for (key in candidates) {
+            val v = optString(config, key)?.trim()
+            if (!v.isNullOrEmpty() && !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(v)) {
+                return v
+            }
+        }
+        return null
+    }
+
+    /**
+     * Parse quality from numeric (720), string ("720", "720P", "quality_720p", "4K"), or array (["720","480"]).
+     */
+    fun extractQuality(def: JsonObject): Int? {
+        val el = def.get("quality") ?: def.get("label") ?: return null
+        if (el.isJsonPrimitive) {
+            return parseQualityString(el.asString)
+        }
+        if (el.isJsonArray) {
+            var best: Int? = null
+            for (item in el.asJsonArray) {
+                if (item.isJsonPrimitive) {
+                    val q = parseQualityString(item.asString)
+                    if (q != null && (best == null || q > best)) {
+                        best = q
+                    }
+                }
+            }
+            return best
+        }
+        return null
+    }
+
+    internal fun parseQualityString(raw: String?): Int? {
+        val trimmed = raw?.trim() ?: return null
+        if (trimmed.isEmpty()) return null
+        if (trimmed.equals("4K", ignoreCase = true)) return 2160
+        trimmed.toIntOrNull()?.let { if (it > 0) return it }
+        val match = Regex("(\\d{3,4})\\s*p?", RegexOption.IGNORE_CASE).find(trimmed)
+        return match?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    /**
+     * Extract embedded `var flashvars_<id> = { ... };` or `playerConfig = { ... };` JSON objects
+     * from inline script or HTML text, skipping function assignments (e.g. `getEnv`).
+     */
+    fun parseFlashvarsFromScript(
+        scriptText: String,
+        pageUrl: String,
+        onMediaDetected: (DetectedMedia) -> Unit
+    ) {
+        val declRegex = Regex("""\b(?:var|let|const)?\s*(flashvars_[A-Za-z0-9_]+|playerConfig)\s*=\s*\{""")
+        for (match in declRegex.findAll(scriptText)) {
+            val openBraceIdx = match.range.last
+            val jsonBlock = extractBalancedBraces(scriptText, openBraceIdx) ?: continue
+            val sanitized = sanitizeJsObjectLiteral(jsonBlock)
+            try {
+                val element = JsonParser.parseString(sanitized)
+                if (element.isJsonObject) {
+                    val obj = element.asJsonObject
+                    if (!obj.has("pageUrl") && pageUrl.isNotBlank()) {
+                        obj.addProperty("pageUrl", pageUrl)
+                    }
+                    parsePlayerConfig(obj, onMediaDetected)
+                }
+            } catch (_: Exception) {
+                // Malformed or non-JSON JS object literal — ignore
+            }
+        }
+    }
+
+    private fun extractBalancedBraces(text: String, startIdx: Int): String? {
+        if (startIdx < 0 || startIdx >= text.length || text[startIdx] != '{') return null
+        var depth = 0
+        var inString = false
+        var quoteChar = '\u0000'
+        var escaped = false
+        for (i in startIdx until text.length) {
+            val c = text[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (inString) {
+                if (c == '\\') {
+                    escaped = true
+                } else if (c == quoteChar) {
+                    inString = false
+                }
+                continue
+            }
+            when (c) {
+                '"', '\'' -> {
+                    inString = true
+                    quoteChar = c
+                }
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) {
+                        return text.substring(startIdx, i + 1)
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun sanitizeJsObjectLiteral(raw: String): String {
+        // Remove trailing commas before } or ] which are valid in JS but invalid in strict JSON
+        return raw.replace(Regex(",\\s*([}\\]])"), "$1")
     }
 
     /**
@@ -303,6 +422,7 @@ object PlayerConfigParser {
             if (typeof sv === 'string' && sv.length > 5) { subs = sv; break; }
         }
         var title = obj['video_title'] || obj['title'] || '';
+        var author = obj['author'] || obj['uploader'] || obj['channel'] || obj['owner'] || '';
 
         var safeDefs = [];
         for (var i = 0; i < defs.length && i < 20; i++) {
@@ -314,8 +434,22 @@ object PlayerConfigParser {
                 if (typeof fv === 'string' && fv.length > 5) { videoUrl = fv; break; }
             }
             if (!videoUrl) continue;
-            var quality = typeof def['quality'] === 'number' ? def['quality'] :
-                (typeof def['quality'] === 'string' ? parseInt(def['quality'], 10) || 0 : 0);
+            var rawQ = def['quality'];
+            var quality = 0;
+            if (typeof rawQ === 'number') {
+                quality = rawQ;
+            } else if (typeof rawQ === 'string') {
+                if (rawQ.toLowerCase() === '4k') quality = 2160;
+                else {
+                    var qm = rawQ.match(/(\d{3,4})/);
+                    quality = qm ? parseInt(qm[1], 10) : 0;
+                }
+            } else if (Array.isArray(rawQ) && rawQ.length > 0) {
+                for (var qi = 0; qi < rawQ.length; qi++) {
+                    var qn = parseInt(rawQ[qi], 10) || 0;
+                    if (qn > quality) quality = qn;
+                }
+            }
             safeDefs.push({ videoUrl: videoUrl, quality: quality });
         }
         if (safeDefs.length === 0) return null;
@@ -326,6 +460,7 @@ object PlayerConfigParser {
             video_duration: dur,
             closedCaptionsFile: subs,
             title: title,
+            author: author,
             mediaDefinitions: safeDefs
         };
     }
@@ -337,6 +472,12 @@ object PlayerConfigParser {
 
         try {
             var props = Object.keys(window);
+            // Prioritize flashvars* and player* globals before the general 200-object cap
+            props.sort(function(a, b) {
+                var aPri = /^(flashvars|player)/i.test(a) ? 0 : 1;
+                var bPri = /^(flashvars|player)/i.test(b) ? 0 : 1;
+                return aPri - bPri;
+            });
             var checked = 0;
             for (var i = 0; i < props.length && checked < 200; i++) {
                 var key = props[i];

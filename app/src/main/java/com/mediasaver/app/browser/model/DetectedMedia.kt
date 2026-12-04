@@ -17,7 +17,11 @@ data class DetectedMedia(
     val source: DetectionSource = DetectionSource.DOM_VIDEO,
     val isProtected: Boolean = false,
     val headers: Map<String, String> = emptyMap(),
-    val detectedAt: Long = System.currentTimeMillis()
+    val detectedAt: Long = System.currentTimeMillis(),
+    val author: String? = null,
+    val resolution: String? = null,
+    val codecs: String? = null,
+    val bandwidth: Long? = null
 ) {
     companion object {
         fun generateId(pageUrl: String, streamUrl: String): String {

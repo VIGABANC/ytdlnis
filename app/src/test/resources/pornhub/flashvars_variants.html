@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head><title>Sample Video</title></head>
+<body>
+<script>
+var flashvars_getEnv = function() { return "prod"; };
+var flashvars_123 = {
+  "video_title": "Creator\u2019s \"Best\" Clip",
+  "author": "ChannelAlpha",
+  "image_url": "https://ei.phncdn.com/videos/thumb_123.jpg",
+  "mediaDefinitions": [
+    { "videoUrl": "https://ev.phncdn.com/hls/master.m3u8?ttl=1700000000&hash=abc123", "quality": "720P" }
+  ]
+};
+var flashvars_abc = {
+  "title": "Alphanumeric Flashvars",
+  "uploader": "UploaderBeta",
+  "sources": [
+    { "src": "https://ev.phncdn.com/videos/alt_720p.mp4", "quality": "quality_720p" },
+    { "src": "https://ev.phncdn.com/videos/alt_480p.mp4", "quality": 480 }
+  ]
+};
+</script>
+</body>
+</html>
