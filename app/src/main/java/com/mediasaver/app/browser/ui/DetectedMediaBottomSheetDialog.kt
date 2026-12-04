@@ -172,6 +172,9 @@ class DetectedMediaBottomSheetDialog(
                         givenType = downloadType
                     )
                     item.type = downloadType
+                    if (!currentPageUrl.isNullOrBlank()) {
+                        item.referer = currentPageUrl
+                    }
                     if (presetFormat.container.isNotBlank()) {
                         item.container = presetFormat.container
                     }

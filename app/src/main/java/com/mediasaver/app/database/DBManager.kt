@@ -42,7 +42,7 @@ import java.io.File
         TerminalItem::class,
         ObserveSourcesItem::class
    ],
-    version = 29,
+    version = 30,
     autoMigrations = [
         AutoMigration (from = 1, to = 2),
         AutoMigration (from = 2, to = 3),
@@ -71,7 +71,8 @@ import java.io.File
         //AutoMigration(from = 25, to = 26) MANUALLY HANDLED
         AutoMigration(from = 26, to = 27),
         AutoMigration(from = 27, to = 28),
-        AutoMigration(from = 28, to = 29)
+        AutoMigration(from = 28, to = 29),
+        AutoMigration(from = 29, to = 30)
     ]
 )
 abstract class DBManager : RoomDatabase(){

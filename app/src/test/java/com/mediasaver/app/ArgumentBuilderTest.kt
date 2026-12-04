@@ -131,6 +131,18 @@ class ArgumentBuilderTest {
         assertFalse("--hls-prefer-native must not be added for mp4 inputs", mp4Request.buildCommand().contains("--hls-prefer-native"))
     }
 
+    @Test
+    fun `PH-DL-02 referer is propagated to yt-dlp via --referer`() {
+        val cdnUrl = "https://ev.phncdn.com/videos/720p.mp4"
+        val pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph12345"
+        val request = YTDLRequest(cdnUrl)
+        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyRefererOption(request, pageUrl)
+        val cmd = request.buildCommand()
+        val idx = cmd.indexOf("--referer")
+        assertTrue("--referer must be present in command", idx >= 0 && idx + 1 < cmd.size)
+        assertEquals(pageUrl, cmd[idx + 1])
+    }
+
     // === Home argument list unchanged tests ===
 
     @Test

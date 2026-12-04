@@ -1067,6 +1067,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             }
         }
         applyHlsDownloadOptions(ytDlRequest, downloadItem.url)
+        applyRefererOption(ytDlRequest, downloadItem.referer)
 
         request.addOption("--newline")
         request.addOption("--plugin-dirs", FileUtil.getBundledYTDLPPluginsPath(context))
@@ -1877,6 +1878,19 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 !request.hasOption("--hls-prefer-native")
             ) {
                 request.addOption("--hls-prefer-native")
+            }
+        }
+
+        /**
+         * PH-DL-02: Attach --referer when a valid page Referer is associated with the DownloadItem.
+         */
+        fun applyRefererOption(request: YTDLRequest, referer: String?) {
+            val clean = referer?.trim() ?: return
+            if (clean.isNotEmpty() &&
+                com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl(clean) &&
+                !request.hasOption("--referer")
+            ) {
+                request.addOption("--referer", clean)
             }
         }
 
