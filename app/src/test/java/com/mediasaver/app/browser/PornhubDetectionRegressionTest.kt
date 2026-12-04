@@ -371,4 +371,28 @@ class PornhubDetectionRegressionTest {
         assertEquals(3, hosts.size)
         assertTrue(hosts.contains("static.trafficjunky.com"))
     }
+
+    @Test
+    fun `UI-PH-06 filterLinksByQuality selects matching links or falls back to all`() {
+        val links = listOf(
+            com.mediasaver.app.browser.model.DetectedLink(
+                id = "1",
+                url = "https://www.pornhub.com/view_video.php?viewkey=ph1",
+                title = "Scene 1 [720p]",
+                pageUrl = "https://www.pornhub.com/channels/test"
+            ),
+            com.mediasaver.app.browser.model.DetectedLink(
+                id = "2",
+                url = "https://www.pornhub.com/view_video.php?viewkey=ph2",
+                title = "Scene 2 [1080p]",
+                pageUrl = "https://www.pornhub.com/channels/test"
+            )
+        )
+        val hd720 = com.mediasaver.app.browser.ui.DetectedLinksAdapter.filterLinksByQuality(links, "720p")
+        assertEquals(1, hd720.size)
+        assertEquals("1", hd720[0].id)
+
+        val fallback = com.mediasaver.app.browser.ui.DetectedLinksAdapter.filterLinksByQuality(links, "4k")
+        assertEquals(2, fallback.size)
+    }
 }

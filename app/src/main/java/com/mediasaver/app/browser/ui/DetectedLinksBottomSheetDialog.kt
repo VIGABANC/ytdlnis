@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class DetectedLinksBottomSheetDialog(
     private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
-    private val onRescan: (() -> Unit)? = null
+    private val onRescan: (() -> Unit)? = null,
+    private val onDownloadSelectedLinks: ((List<DetectedLink>) -> Unit)? = null
 ) : BottomSheetDialogFragment() {
 
     private var _binding: DialogBrowserDetectedLinksBinding? = null
@@ -56,6 +57,7 @@ class DetectedLinksBottomSheetDialog(
 
         if (count == 0) {
             binding.layoutEmptyLinks.visibility = View.VISIBLE
+            binding.layoutLinkActions.visibility = View.GONE
             binding.rvDetectedLinks.visibility = View.GONE
             binding.btnEmptyRescanLinks.setOnClickListener {
                 onRescan?.invoke()
@@ -63,7 +65,35 @@ class DetectedLinksBottomSheetDialog(
             }
         } else {
             binding.layoutEmptyLinks.visibility = View.GONE
+            binding.layoutLinkActions.visibility = View.VISIBLE
             binding.rvDetectedLinks.visibility = View.VISIBLE
+            adapter.onSelectionChanged = { selectedCount ->
+                if (selectedCount > 0 && onDownloadSelectedLinks != null) {
+                    binding.btnDownloadSelectedLinks.visibility = View.VISIBLE
+                    binding.btnDownloadSelectedLinks.text = getString(R.string.download_selected_links, selectedCount)
+                } else {
+                    binding.btnDownloadSelectedLinks.visibility = View.GONE
+                }
+            }
+            binding.btnSelectAllLinks.setOnClickListener {
+                adapter.selectAllVisible()
+            }
+            binding.btnSelectByQuality.setOnClickListener {
+                val options = arrayOf("1080p", "720p", "480p", "360p")
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.select_by_quality)
+                    .setItems(options) { _, which ->
+                        adapter.selectByQuality(options[which])
+                    }
+                    .show()
+            }
+            binding.btnDownloadSelectedLinks.setOnClickListener {
+                val selected = adapter.getSelectedLinks()
+                if (selected.isNotEmpty()) {
+                    onDownloadSelectedLinks?.invoke(selected)
+                    dismiss()
+                }
+            }
         }
     }
 

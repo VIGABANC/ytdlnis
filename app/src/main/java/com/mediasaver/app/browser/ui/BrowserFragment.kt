@@ -439,7 +439,33 @@ class BrowserFragment : Fragment() {
                 // Trigger DOM link extraction so the sheet has data immediately.
                 engine.extractLinks()
 
-                val dialog = DetectedLinksBottomSheetDialog(engine.detectedLinksFlow)
+                val dialog = DetectedLinksBottomSheetDialog(
+                    detectedLinksFlow = engine.detectedLinksFlow,
+                    onRescan = { engine.rescan() },
+                    onDownloadSelectedLinks = { selectedLinks ->
+                        val items = selectedLinks.map { link ->
+                            val res = downloadViewModel.createEmptyResultItem(link.url).copy(
+                                title = link.title.ifBlank { link.url },
+                                thumb = link.thumbnailUrl ?: ""
+                            )
+                            downloadViewModel.createDownloadItemFromResult(
+                                result = res,
+                                givenType = com.mediasaver.app.database.enums.DownloadType.video
+                            ).apply {
+                                referer = currentUrl
+                            }
+                        }
+                        if (items.size == 1) {
+                            showDownloadBottomSheet(
+                                downloadViewModel.createEmptyResultItem(selectedLinks.first().url),
+                                downloadCardViewModel
+                            )
+                        } else if (items.isNotEmpty()) {
+                            downloadViewModel.insertToProcessing(items)
+                            findNavController().navigate(R.id.action_browserFragment_to_downloadMultipleBottomSheetDialog2)
+                        }
+                    }
+                )
                 dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
             }
         }
