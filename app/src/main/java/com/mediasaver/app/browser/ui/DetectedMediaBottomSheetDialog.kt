@@ -76,6 +76,12 @@ class DetectedMediaBottomSheetDialog(
             }
             return EmptyStateKind.NO_MEDIA
         }
+
+        fun shouldShowSinglePreview(results: List<com.mediasaver.app.browser.model.CandidateMediaResult>): ResultItem? {
+            if (results.size != 1) return null
+            val single = results.first() as? com.mediasaver.app.browser.model.CandidateMediaResult.Success ?: return null
+            return single.item.takeIf { it.thumb.isNotBlank() }
+        }
     }
 
     enum class SelectedQuality {
@@ -149,58 +155,70 @@ class DetectedMediaBottomSheetDialog(
 
             val (downloadType, presetFormat) = when (currentQuality) {
                 SelectedQuality.VIDEO_1080P -> DownloadType.video to (
-                    genericVideoFormats.firstOrNull { it.format_id.startsWith("1080p") } ?: genericVideoFormats.first()
-                )
+                        genericVideoFormats.firstOrNull { it.format_id.startsWith("1080p") }
+                            ?: genericVideoFormats.first()
+                        )
+
                 SelectedQuality.VIDEO_720P -> DownloadType.video to (
-                    genericVideoFormats.firstOrNull { it.format_id.startsWith("720p") } ?: genericVideoFormats.first()
-                )
+                        genericVideoFormats.firstOrNull { it.format_id.startsWith("720p") }
+                            ?: genericVideoFormats.first()
+                        )
+
                 SelectedQuality.VIDEO_360P -> DownloadType.video to (
-                    genericVideoFormats.firstOrNull { it.format_id.startsWith("360p") } ?: genericVideoFormats.first()
-                )
+                        genericVideoFormats.firstOrNull { it.format_id.startsWith("360p") }
+                            ?: genericVideoFormats.first()
+                        )
+
                 SelectedQuality.AUDIO_MP3 -> DownloadType.audio to genericAudioFormats.first()
             }
 
             val targetHeight = when (currentQuality) {
                 SelectedQuality.VIDEO_1080P -> 1080
-                SelectedQuality.VIDEO_720P  -> 720
-                SelectedQuality.VIDEO_360P  -> 360
+                SelectedQuality.VIDEO_720P -> 720
+                SelectedQuality.VIDEO_360P -> 360
                 else -> 720
             }
 
             val conversionResults = selected.map { resultItem ->
-                com.mediasaver.app.browser.model.CandidateMediaResult.Success(resultItem).toDownloadItem { validResult ->
-                    val item = downloadViewModel.createDownloadItemFromResult(
-                        result = validResult,
-                        givenType = downloadType
-                    )
-                    item.type = downloadType
-                    if (!currentPageUrl.isNullOrBlank()) {
-                        item.referer = currentPageUrl
-                    }
-                    if (presetFormat.container.isNotBlank()) {
-                        item.container = presetFormat.container
-                    }
-
-                    if (downloadType == DownloadType.audio) {
-                        val audioFormat = validResult.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
-                            ?: presetFormat
-                        item.format = audioFormat
-                    } else {
-                        val matchingFormat = validResult.formats.firstOrNull { format ->
-                            (format.height == targetHeight || format.format_note.contains("${targetHeight}p", ignoreCase = true)) &&
-                            format.vcodec.isNotBlank() && format.vcodec != "none"
+                com.mediasaver.app.browser.model.CandidateMediaResult.Success(resultItem)
+                    .toDownloadItem { validResult ->
+                        val item = downloadViewModel.createDownloadItemFromResult(
+                            result = validResult,
+                            givenType = downloadType
+                        )
+                        item.type = downloadType
+                        if (!currentPageUrl.isNullOrBlank()) {
+                            item.referer = currentPageUrl
                         }
-                        item.format = matchingFormat ?: presetFormat
+                        if (presetFormat.container.isNotBlank()) {
+                            item.container = presetFormat.container
+                        }
+
+                        if (downloadType == DownloadType.audio) {
+                            val audioFormat =
+                                validResult.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
+                                    ?: presetFormat
+                            item.format = audioFormat
+                        } else {
+                            val matchingFormat = validResult.formats.firstOrNull { format ->
+                                (format.height == targetHeight || format.format_note.contains(
+                                    "${targetHeight}p",
+                                    ignoreCase = true
+                                )) &&
+                                        format.vcodec.isNotBlank() && format.vcodec != "none"
+                            }
+                            item.format = matchingFormat ?: presetFormat
+                        }
+                        item
                     }
-                    item
-                }
             }
 
             val downloadItems = conversionResults.mapNotNull { it.getOrNull() }
             if (downloadItems.isEmpty()) {
                 val failureMessage = conversionResults.firstOrNull { it.isFailure }?.exceptionOrNull()?.message
                     ?: getString(R.string.protected_content)
-                android.widget.Toast.makeText(requireContext(), failureMessage, android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(requireContext(), failureMessage, android.widget.Toast.LENGTH_SHORT)
+                    .show()
                 binding.btnDownloadSelected.isEnabled = true
                 return@setOnClickListener
             }
@@ -230,7 +248,8 @@ class DetectedMediaBottomSheetDialog(
                     .buildDisplayCandidates(resolved, links)
             }.collectLatest { displayResults ->
                 adapter.submitList(displayResults)
-                val currentState = scanStateFlow?.value ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
+                val currentState = scanStateFlow?.value
+                    ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
                 updateUiState(displayResults, currentState, isResolvingFlow.value, lastErrorFlow?.value)
             }
         }
@@ -247,7 +266,8 @@ class DetectedMediaBottomSheetDialog(
                 }
             } else {
                 isResolvingFlow.collectLatest { resolving ->
-                    val state = if (resolving) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE
+                    val state =
+                        if (resolving) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE
                     val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
                         .buildDisplayCandidates(resolvedResultsFlow.value, detectedLinksFlow.value)
                     updateUiState(displayResults, state, resolving, lastErrorFlow?.value)
@@ -260,7 +280,8 @@ class DetectedMediaBottomSheetDialog(
                 errFlow.collectLatest { err ->
                     val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
                         .buildDisplayCandidates(resolvedResultsFlow.value, detectedLinksFlow.value)
-                    val currentState = scanStateFlow?.value ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
+                    val currentState = scanStateFlow?.value
+                        ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
                     updateUiState(displayResults, currentState, isResolvingFlow.value, err)
                 }
             }
@@ -276,10 +297,31 @@ class DetectedMediaBottomSheetDialog(
         val validCount = results.count { it is com.mediasaver.app.browser.model.CandidateMediaResult.Success }
         val totalCount = results.size
         val isScanning = (state == com.mediasaver.app.browser.lifecycle.ScanState.SCANNING ||
-            state == com.mediasaver.app.browser.lifecycle.ScanState.SETTLING) ||
-            (isResolving && state != com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED)
+                state == com.mediasaver.app.browser.lifecycle.ScanState.SETTLING) ||
+                (isResolving && state != com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED)
 
         binding.progressBar.visibility = if (isScanning) View.VISIBLE else View.GONE
+
+        val previewItem = shouldShowSinglePreview(DetectedMediaAdapter.groupCandidatesByVideo(results))
+        if (previewItem != null) {
+            binding.cardSinglePreview.visibility = View.VISIBLE
+            com.squareup.picasso.Picasso.get()
+                .load(previewItem.thumb)
+                .placeholder(R.drawable.ic_video)
+                .error(R.drawable.ic_video)
+                .into(binding.ivSinglePreview)
+            binding.cardSinglePreview.setOnClickListener {
+                val previewUrl = previewItem.formats.firstOrNull { !it.url.isNullOrBlank() }?.url ?: previewItem.url
+                runCatching {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                        setDataAndType(android.net.Uri.parse(previewUrl), "video/*")
+                    }
+                    startActivity(intent)
+                }
+            }
+        } else {
+            binding.cardSinglePreview.visibility = View.GONE
+        }
 
         if (isScanning) {
             binding.tvHeaderTitle.text = getString(R.string.scanning_n_found, validCount)

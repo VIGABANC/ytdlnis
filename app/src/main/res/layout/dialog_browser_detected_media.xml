@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout 
+    
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    
+    
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    
+    
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="?attr/colorSurface">
-
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
         android:id="@+id/dragHandle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
-
     <!-- Top Header: Close 'X' button and Title -->
     <LinearLayout
         android:id="@+id/layoutHeader"
@@ -21,7 +25,6 @@
         android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
         android:paddingBottom="8dp">
-
         <ImageView
             android:id="@+id/ivClose"
             android:layout_width="48dp"
@@ -31,7 +34,6 @@
             android:src="@drawable/baseline_close_24"
             app:tint="?attr/colorOnSurface"
             android:contentDescription="@string/cancel" />
-
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="0dp"
@@ -42,7 +44,6 @@
             android:textSize="18sp"
             android:textStyle="bold"
             tools:text="Vidéos détectées" />
-
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnScanAction"
             style="@style/Widget.Material3.Button.TextButton"
@@ -51,9 +52,7 @@
             android:text="@string/scan_stop"
             android:visibility="gone"
             tools:visibility="visible" />
-
     </LinearLayout>
-
     <!-- "Select all" dedicated row with Snaptube yellow circle checkbox -->
     <LinearLayout
         android:id="@+id/layoutSelectAll"
@@ -67,7 +66,6 @@
         android:background="?attr/selectableItemBackground"
         android:paddingHorizontal="16dp"
         android:paddingVertical="10dp">
-
         <ImageView
             android:id="@+id/ivSelectAll"
             android:layout_width="48dp"
@@ -77,7 +75,6 @@
             android:padding="12dp"
             android:src="@drawable/selector_checkbox_yellow_circle"
             android:contentDescription="@string/select_all" />
-
         <TextView
             android:id="@+id/tvSelectAll"
             android:layout_width="wrap_content"
@@ -87,20 +84,56 @@
             android:textColor="?attr/colorOnSurface"
             android:textSize="15sp"
             android:textStyle="bold" />
-
     </LinearLayout>
-
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="?attr/colorOutline"
         android:alpha="0.15" />
+    <!-- UI-PH-02: 16:9 preview thumbnail when exactly 1 candidate is detected -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardSinglePreview"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:cardCornerRadius="@dimen/radius_m"
+        app:cardElevation="0dp"
+        tools:visibility="visible">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/ivSinglePreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/video"
+                android:scaleType="centerCrop" />
+
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_duration_badge"
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:src="@drawable/ic_video"
+                app:tint="@android:color/white" />
+
+        </FrameLayout>
+
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- Content: Recycler view, Progress bar, Empty message -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
-
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvDetectedMedia"
             android:layout_width="match_parent"
@@ -109,7 +142,6 @@
             android:nestedScrollingEnabled="true"
             android:paddingVertical="4dp"
             tools:listitem="@layout/item_browser_detected_media" />
-
         <ProgressBar
             android:id="@+id/progressBar"
             android:layout_width="wrap_content"
@@ -117,7 +149,6 @@
             android:layout_gravity="center"
             android:indeterminate="true"
             android:visibility="gone" />
-
         <LinearLayout
             android:id="@+id/layoutEmptyState"
             android:layout_width="match_parent"
@@ -127,7 +158,6 @@
             android:orientation="vertical"
             android:padding="24dp"
             android:visibility="gone">
-
             <ImageView
                 android:layout_width="48dp"
                 android:layout_height="48dp"
@@ -135,7 +165,6 @@
                 android:contentDescription="@null"
                 android:src="@drawable/ic_video"
                 app:tint="?attr/colorOnSurfaceVariant" />
-
             <TextView
                 android:id="@+id/tvEmptyMessage"
                 android:layout_width="match_parent"
@@ -145,7 +174,6 @@
                 android:text="@string/no_media_detected"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
-
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEmptyRescan"
                 style="@style/Widget.Material3.Button.TonalButton"
@@ -153,11 +181,8 @@
                 android:layout_height="48dp"
                 android:layout_marginTop="12dp"
                 android:text="@string/scan_rescan" />
-
         </LinearLayout>
-
     </FrameLayout>
-
     <View
         android:id="@+id/dividerQuality"
         android:layout_width="match_parent"
@@ -165,7 +190,6 @@
         android:background="?attr/colorOutline"
         android:alpha="0.12"
         android:visibility="gone" />
-
     <!-- Quality / Format Selection Row -->
     <LinearLayout
         android:id="@+id/layoutQualitySelection"
@@ -176,7 +200,6 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="8dp"
         android:paddingBottom="4dp">
-
         <TextView
             android:id="@+id/tvQualityLabel"
             android:layout_width="wrap_content"
@@ -186,18 +209,15 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
             android:textStyle="bold" />
-
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:scrollbars="none"
             android:overScrollMode="never">
-
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
-
                 <TextView
                     android:id="@+id/pillQuality1080"
                     android:layout_width="wrap_content"
@@ -215,7 +235,6 @@
                     android:focusable="true"
                     android:background="@drawable/bg_quality_pill_unselected"
                     android:layout_marginEnd="8dp" />
-
                 <TextView
                     android:id="@+id/pillQuality720"
                     android:layout_width="wrap_content"
@@ -234,7 +253,6 @@
                     android:background="@drawable/bg_quality_pill_selected"
                     android:textColor="?attr/colorOnPrimary"
                     android:layout_marginEnd="8dp" />
-
                 <TextView
                     android:id="@+id/pillQuality360"
                     android:layout_width="wrap_content"
@@ -252,7 +270,6 @@
                     android:focusable="true"
                     android:background="@drawable/bg_quality_pill_unselected"
                     android:layout_marginEnd="8dp" />
-
                 <TextView
                     android:id="@+id/pillQualityAudio"
                     android:layout_width="wrap_content"
@@ -269,13 +286,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:background="@drawable/bg_quality_pill_unselected" />
-
             </LinearLayout>
-
         </HorizontalScrollView>
-
     </LinearLayout>
-
     <!-- Sticky bottom download button (Snaptube-style full width rounded yellow button) -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -284,7 +297,6 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="6dp"
         android:paddingBottom="16dp">
-
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDownloadSelected"
             android:layout_width="match_parent"
@@ -300,7 +312,5 @@
             app:iconTint="?attr/colorOnPrimary"
             app:iconGravity="textStart"
             app:cornerRadius="26dp" />
-
     </LinearLayout>
-
 </LinearLayout>

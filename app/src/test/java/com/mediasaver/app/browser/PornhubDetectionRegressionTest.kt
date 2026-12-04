@@ -316,4 +316,26 @@ class PornhubDetectionRegressionTest {
         assertEquals(5, item.formats.size)
         assertEquals("CreatorX", item.author)
     }
+
+    @Test
+    fun `UI-PH-02 shouldShowSinglePreview returns item only when 1 candidate with thumb`() {
+        val item1 = com.mediasaver.app.database.models.ResultItem(
+            id = 1,
+            url = "https://ev.phncdn.com/videos/720p.mp4",
+            title = "Single Video",
+            author = "",
+            duration = "10:00",
+            thumb = "https://ei.phncdn.com/thumb.jpg",
+            website = "pornhub.com",
+            playlistTitle = "",
+            formats = emptyList(),
+            urls = "",
+            chapters = null
+        )
+        val single = listOf(com.mediasaver.app.browser.model.CandidateMediaResult.Success(item1))
+        assertNotNull(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.shouldShowSinglePreview(single))
+
+        val two = single + com.mediasaver.app.browser.model.CandidateMediaResult.Success(item1.copy(id = 2, url = "https://ev.phncdn.com/other.mp4"))
+        assertNull(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.shouldShowSinglePreview(two))
+    }
 }
