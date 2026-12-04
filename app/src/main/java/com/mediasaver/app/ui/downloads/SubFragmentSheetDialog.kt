@@ -18,7 +18,7 @@ import com.mediasaver.app.R
  * view hierarchy.
  *
  * Usage:
- *   SubFragmentSheetDialog.show(childFragmentManager, ScheduledDownloadsFragment(), "Title")
+ *   SubFragmentSheetDialog.show(childFragmentManager, DownloadStatusListFragment.newInstance(DownloadStatusListFragment.Mode.SCHEDULED), "Title")
  */
 class SubFragmentSheetDialog : BottomSheetDialogFragment() {
 

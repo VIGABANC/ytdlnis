@@ -311,19 +311,31 @@ class DownloadQueueMainFragment : Fragment() {
                     true
                 }
                 R.id.view_scheduled -> {
-                    showSubFragmentSheet(ScheduledDownloadsFragment(), getString(R.string.scheduled))
+                    showSubFragmentSheet(
+                        DownloadStatusListFragment.newInstance(DownloadStatusListFragment.Mode.SCHEDULED),
+                        getString(R.string.scheduled)
+                    )
                     true
                 }
                 R.id.view_errored -> {
-                    showSubFragmentSheet(ErroredDownloadsFragment(), getString(R.string.errored))
+                    showSubFragmentSheet(
+                        DownloadStatusListFragment.newInstance(DownloadStatusListFragment.Mode.ERRORED),
+                        getString(R.string.errored)
+                    )
                     true
                 }
                 R.id.view_cancelled -> {
-                    showSubFragmentSheet(CancelledDownloadsFragment(), getString(R.string.cancelled))
+                    showSubFragmentSheet(
+                        DownloadStatusListFragment.newInstance(DownloadStatusListFragment.Mode.CANCELLED),
+                        getString(R.string.cancelled)
+                    )
                     true
                 }
                 R.id.view_saved -> {
-                    showSubFragmentSheet(SavedDownloadsFragment(), getString(R.string.saved))
+                    showSubFragmentSheet(
+                        DownloadStatusListFragment.newInstance(DownloadStatusListFragment.Mode.SAVED),
+                        getString(R.string.saved)
+                    )
                     true
                 }
                 else -> false
