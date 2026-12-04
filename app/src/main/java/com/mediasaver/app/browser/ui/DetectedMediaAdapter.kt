@@ -26,6 +26,7 @@ class DetectedMediaAdapter(
 ) : ListAdapter<CandidateMediaResult, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
 
     private val selectedUrls = mutableSetOf<String>()
+    private val selectedFormatByUrl = mutableMapOf<String, com.mediasaver.app.database.models.Format>()
     var onSelectionChanged: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
 
     companion object {
@@ -64,6 +65,41 @@ class DetectedMediaAdapter(
             }
         }
 
+        fun groupCandidatesByVideo(candidates: List<CandidateMediaResult>): List<CandidateMediaResult> {
+            val grouped = LinkedHashMap<String, CandidateMediaResult>()
+            for (candidate in candidates) {
+                if (candidate !is CandidateMediaResult.Success) {
+                    grouped["err:${candidate.url}"] = candidate
+                    continue
+                }
+                val item = candidate.item
+                val keyPage = com.mediasaver.app.browser.model.DetectedMedia.normalizeUrl(
+                    item.playlistURL?.takeIf { it.isNotBlank() } ?: item.url
+                )
+                val keyTitle = item.title.trim().lowercase()
+                val groupKey = if (keyTitle.isNotBlank()) "vid:$keyTitle" else "url:$keyPage"
+                val existing = grouped[groupKey] as? CandidateMediaResult.Success
+                if (existing == null) {
+                    grouped[groupKey] = candidate
+                } else {
+                    val mergedFormats = (existing.item.formats + item.formats)
+                        .distinctBy { f -> f.format_note.ifBlank { f.format_id }.lowercase() }
+                    val bestThumb = existing.item.thumb.ifBlank { item.thumb }
+                    val bestAuthor = existing.item.author.ifBlank { item.author }
+                    val bestDuration = existing.item.duration.ifBlank { item.duration }
+                    grouped[groupKey] = CandidateMediaResult.Success(
+                        existing.item.copy(
+                            formats = mergedFormats,
+                            thumb = bestThumb,
+                            author = bestAuthor,
+                            duration = bestDuration
+                        )
+                    )
+                }
+            }
+            return grouped.values.toList()
+        }
+
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<CandidateMediaResult>() {
             override fun areItemsTheSame(oldItem: CandidateMediaResult, newItem: CandidateMediaResult): Boolean =
                 oldItem.url == newItem.url
@@ -74,11 +110,13 @@ class DetectedMediaAdapter(
     }
 
     override fun submitList(list: List<CandidateMediaResult>?) {
-        val validItems = list?.filterIsInstance<CandidateMediaResult.Success>() ?: emptyList()
+        val grouped = list?.let { groupCandidatesByVideo(it) }
+        val validItems = grouped?.filterIsInstance<CandidateMediaResult.Success>() ?: emptyList()
         // Default selection must be EMPTY (Bug 6 fix). Retain existing user selections that are still valid.
         val currentValidUrls = validItems.map { it.url }.toSet()
         selectedUrls.retainAll(currentValidUrls)
-        super.submitList(list) {
+        selectedFormatByUrl.keys.retainAll(currentValidUrls)
+        super.submitList(grouped) {
             onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
         }
     }
@@ -113,6 +151,7 @@ class DetectedMediaAdapter(
 
     fun getSelectableCount(): Int = currentList.count { it is CandidateMediaResult.Success }
 
+    fun getSelectedFormatFor(url: String): com.mediasaver.app.database.models.Format? = selectedFormatByUrl[url]
     fun getSelectedItems(): List<ResultItem> =
         currentList.filterIsInstance<CandidateMediaResult.Success>()
             .filter { selectedUrls.contains(it.url) }
@@ -133,6 +172,11 @@ class DetectedMediaAdapter(
 
     inner class ResultItemViewHolder(private val binding: ItemBrowserDetectedMediaBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        private fun itOrHeight(f: com.mediasaver.app.database.models.Format): String {
+            val h = f.height
+            return if (h != null && h > 0) "${h}p" else f.format_note.ifBlank { f.format_id }
+        }
 
         fun bind(candidate: CandidateMediaResult) {
             when (candidate) {
@@ -175,6 +219,57 @@ class DetectedMediaAdapter(
                     binding.root.isEnabled = true
                     binding.cbSelect.visibility = View.VISIBLE
                     binding.tvProtected.visibility = View.GONE
+
+                    // UI-PH-01: Render author, source badge (HLS/MP4/DASH), estimated size, and quality chips
+                    val hasAuthor = item.author.isNotBlank()
+                    val sourceLabel = when {
+                        item.url.substringBefore("?").endsWith(".m3u8", ignoreCase = true) ||
+                            item.formats.any { it.format_id.startsWith("hls_", ignoreCase = true) } -> "HLS"
+                        item.url.substringBefore("?").endsWith(".mpd", ignoreCase = true) -> "DASH"
+                        item.formats.isNotEmpty() -> item.formats.first().container.uppercase().ifBlank { "MP4" }
+                        else -> ""
+                    }
+                    val maxSize = item.formats.maxOfOrNull { it.filesize } ?: 0L
+                    binding.tvAuthor.text = item.author
+                    binding.tvAuthor.visibility = if (hasAuthor) View.VISIBLE else View.GONE
+                    binding.tvSourceBadge.text = sourceLabel
+                    binding.tvSourceBadge.visibility = if (sourceLabel.isNotBlank()) View.VISIBLE else View.GONE
+                    if (maxSize > 0L) {
+                        binding.tvSize.text = com.mediasaver.app.util.FileUtil.convertFileSize(maxSize)
+                        binding.tvSize.visibility = View.VISIBLE
+                    } else {
+                        binding.tvSize.visibility = View.GONE
+                    }
+                    binding.layoutMetaRow.visibility =
+                        if (hasAuthor || sourceLabel.isNotBlank() || maxSize > 0L) View.VISIBLE else View.GONE
+
+                    val distinctFormats = item.formats
+                        .filter { it.format_note.isNotBlank() || (it.height ?: 0) > 0 }
+                        .distinctBy { f ->
+                            val h = itOrHeight(f)
+                            h.lowercase()
+                        }
+                    binding.chipGroupQualities.removeAllViews()
+                    if (distinctFormats.size > 1) {
+                        binding.scrollQualityChips.visibility = View.VISIBLE
+                        val selectedFmt = selectedFormatByUrl[item.url] ?: distinctFormats.first()
+                        for (fmt in distinctFormats.take(6)) {
+                            val label = itOrHeight(fmt)
+                            val chip = com.google.android.material.chip.Chip(binding.root.context).apply {
+                                text = label
+                                isCheckable = true
+                                isChecked = (fmt == selectedFmt)
+                                textSize = 11f
+                                setEnsureMinTouchTargetSize(false)
+                                setOnClickListener {
+                                    selectedFormatByUrl[item.url] = fmt
+                                }
+                            }
+                            binding.chipGroupQualities.addView(chip)
+                        }
+                    } else {
+                        binding.scrollQualityChips.visibility = View.GONE
+                    }
 
                     val isSelected = selectedUrls.contains(item.url)
                     binding.cbSelect.isSelected = isSelected

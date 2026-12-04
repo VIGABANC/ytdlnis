@@ -280,4 +280,40 @@ class PornhubDetectionRegressionTest {
             com.mediasaver.app.browser.ui.DetectedMediaAdapter.formatHumanError("Protected (DRM)")
         )
     }
+
+    @Test
+    fun `UI-PH-01 groupCandidatesByVideo groups 5 quality variants under one row`() {
+        val qualities = listOf(240, 480, 720, 1080, 2160)
+        val candidates = qualities.map { q ->
+            com.mediasaver.app.browser.model.CandidateMediaResult.Success(
+                com.mediasaver.app.database.models.ResultItem(
+                    id = q.toLong(),
+                    url = "https://ev.phncdn.com/hls/${q}p.m3u8",
+                    title = "Sample Video",
+                    author = "CreatorX",
+                    duration = "12:34",
+                    thumb = "https://ei.phncdn.com/thumb.jpg",
+                    website = "pornhub.com",
+                    playlistTitle = "",
+                    formats = listOf(
+                        com.mediasaver.app.database.models.Format(
+                            format_id = "hls_${q}p",
+                            container = "mp4",
+                            vcodec = "avc1",
+                            acodec = "mp4a",
+                            format_note = "${q}p",
+                            url = "https://ev.phncdn.com/hls/${q}p.m3u8"
+                        )
+                    ),
+                    urls = "",
+                    chapters = null
+                )
+            )
+        }
+        val grouped = com.mediasaver.app.browser.ui.DetectedMediaAdapter.groupCandidatesByVideo(candidates)
+        assertEquals(1, grouped.size)
+        val item = (grouped[0] as com.mediasaver.app.browser.model.CandidateMediaResult.Success).item
+        assertEquals(5, item.formats.size)
+        assertEquals("CreatorX", item.author)
+    }
 }
