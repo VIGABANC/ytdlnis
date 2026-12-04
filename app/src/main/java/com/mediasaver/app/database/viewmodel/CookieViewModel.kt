@@ -21,7 +21,6 @@ import com.mediasaver.app.ui.more.cookies.WebViewActivity
 import com.mediasaver.app.util.FileUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.Date
 
@@ -216,11 +215,21 @@ class CookieViewModel(private val application: Application) : AndroidViewModel(a
                 saveFile.createNewFile()
                 cookieFile.copyTo(saveFile, true)
 
-                val res = runBlocking {
-                    FileUtil.moveFile(saveFile.parentFile!!, application, FileUtil.getDefaultApplicationPath(), false) {}
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        FileUtil.moveFile(
+                            saveFile.parentFile!!,
+                            application,
+                            FileUtil.getDefaultApplicationPath(),
+                            false
+                        ) {}
+                    }.onSuccess { res ->
+                        exported(File(res[0]))
+                    }.onFailure {
+                        it.printStackTrace()
+                        exported(null)
+                    }
                 }
-
-                exported(File(res[0]))
             }
         }catch (e: Exception){
             e.printStackTrace()

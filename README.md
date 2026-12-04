@@ -109,19 +109,20 @@
 
 ### 🌐 In-App Browser & Media Sniffing
 - **Snaptube-like Sniffing Pipeline:** Automatic **detect → select → download** workflow while browsing websites.
-- **Multi-Tab Web Browser:** Integrated directly into the navigation system with multi-tab management, active tab switching, desktop mode, and SSL security indicators.
-- **Multi-Tier Media Detector (`MediaDetector`):**
+- **Multi-Tab Web Browser:** Integrated directly into the navigation system with multi-tab management (`TabSwitcherBottomSheetDialog`), active tab switching, desktop mode, SSL security indicators, and responsive Back/Forward toolbar controls (with automatic overflow fallback when the address field would drop below `128dp`).
+- **Address Bar State Machine (`BrowserAddressBarState`):** Pure-Kotlin `VIEWING` / `EDITING` / `SUBMITTING` state machine keeping user-typed URLs safe from background page-load overwrites while syncing Back/Forward and SPA history updates (`doUpdateVisitedHistory`).
+- **Multi-Tier Media & Link Detection (`MediaDetector`, `LinkDetector`):**
   - Scans DOM elements (`<video>`, `<audio>`, `<source>`).
   - Extracts OpenGraph metadata (`og:video`, `og:audio`) and Schema.org JSON-LD `VideoObject` definitions.
-  - Monitors dynamically loaded media elements via `MutationObserver`.
+  - Monitors dynamically loaded media elements via `MutationObserver` and collects page links (`DetectedLinksBottomSheetDialog`).
   - Intercepts network stream requests in real time.
 - **Manifest Stream Parsing (`ManifestParser`):** Automatically detects and parses **HLS (`.m3u8`)** and **DASH (`.mpd`)** manifests, presenting resolutions, bitrates, and audio streams without cluttering lists with segmented chunk files (`.ts` / `.m4s`).
 - **DRM & Encryption Safeguards:** Identifies Widevine, PlayReady, and CENC encryption indicators with clear protective markers.
-- **Unified Detection & Download Pipeline:** Full **100% feature parity with Home**. Tapping the floating download action button (`FloatingDownloadBubble`) routes directly into the rich `DownloadBottomSheetDialog` powered by `PageMediaResolver` and `ResultRepository` (yt-dlp / NewPipeExtractor), enabling complete format trees (4K/1080p, audio bitrates, subtitle tracks, and cuts).
-- **Session Cookie Synchronization:** `WebViewEngineImpl` extracts active session cookies via `CookieManager` and forwards them to yt-dlp via `--add-header` for private and authenticated media, while preserving incognito privacy isolation.
-- **Direct Sniffing Fallback:** Standalone media detector continues to sniff raw DOM streams (`<video>`, `<audio>`) and manifests for non-yt-dlp supported sites.
+- **Unified Detection & Download Pipeline:** Full **100% feature parity with Home**. Tapping the draggable `FloatingDownloadBubble` (`IDLE`, `MEDIA_DETECTED`, `DRAG_HOVER` states, or dropping a URL onto it) routes into `DetectedMediaBottomSheetDialog` / `DownloadBottomSheetDialog` (or `DownloadMultipleBottomSheetDialog` for multi-select with `FormatUtil` presets) powered by `PageMediaResolver` (`MAX_CANDIDATES_PER_PAGE = 20`, SSRF filtering, `CandidateMediaResult` error model) and `ResultRepository` (`yt-dlp` / `NewPipeExtractor`).
+- **Session Cookie Synchronization:** `WebViewEngineImpl` extracts active session cookies via `CookieManager` and forwards them to `yt-dlp` via `--add-header` using exact-host matching (`URI(query).host == URI(pageUrl).host`) and scoped temp-file cleanup, while preserving incognito privacy isolation.
 - **Private / Incognito Browsing:** Isolated multi-profile incognito engine powered by `WebViewFeature.MULTI_PROFILE` (`IncognitoProfileUtil`), preventing history logging, cookie leakage, and performing cold-start cleanup of stale private sessions.
 - **Dedicated Browser Database:** Separate Room database (`browser_database.db`) storing user bookmarks, history, and per-site configurations (desktop mode, custom user agents).
+- **Staged GeckoView Ad-Blocking Support:** `org.mozilla.geckoview:geckoview:160.0.20261116130455` is configured in Gradle for upcoming request-level ad blocking, while `WebViewEngineImpl` remains the active `BrowserEngine` implementation.
 
 ### ✂️ Post-Processing & Audio/Video Editing
 - **Precise Video Cutting:** Cut videos by custom timestamps or chapter markers with unlimited cut intervals, with optional merging into a single output file.
@@ -161,13 +162,14 @@
 
 | Component | Specification |
 |---|---|
-| **Application Architecture** | Single-module Android (`:app`) with MVVM, Clean Architecture, Repository Pattern, and Kotlin Coroutines/Flow |
+| **Application Architecture** | Single-module Android (`:app` on disk; `settings.gradle` also lists `:common`, `:library`, `:ffmpeg`) with MVVM, Repository Pattern, and Kotlin Coroutines/Flow |
+| **Application ID & Version** | `com.mediasaver.app` (`versionName` `1.0.0`, `versionCode` `1000000`) |
 | **Android SDK Targets** | Compile SDK `36` (Android 16), Target SDK `36`, Minimum SDK `24` (Android 7.0) |
 | **Toolchain & Compilers** | Gradle `8.13`, Android Gradle Plugin (AGP) `8.13.2`, Kotlin `2.3.0`, KSP `2.3.4`, Java `17` |
-| **User Interface** | Material Design Components `1.10.0`, Jetpack Compose `1.10.1`, ViewBinding, Navigation Component `2.9.6` |
-| **Web & Sniffing Engine** | AndroidX WebKit `1.17.0`, decoupled `BrowserEngine` interface, multi-profile WebView |
-| **Persistence (Room ORM)** | `MediaSaverDatabase` (v29 schema, auto & manual migrations) for downloader; `BrowserDatabase` (v1) for browser data |
-| **Background Processing** | AndroidX WorkManager `2.11.0` (Coroutine Workers), Foreground Services (`DATA_SYNC`, `SPECIAL_USE`), AlarmManager |
+| **User Interface** | Material Design Components `1.10.0`, Jetpack Compose `1.10.1` (`material3-android` `1.4.0`), ViewBinding, Navigation Component `2.9.6` |
+| **Web & Sniffing Engine** | AndroidX WebKit `1.17.0` (`WebViewEngineImpl`), decoupled `BrowserEngine` interface, multi-profile WebView; GeckoView `160.0.20261116130455` staged in Gradle |
+| **Persistence (Room ORM)** | Room `2.8.4`: `MediaSaverDatabase` (v29 schema, auto & manual migrations) for downloader; `BrowserDatabase` (v1) for browser data |
+| **Background Processing** | AndroidX WorkManager `2.11.0` (Coroutine Workers), Foreground Services (`DATA_SYNC`, `SPECIAL_USE`), AlarmManager, `WorkerEventBus` |
 | **Media Playback** | AndroidX Media3 / ExoPlayer `1.9.0` (Core, DASH, HLS, RTSP, UI) |
 | **Terminal Subsystem** | Termux suite (`terminal-view`, `termux-shared`, `terminal-emulator` v0.118.3) with virtual keys |
 | **Product Flavors** | `github` (bundled packages), `foss` (F-Droid pure open-source), `izzy` (IzzyOnDroid distribution) |
@@ -186,17 +188,19 @@ ytdlnis-1/
 │   ├── src/
 │   │   ├── main/
 │   │   │   ├── AndroidManifest.xml         # Manifest with service declarations, activities, queries, and permissions
-│   │   │   ├── assets/                     # Packaged Python/yt-dlp assets, licenses, and HTML templates
+│   │   │   ├── assets/                     # Packaged Python/yt-dlp assets, licenses, browser_start_page.html, po_token.html
 │   │   │   ├── java/com/mediasaver/app/    # Primary Kotlin & Java codebase
 │   │   │   └── res/                        # UI layouts, menus, drawables, animations, and 50+ localizations
 │   │   ├── github/                         # Flavor-specific manifest and configurations for GitHub builds
-│   │   ├── test/                           # Unit test suite (Manifest parser, private sessions, metadata, tags)
+│   │   ├── test/                           # Unit test suite (13 test files covering browser, resolver, manifests, args, tags)
 │   │   └── androidTest/                    # Instrumented Android testing suite
-├── docs/                                   # Documentation, multi-language guides, and browser engine audit reports
+├── demo/                                   # Standalone Kotlin Multiplatform (KMP) demo project (not in root settings.gradle)
+├── docs/                                   # Documentation, multi-language guides, and browser/superpowers specs
+├── evidence/                               # Device test matrix state (STATE.md) and verification captures
 ├── fastlane/                               # Fastlane metadata, store descriptions, and promotional screenshots
 ├── scripts/                                # Maintenance scripts (e.g., fetch_translators.py for Weblate)
 ├── build.gradle                            # Root buildscript, dependency versions, and global plugin configuration
-├── settings.gradle                         # Project definitions (Root project: MediaSaver; includes :app)
+├── settings.gradle                         # Project definitions (Root project: MediaSaver; includes :common, :app, :library, :ffmpeg)
 └── gradle.properties                       # JVM memory allocations, AndroidX flags, and KSP daemon settings
 ```
 
@@ -209,24 +213,29 @@ ytdlnis-1/
 Located in `app/src/main/java/com/mediasaver/app/browser/`:
 - **`engine/`**
   - `BrowserEngine.kt` — Decoupled interface defining navigation states, media detection flows, loading controls, desktop mode toggles, and JavaScript evaluation.
-  - `WebViewEngineImpl.kt` — AndroidX WebKit implementation of `BrowserEngine` managing `WebViewClient`, `WebChromeClient`, incognito multi-profiles (`ProfileStore`), request interception for manifests, and DOM script injection.
-  - `BrowserTabManager.kt` — Tab manager handling tab lifecycles, active tab selection, closing, and session preservation.
+  - `WebViewEngineImpl.kt` — AndroidX WebKit implementation of `BrowserEngine` managing `WebViewClient`, `WebChromeClient`, `doUpdateVisitedHistory`, incognito multi-profiles (`ProfileStore`), request interception for manifests, and DOM script injection.
+  - `BrowserTabManager.kt` — Tab manager handling tab lifecycles, active tab selection (`getActiveEngine()`), closing, and session preservation.
   - `IncognitoProfileUtil.kt` — Single source of truth for private browsing profile identifiers (`ytdlnis_private_` and `MediaSaver_private_`), isolation, and stale profile deletion.
 - **`detection/`**
   - `MediaDetector.kt` — Injected JavaScript bridge (`AndroidMediaDetector`) receiving batch detections of DOM `<video>`/`<audio>`, OpenGraph tags, JSON-LD `VideoObject`s, and `MutationObserver` triggers.
+  - `LinkDetector.kt` — Injected JavaScript bridge collecting anchor/media page links (`DetectedLink`) for bulk inspection.
   - `ManifestParser.kt` — High-performance stream manifest parser for HLS (`.m3u8`) and DASH (`.mpd`), extracting quality variants, audio tracks, bandwidths, codecs, and DRM indicators.
 - **`resolve/`**
-  - `PageMediaResolver.kt` — Unified bridge resolving active browser page URLs through `ResultRepository` (`yt-dlp` / `NewPipeExtractor`) with forwarded session cookie headers, ensuring 100% detection and download parity with Home.
+  - `PageMediaResolver.kt` — Unified bridge resolving active browser page URLs through `ResultRepository` (`yt-dlp` / `NewPipeExtractor`) with SSRF URL filtering, exact-host cookie scoping, `MAX_CANDIDATES_PER_PAGE = 20` capping, and `CandidateMediaResult` error handling.
 - **`data/`**
   - `BrowserDatabase.kt` — Room database (`browser_database.db`) maintaining bookmarks, browsing history, and site-specific rules.
   - `BrowserDao.kt`, `BrowserBookmarkEntity.kt`, `BrowserHistoryEntity.kt`, `BrowserSiteRuleEntity.kt`, `BrowserRepository.kt` — DAOs, entities, and repository abstraction for browser persistence.
 - **`model/`**
-  - `BrowserTab.kt`, `DetectedMedia.kt`, `MediaKind.kt`, `DetectionSource.kt`, `BrowserNavigationState.kt` — Data models representing tabs, sniffed media, detection origins, and navigation state.
+  - `BrowserTab.kt`, `BrowserAddressBarState.kt`, `BrowserNavigationState.kt`, `DetectedMedia.kt`, `DetectedLink.kt`, `CandidateMediaResult.kt`, `MediaKind.kt`, `DetectionSource.kt` — Data models representing tabs, address bar state machine (`VIEWING`/`EDITING`/`SUBMITTING`), sniffed media/links, resolution results, and navigation state.
 - **`ui/`**
-  - `BrowserFragment.kt` — User interface featuring URL/search bar, navigation controls, progress indicator, desktop toggle, and download bubble trigger.
-  - `FloatingDownloadBubble.kt` — Draggable / floating download trigger communicating detected media count and invoking `DownloadBottomSheetDialog`.
-  - `BrowserViewModel.kt` — ViewModel managing tab states, history/bookmarks queries, page resolution, and active engine bindings.
-  - `DetectedMediaBottomSheetDialog.kt` & `DetectedMediaAdapter.kt` — Bottom sheet displaying detected media items with DRM error indicators and routing item clicks directly into `DownloadBottomSheetDialog`.
+  - `BrowserFragment.kt` — User interface featuring URL/search bar, responsive Back/Forward controls (with overflow fallback), reload, tab count chip, desktop toggle, and `FloatingDownloadBubble` trigger.
+  - `FloatingDownloadBubble.kt` — Draggable floating download trigger (`IDLE`, `MEDIA_DETECTED`, `DRAG_HOVER`) communicating detected media count, supporting URL drag-and-drop, and persisting position in `BrowserViewModel`.
+  - `BrowserViewModel.kt` — ViewModel managing tab states, bubble position `StateFlow`, history/bookmarks queries, page resolution, and active engine bindings.
+  - `DetectedMediaBottomSheetDialog.kt` & `DetectedMediaAdapter.kt` — Bottom sheet displaying detected media items with DRM error indicators, single-item routing into `DownloadBottomSheetDialog`, and multi-select routing into `DownloadMultipleBottomSheetDialog`.
+  - `DetectedLinksBottomSheetDialog.kt` & `DetectedLinksAdapter.kt` — Bottom sheet displaying detected page links from `LinkDetector`.
+  - `TabSwitcherBottomSheetDialog.kt` — Bottom sheet for switching, opening, and closing normal/private browser tabs.
+- **`util/`**
+  - `BrowserStartPage.kt` — Start-page URL handling and presentation helpers.
 
 ### 3. Core Engine & Package Orchestration
 Located in `app/src/main/java/com/mediasaver/app/core/`:
@@ -273,15 +282,17 @@ Located in `app/src/main/java/com/mediasaver/app/services/` and `.../work/`:
 ### 6. Extraction & Media Processing Utilities
 Located in `app/src/main/java/com/mediasaver/app/util/`:
 - **`extractors/`**
-  - `ytdlp/YTDLPUtil.kt` — Extensive yt-dlp argument assembly, format sorting, metadata JSON dump parsing, and command building.
+  - `ytdlp/YTDLPUtil.kt` — Extensive yt-dlp argument assembly (`concurrent_fragments` default `8`), format sorting, metadata JSON dump parsing, scoped cookie temp-file cleanup, and command building.
+  - `ytdlp/AdaptiveConcurrencyManager.kt` — Adaptive download concurrency controller (`ADAPTIVE`, `BALANCED`, `FAST`) responding to thermal, memory, and network conditions.
   - `newpipe/NewPipeUtil.kt` & `NewPipeDownloaderImpl.kt` — Native metadata extraction fallback using TeamNewPipe's `NewPipeExtractor`.
   - `newpipe/potoken/` (`NewPipePoTokenGenerator.kt`, `PoTokenWebView.kt`, `JavascriptUtil.kt`) — Solves YouTube bot detection challenges via automated WebView scripts.
   - `BgUtilsPoTokenGeneratorUtil.kt` — Manages communication with the local BGUtils token generator server.
   - `LrcLibUtil.kt` — Connects to lrclib.net to search, fetch, and align synced lyrics.
   - `YoutubeApiUtil.kt`, `GoogleApiUtil.kt`, `NetworkUtil.kt` — Network helpers, connectivity observers, and API callers.
 - **General Utilities**
-  - `FileUtil.kt` & `FormatUtil.kt` — File naming, SAF URI conversion, MIME detection, bitrate formatting, and size formatting.
+  - `FileUtil.kt` & `FormatUtil.kt` — File naming, SAF URI conversion, MIME detection, bitrate formatting, generic format presets, and size formatting.
   - `NotificationUtil.kt` — Manages Android notification channels, custom remote views, and live progress indicators.
+  - `WorkerEventBus.kt` — Shared `MutableSharedFlow` event bus broadcasting `DownloadWorker.WorkerProgress` updates to the UI.
   - `BackupSettingsUtil.kt` — Serializes and restores application settings, templates, cookies, and history to/from JSON files.
   - `ThemeUtil.kt` & `NavbarUtil.kt` — Dynamic color palette application, navigation bar/rail visibility, and layout configuration.
   - `AlarmScheduler.kt` & `ObserveAlarmScheduler.kt` — Exact scheduling via Android `AlarmManager`.
@@ -290,7 +301,7 @@ Located in `app/src/main/java/com/mediasaver/app/util/`:
 ### 7. User Interface (UI) Components
 Located in `app/src/main/java/com/mediasaver/app/ui/`:
 - **`home/`** — Search bar, URL paste detection, clipboard auto-query, format presets, and search suggestions.
-- **`downloads/`** — Active download queue, speed graph, ETA calculations, completed history list, multi-selection, and swipe-to-delete.
+- **`downloads/`** — Unified single-page download manager (`DownloadQueueMainFragment`, `UnifiedDownloadAdapter`) displaying active/paused/queued and completed downloads together, with global resume/pause/clear actions and `SubFragmentSheetDialog` sheets for Scheduled, Errored, Cancelled, and Saved items.
 - **`downloadcard/`** — Versatile bottom sheet dialogs:
   - `DownloadBottomSheetDialog.kt` — Format selection, audio/video stream picker, subtitle track selector, and template preview.
   - `DownloadMultipleBottomSheetDialog.kt` & `ConfigureDownloadBottomSheetDialog.kt` — Batch item configuration.
@@ -374,7 +385,7 @@ cd ytdlnis
 ## 🤖 Automation & Third-Party Integration
 
 ### Package Names
-The application namespace and ID is `com.mediasaver.app` (with backward compatibility for `com.deniscerri.ytdl`).
+The application namespace and `applicationId` is `com.mediasaver.app` (changed from `com.deniscerri.ytdl` on `main`; existing `com.deniscerri.ytdl` installs cannot upgrade in-place and require backup/restore to migrate local data).
 
 ### Explicit Component Actions
 The following intent filter actions are exported for third-party launcher or automation integration:

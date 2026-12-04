@@ -25,7 +25,7 @@ if (isBeta) {
 }
 
 android {
-    namespace 'com.mediasaver.app'
+    namespace = 'com.mediasaver.app'
     compileSdk = 36
 
     try {
@@ -36,10 +36,10 @@ android {
             properties.load(new FileInputStream(propertiesFile))
             signingConfigs {
                 debug {
-                    storeFile file(properties["signingConfig.storeFile"])
-                    storePassword properties["signingConfig.storePassword"]
-                    keyAlias properties["signingConfig.keyAlias"]
-                    keyPassword properties["signingConfig.keyPassword"]
+                    storeFile = file(properties["signingConfig.storeFile"])
+                    storePassword = properties["signingConfig.storePassword"]
+                    keyAlias = properties["signingConfig.keyAlias"]
+                    keyPassword = properties["signingConfig.keyPassword"]
                 }
             }
         }
@@ -51,9 +51,9 @@ android {
         versionCode versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild
         versionName "${versionMajor}.${versionMinor}.${versionPatch}${versionExt}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        archivesBaseName = "MediaSaver-$versionName"
+        base.archivesName = "MediaSaver-$versionName"
         vectorDrawables {
-            useSupportLibrary true
+            useSupportLibrary = true
         }
 
         ksp {
@@ -71,17 +71,16 @@ android {
     buildTypes {
         release {
             minifyEnabled true
-            shrinkResources true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             debuggable false
-            signingConfig signingConfigs.debug
         }
 
         debug {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             debuggable true
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
         }
     }
 
@@ -89,7 +88,7 @@ android {
     productFlavors {
         github {
             dimension "version"
-            isDefault true
+            isDefault = true
         }
         foss {
             dimension "version"
@@ -119,13 +118,13 @@ android {
     }
 
     buildFeatures {
-        viewBinding true
-        buildConfig true
-        compose true
+        viewBinding = true
+        buildConfig = true
+        compose = true
     }
 
     compileOptions {
-        coreLibraryDesugaringEnabled true
+        coreLibraryDesugaringEnabled = true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -136,14 +135,14 @@ android {
 
     splits {
         abi {
-            enable true
+            enable = true
             reset()
             include 'x86', 'x86_64', 'armeabi-v7a', 'arm64-v8a'
-            universalApk true
+            universalApk = true
         }
     }
     composeOptions {
-        kotlinCompilerExtensionVersion "1.10.1"
+        kotlinCompilerExtensionVersion = "1.10.1"
     }
 
     dependenciesInfo {
@@ -154,7 +153,7 @@ android {
     }
     packagingOptions {
         jniLibs {
-            useLegacyPackaging true
+            useLegacyPackaging = true
             // Already stripped by the termux build scripts. Stripping again after patchelf misaligns
             // the PT_LOAD segment patchelf added, and the binary segfaults on load.
             keepDebugSymbols += ['**/*.so']
@@ -165,7 +164,7 @@ android {
     }
 
     androidResources {
-        generateLocaleConfig true
+        generateLocaleConfig = true
     }
 }
 

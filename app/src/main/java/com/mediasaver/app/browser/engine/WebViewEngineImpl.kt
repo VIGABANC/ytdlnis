@@ -48,8 +48,10 @@ class WebViewEngineImpl(
     private val _navigationState = MutableStateFlow(BrowserNavigationState())
     override val navigationState: StateFlow<BrowserNavigationState> = _navigationState.asStateFlow()
 
+    private val scanDiagnostics = com.mediasaver.app.browser.lifecycle.ScanDiagnostics()
+
     // Media detection — feeds detectedMediaFlow and routes candidates through ResultRepository
-    private val mediaDetector = MediaDetector { item ->
+    private val mediaDetector = MediaDetector(diagnostics = scanDiagnostics) { item ->
         addDetectedMedia(item)
     }
 
@@ -69,8 +71,10 @@ class WebViewEngineImpl(
         PageMediaResolver(resultRepository, context.applicationContext)
     }
 
-    private val _resolvedResultsFlow = MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
-    override val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> = _resolvedResultsFlow.asStateFlow()
+    private val _resolvedResultsFlow =
+        MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
+    override val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> =
+        _resolvedResultsFlow.asStateFlow()
 
     private val _isResolvingFlow = MutableStateFlow(false)
     override val isResolvingFlow: StateFlow<Boolean> = _isResolvingFlow.asStateFlow()
@@ -85,6 +89,20 @@ class WebViewEngineImpl(
 
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+    private val scanCoordinator = com.mediasaver.app.browser.lifecycle.ScanLifecycleCoordinator(
+        scope = coroutineScope,
+        onDisconnectObserver = {
+            webView.post {
+                webView.evaluateJavascript(MediaDetector.DISCONNECT_SCRIPT, null)
+            }
+        },
+        onCancelPendingWork = {
+            pageMediaResolver?.cancel()
+        },
+        diagnostics = scanDiagnostics
+    )
+    override val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState> = scanCoordinator.scanState
+
     init {
         setupWebView()
         // Observe resolved results and resolving state from PageMediaResolver
@@ -92,6 +110,14 @@ class WebViewEngineImpl(
             coroutineScope.launch {
                 resolver.resolvedResults.collect { results ->
                     _resolvedResultsFlow.value = results
+                    val successCount =
+                        results.filterIsInstance<com.mediasaver.app.browser.model.CandidateMediaResult.Success>().size
+                    val failureCount =
+                        results.filterIsInstance<com.mediasaver.app.browser.model.CandidateMediaResult.Failure>().size
+                    scanDiagnostics.resolverSuccesses.set(successCount)
+                    scanDiagnostics.resolverFailures.set(failureCount)
+                    scanDiagnostics.finalVisibleVideos.set(successCount)
+                    scanCoordinator.updateValidatedCount(successCount)
                 }
             }
             coroutineScope.launch {
@@ -128,6 +154,7 @@ class WebViewEngineImpl(
         }
 
         webView.addJavascriptInterface(mediaDetector, "AndroidMediaDetector")
+        webView.addJavascriptInterface(mediaDetector, "AndroidPlayerConfigDetector")
         webView.addJavascriptInterface(linkDetector, "AndroidLinkDetector")
         webView.addJavascriptInterface(StartPageBridge(), "AndroidBridge")
 
@@ -157,6 +184,9 @@ class WebViewEngineImpl(
                     )
                 }
                 injectDetector()
+                if (!BrowserStartPage.isStartPageUrl(current)) {
+                    scanCoordinator.startScan(current)
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -176,20 +206,40 @@ class WebViewEngineImpl(
                 injectDetector()
                 // Extract links from the page
                 if (!BrowserStartPage.isStartPageUrl(current)) {
+                    scanCoordinator.onInitialDomScanned(scanCoordinator.currentSessionId)
                     webView.evaluateJavascript(LinkDetector.SCRIPT, null)
                 }
                 // Use shared extraction coordinator (same pipeline as Home)
-                if (BrowserStartPage.isStartPageUrl(current)) {
-                    // Don't extract media from start page
-                } else {
-                    // Extract WebView cookies for yt-dlp so logged-in content works.
-                    // Incognito tabs must NOT leak cookies — preserve isolation.
-                    val pageHeaders = if (isIncognito) {
-                        null
-                    } else {
-                        extractWebViewCookies(current)
-                    }
-                    pageMediaResolver?.resolvePage(current, pageHeaders)
+                if (!BrowserStartPage.isStartPageUrl(current)) {
+                    resolvePageForUrl(current, null)
+                }
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                val current = url ?: return
+                _navigationState.update {
+                    it.copy(
+                        currentUrl = current,
+                        canGoBack = webView.canGoBack(),
+                        canGoForward = webView.canGoForward(),
+                        isSecure = current.startsWith("https://")
+                    )
+                }
+                // Handle SPA client-side navigations (history.pushState) where onPageStarted/onPageFinished do not fire.
+                Log.d(
+                    "WebViewEngineImpl",
+                    "doUpdateVisitedHistory url=$current scanUrl=${scanCoordinator.currentPageUrl} isReload=$isReload"
+                )
+                if (!isReload && !BrowserStartPage.isStartPageUrl(current) && current != scanCoordinator.currentPageUrl) {
+                    scanCoordinator.stop(isNavigation = true)
+                    clearMedia()
+                    _detectedLinksFlow.value = emptyList()
+                    pageMediaResolver?.cancel()
+                    pageMediaResolver?.clearResolvedResults()
+                    scanCoordinator.startScan(current)
+                    injectDetector()
+                    resolvePage()
                 }
             }
 
@@ -244,6 +294,7 @@ class WebViewEngineImpl(
     override fun getView(): View = webView
 
     override fun loadUrl(url: String) {
+        scanCoordinator.stop(isNavigation = true)
         clearMedia()
         _detectedLinksFlow.value = emptyList()
         pageMediaResolver?.cancel()
@@ -308,7 +359,8 @@ class WebViewEngineImpl(
     }
 
     override fun setDesktopMode(enabled: Boolean) {
-        val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val desktopUa =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         webView.settings.userAgentString = if (enabled) desktopUa else defaultUserAgent
         webView.reload()
     }
@@ -319,14 +371,19 @@ class WebViewEngineImpl(
 
     private fun injectDetector() {
         webView.evaluateJavascript(MediaDetector.SCRIPT, null)
+        webView.evaluateJavascript(com.mediasaver.app.browser.detection.PlayerConfigParser.SCRIPT, null)
     }
 
     private fun checkAndInterceptMedia(url: String, pageUrl: String = url) {
+        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url)) {
+            return
+        }
         val lower = url.lowercase()
         val isHls = lower.contains(".m3u8")
         val isDash = lower.contains(".mpd")
         val isVideoFile = lower.contains(".mp4") || lower.contains(".webm") || lower.contains(".mkv")
-        val isAudioFile = lower.contains(".mp3") || lower.contains(".m4a") || lower.contains(".ogg") || lower.contains(".opus")
+        val isAudioFile =
+            lower.contains(".mp3") || lower.contains(".m4a") || lower.contains(".ogg") || lower.contains(".opus")
 
         if (isHls || isDash || isVideoFile || isAudioFile) {
             val title = "Media File"
@@ -359,6 +416,13 @@ class WebViewEngineImpl(
     }
 
     override fun addDetectedMedia(media: DetectedMedia) {
+        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(media.streamUrl)) {
+            scanDiagnostics.rejectedByAdFilter.incrementAndGet()
+            return
+        }
+        if (!scanCoordinator.onCandidateDiscovered(scanCoordinator.currentSessionId, media.streamUrl)) {
+            return
+        }
         _detectedMediaFlow.update { current ->
             if (current.any { it.id == media.id }) {
                 current
@@ -372,20 +436,33 @@ class WebViewEngineImpl(
             Log.w("WebViewEngineImpl", "pageMediaResolver is null — cannot resolve candidate: ${media.streamUrl}")
             return
         }
+        scanDiagnostics.submittedToResolver.incrementAndGet()
+        val resolvedHeaders = when {
+            media.headers.isNotEmpty() -> media.headers
+            isIncognito || media.pageUrl.isBlank() -> null
+            else -> extractWebViewCookies(media.pageUrl)
+        }
         pageMediaResolver.resolveCandidate(
             streamUrl = media.streamUrl,
             pageUrl = media.pageUrl,
             isProtected = media.isProtected,
-            headers = if (media.headers.isEmpty()) null else media.headers
+            headers = resolvedHeaders
         )
     }
 
     override fun resolvePage(headers: Map<String, String>?) {
         val currentUrl = navigationState.value.currentUrl
         if (!currentUrl.isBlank()) {
+            resolvePageForUrl(currentUrl, headers)
+        }
+    }
+
+    private fun resolvePageForUrl(url: String, headers: Map<String, String>?) {
+        val pageType = com.mediasaver.app.browser.PageContextClassifier.classify(url)
+        if (pageType != com.mediasaver.app.browser.PageContextClassifier.PageType.LISTING) {
             // If caller didn't provide headers, extract from WebView (unless incognito)
-            val resolvedHeaders = headers ?: if (isIncognito) null else extractWebViewCookies(currentUrl)
-            pageMediaResolver?.resolvePage(currentUrl, resolvedHeaders)
+            val resolvedHeaders = headers ?: if (isIncognito) null else extractWebViewCookies(url)
+            pageMediaResolver?.resolvePage(url, resolvedHeaders)
         }
     }
 
@@ -395,7 +472,30 @@ class WebViewEngineImpl(
         }
     }
 
+    override fun stopScan() {
+        scanCoordinator.stop(isNavigation = false)
+        pageMediaResolver?.cancel()
+    }
+
+    override fun rescan() {
+        val currentUrl = navigationState.value.currentUrl
+        Log.d("WebViewEngineImpl", "rescan currentUrl=$currentUrl")
+        if (currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
+            clearMedia()
+            pageMediaResolver?.clearResolvedResults()
+            scanCoordinator.startScan(currentUrl)
+            webView.post {
+                webView.evaluateJavascript(MediaDetector.SCRIPT) { res ->
+                    Log.d("WebViewEngineImpl", "rescan eval result=$res")
+                }
+                webView.evaluateJavascript(com.mediasaver.app.browser.detection.PlayerConfigParser.SCRIPT, null)
+            }
+            resolvePage()
+        }
+    }
+
     override fun destroy() {
+        scanCoordinator.destroy()
         pageMediaResolver?.cancel()
         coroutineScope.cancel()
         webView.stopLoading()
@@ -440,16 +540,34 @@ class WebViewEngineImpl(
 
     companion object {
         /** @deprecated Use [IncognitoProfileUtil] instead. */
-        @Deprecated("Use IncognitoProfileUtil instead", replaceWith = ReplaceWith("IncognitoProfileUtil.INCOGNITO_PROFILE_PREFIX", "com.mediasaver.app.browser.engine.IncognitoProfileUtil"))
+        @Deprecated(
+            "Use IncognitoProfileUtil instead",
+            replaceWith = ReplaceWith(
+                "IncognitoProfileUtil.INCOGNITO_PROFILE_PREFIX",
+                "com.mediasaver.app.browser.engine.IncognitoProfileUtil"
+            )
+        )
         const val INCOGNITO_PROFILE_PREFIX = "ytdlnis_private_"
 
         /** @deprecated Use [IncognitoProfileUtil.generateIncognitoProfileName] instead. */
-        @Deprecated("Use IncognitoProfileUtil instead", replaceWith = ReplaceWith("IncognitoProfileUtil.generateIncognitoProfileName()", "com.mediasaver.app.browser.engine.IncognitoProfileUtil"))
+        @Deprecated(
+            "Use IncognitoProfileUtil instead",
+            replaceWith = ReplaceWith(
+                "IncognitoProfileUtil.generateIncognitoProfileName()",
+                "com.mediasaver.app.browser.engine.IncognitoProfileUtil"
+            )
+        )
         @JvmStatic
         fun generateIncognitoProfileName(): String = IncognitoProfileUtil.generateIncognitoProfileName()
 
         /** @deprecated Use [IncognitoProfileUtil.isIncognitoProfile] instead. */
-        @Deprecated("Use IncognitoProfileUtil instead", replaceWith = ReplaceWith("IncognitoProfileUtil.isIncognitoProfile(name)", "com.mediasaver.app.browser.engine.IncognitoProfileUtil"))
+        @Deprecated(
+            "Use IncognitoProfileUtil instead",
+            replaceWith = ReplaceWith(
+                "IncognitoProfileUtil.isIncognitoProfile(name)",
+                "com.mediasaver.app.browser.engine.IncognitoProfileUtil"
+            )
+        )
         @JvmStatic
         fun isIncognitoProfile(name: String): Boolean = IncognitoProfileUtil.isIncognitoProfile(name)
     }

@@ -6,7 +6,7 @@ object NodeJS : PackageBase() {
     override val bundledZipName: String get() = "libnode.zip.so"
     override val canUninstall: Boolean get() = true
     override val bundledVersion: String get() = ""
-    override val githubRepo: String get() = "deniscerri/MediaSaver-packages"
+    override val githubRepo: String get() = "deniscerri/ytdlnis-packages"
     override val githubPackageName: String get() = "nodejs"
     override val apkPackage: String get() = "com.mediasaver.app.nodejs"
 

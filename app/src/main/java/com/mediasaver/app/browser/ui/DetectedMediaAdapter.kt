@@ -39,14 +39,9 @@ class DetectedMediaAdapter(
 
     override fun submitList(list: List<CandidateMediaResult>?) {
         val validItems = list?.filterIsInstance<CandidateMediaResult.Success>() ?: emptyList()
-        // By default, select all valid detected items (matching Snaptube playlist flow)
-        if (selectedUrls.isEmpty()) {
-            validItems.forEach { selectedUrls.add(it.url) }
-        } else {
-            // Retain existing selections that are still in list, add any new ones
-            val currentValidUrls = validItems.map { it.url }.toSet()
-            selectedUrls.retainAll(currentValidUrls)
-        }
+        // Default selection must be EMPTY (Bug 6 fix). Retain existing user selections that are still valid.
+        val currentValidUrls = validItems.map { it.url }.toSet()
+        selectedUrls.retainAll(currentValidUrls)
         super.submitList(list) {
             onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
         }
@@ -158,6 +153,7 @@ class DetectedMediaAdapter(
                     binding.root.setOnClickListener(toggleAction)
                     binding.cbSelect.setOnClickListener(toggleAction)
 
+                    binding.ivThumb.setImageDrawable(null)
                     if (item.thumb.isNotBlank()) {
                         Picasso.get()
                             .load(item.thumb)

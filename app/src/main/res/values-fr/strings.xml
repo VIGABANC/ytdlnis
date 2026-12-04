@@ -557,22 +557,22 @@
     <string name="observe_updating">Mise à jour en cours…</string>
     <string name="check_available_storage">Vérifier l\'espace de stockage disponible</string>
     <plurals name="every_hours">
-        <item quantity="one">Toutes les heures</item>
+        <item quantity="one">Toutes les %d heures</item>
         <item quantity="many">Toutes les %d heures</item>
         <item quantity="other">Toutes les %d heures</item>
     </plurals>
     <plurals name="every_days">
-        <item quantity="one">Tous les jours</item>
+        <item quantity="one">Tous les %d jours</item>
         <item quantity="many">Tous les %d jours</item>
         <item quantity="other">Tous les %d jours</item>
     </plurals>
     <plurals name="every_weeks">
-        <item quantity="one">Chaque semaine</item>
+        <item quantity="one">Toutes les %d semaines</item>
         <item quantity="many">Toutes les %d semaines</item>
         <item quantity="other">Toutes les %d semaines</item>
     </plurals>
     <plurals name="every_months">
-        <item quantity="one">Chaque mois</item>
+        <item quantity="one">Tous les %d mois</item>
         <item quantity="many">Tous les %d mois</item>
         <item quantity="other">Tous les %d mois</item>
     </plurals>
@@ -583,7 +583,7 @@
     <string name="no_delay">Aucun délai défini</string>
     <string name="waiting_download_delay">Attente de téléchargement (%s secondes)…</string>
     <plurals name="every_minutes">
-        <item quantity="one">Chaque minute</item>
+        <item quantity="one">Toutes les %d minutes</item>
         <item quantity="many">Toutes les %d minutes</item>
         <item quantity="other">Toutes les %d minutes</item>
     </plurals>
@@ -623,7 +623,17 @@
     <string name="quality_720p">720p HD</string>
     <string name="quality_360p">360p SD</string>
     <string name="quality_audio_mp3">Audio MP3</string>
+    <string name="scanning_n_found">Analyse… %1$d trouvée(s)</string>
+    <string name="scan_finished_n">Scan terminé · %1$d vidéos</string>
+    <string name="no_downloadable_videos">Aucune vidéo téléchargeable trouvée sur cette page</string>
+    <string name="scan_stop">Arrêter</string>
+    <string name="scan_rescan">Réanalyser</string>
     <string name="new_tab">Nouvel onglet</string>
     <string name="new_incognito_tab">Nouvel onglet privé</string>
     <string name="tabs">Onglets</string>
+    <string name="browser_back">Retour</string>
+    <string name="browser_forward">Suivant</string>
+    <string name="browser_back_unavailable">Retour indisponible</string>
+    <string name="browser_forward_unavailable">Suivant indisponible</string>
+    <string name="browser_overflow">Plus d’options du navigateur</string>
 </resources>

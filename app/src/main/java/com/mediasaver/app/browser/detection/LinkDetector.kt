@@ -3,7 +3,6 @@ package com.mediasaver.app.browser.detection
 import android.webkit.JavascriptInterface
 import com.mediasaver.app.browser.model.DetectedLink
 import org.json.JSONArray
-import org.json.JSONObject
 
 class LinkDetector(
     private val onLinksDetected: (List<DetectedLink>) -> Unit
@@ -19,6 +18,11 @@ class LinkDetector(
                 val pageUrl = obj.optString("pageUrl", "")
                 val url = obj.optString("url", "")
                 if (url.isBlank() || url.startsWith("javascript:") || url.startsWith("mailto:") || url.startsWith("#")) {
+                    continue
+                }
+
+                // Never treat advertising or tracking URLs as detected links
+                if (AdvertisingBlocklist.isAdvertisingResource(url)) {
                     continue
                 }
 
@@ -49,7 +53,8 @@ class LinkDetector(
 
     companion object {
         /**
-         * JavaScript to extract all links from the current page.
+         * JavaScript to extract normal navigation links from the current page.
+         * Note: Canonical links and meta refresh tags are excluded per Bug 3.
          */
         const val SCRIPT = """
 (function() {
@@ -72,27 +77,13 @@ class LinkDetector(
         } catch(e) {}
     }
 
-    // 1. Scan all <a> tags with href
+    // Scan all <a> tags with href
     document.querySelectorAll('a[href]').forEach(function(a) {
+        if (results.length >= 100) return;
         var href = a.href;
         var title = a.textContent.trim() || a.title || '';
         addLink(href, title, 'ANCHOR');
     });
-
-    // 2. Meta refresh tags
-    document.querySelectorAll('meta[http-equiv="refresh"]').forEach(function(meta) {
-        var content = meta.getAttribute('content') || '';
-        var urlMatch = content.match(/url=(.*?)(?:$|&)/i);
-        if (urlMatch && urlMatch[1]) {
-            addLink(urlMatch[1].trim(), 'Meta Refresh', 'META_REFRESH');
-        }
-    });
-
-    // 3. Canonical link
-    var canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical && canonical.href) {
-        addLink(canonical.href, 'Canonical URL', 'CANONICAL');
-    }
 
     if (results.length > 0 && window.AndroidLinkDetector) {
         window.AndroidLinkDetector.onLinkBatch(JSON.stringify(results));

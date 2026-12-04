@@ -47,10 +47,13 @@ import kotlinx.coroutines.launch
  */
 class DetectedMediaBottomSheetDialog(
     private val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>,
-    private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
+    private val detectedLinksFlow: StateFlow<List<DetectedLink>> = kotlinx.coroutines.flow.MutableStateFlow(emptyList()),
     private val isResolvingFlow: StateFlow<Boolean>,
     private val downloadViewModel: DownloadViewModel,
-    private val downloadCardViewModel: DownloadCardViewModel
+    private val downloadCardViewModel: DownloadCardViewModel,
+    private val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>? = null,
+    private val onStopScan: (() -> Unit)? = null,
+    private val onRescan: (() -> Unit)? = null
 ) : BottomSheetDialogFragment() {
 
     enum class SelectedQuality {
@@ -98,6 +101,7 @@ class DetectedMediaBottomSheetDialog(
         adapter.onSelectionChanged = { selectedCount, totalCount ->
             updateDownloadButtonAndSelectAll(selectedCount, totalCount)
         }
+        updateDownloadButtonAndSelectAll(0, 0)
 
         // Sticky download button — routes single-select through DownloadBottomSheetDialog
         // and multi-select through DownloadMultipleBottomSheetDialog (Phase 7 requirement).
@@ -192,83 +196,78 @@ class DetectedMediaBottomSheetDialog(
             }
         }
 
-        // Observe resolving state (spinner while yt-dlp is scanning)
+        // Observe resolved results from PageMediaResolver (no raw unverified links)
         viewLifecycleOwner.lifecycleScope.launch {
-            isResolvingFlow.collectLatest { isResolving ->
-                binding.progressBar.visibility = if (isResolving) View.VISIBLE else View.GONE
-                if (isResolving) {
-                    binding.tvHeaderTitle.text = getString(R.string.scan_page)
-                }
+            resolvedResultsFlow.collectLatest { resolved ->
+                adapter.submitList(resolved)
+                val currentState = scanStateFlow?.value ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
+                updateUiState(resolved, currentState, isResolvingFlow.value)
             }
         }
 
-        // ── Merge both flows into a unified deduplicated list ──────────────────────────────────
+        // Observe scan state and resolver activity together so we never show empty-state while resolving
         viewLifecycleOwner.lifecycleScope.launch {
-            combine(resolvedResultsFlow, detectedLinksFlow) { resolved, links ->
-                val resolvedUrls = resolved.map { it.url }.toSet()
-
-                val linkItems = links
-                    .filter { link -> link.url !in resolvedUrls }
-                    .map { link ->
-                        com.mediasaver.app.browser.model.CandidateMediaResult.Success(
-                            ResultItem(
-                                0,
-                                link.url,
-                                link.title.ifBlank { "" },
-                                "",
-                                "",
-                                "",
-                                "",
-                                "",
-                                arrayListOf(),
-                                "",
-                                arrayListOf(),
-                                "",
-                                null,
-                                System.currentTimeMillis()
-                            )
-                        )
-                    }
-
-                resolved + linkItems
-            }.collectLatest { mergedList ->
-                adapter.submitList(mergedList)
-
-                val count = mergedList.size
-                val isResolving = isResolvingFlow.value
-
-                if (!isResolving) {
-                    binding.tvHeaderTitle.text = if (count > 0) {
-                        getString(R.string.detected_media)
-                    } else {
-                        getString(R.string.scan_page)
-                    }
-                    binding.tvEmptyMessage.visibility = if (count == 0) View.VISIBLE else View.GONE
-                    binding.rvDetectedMedia.visibility = if (count == 0) View.GONE else View.VISIBLE
-                    binding.layoutSelectAll.visibility = if (count > 0) View.VISIBLE else View.GONE
-                    binding.layoutQualitySelection.visibility = if (count > 0) View.VISIBLE else View.GONE
-                    binding.dividerQuality.visibility = if (count > 0) View.VISIBLE else View.GONE
-                    binding.btnDownloadSelected.visibility = if (count > 0) View.VISIBLE else View.GONE
-                } else {
-                    binding.tvHeaderTitle.text = getString(R.string.scan_page)
-                    if (count > 0) {
-                        binding.tvEmptyMessage.visibility = View.GONE
-                        binding.rvDetectedMedia.visibility = View.VISIBLE
-                        binding.layoutSelectAll.visibility = View.VISIBLE
-                        binding.layoutQualitySelection.visibility = View.VISIBLE
-                        binding.dividerQuality.visibility = View.VISIBLE
-                        binding.btnDownloadSelected.visibility = View.VISIBLE
-                    } else {
-                        binding.tvEmptyMessage.visibility = View.GONE
-                        binding.rvDetectedMedia.visibility = View.GONE
-                        binding.layoutSelectAll.visibility = View.GONE
-                        binding.layoutQualitySelection.visibility = View.GONE
-                        binding.dividerQuality.visibility = View.GONE
-                        binding.btnDownloadSelected.visibility = View.GONE
-                    }
+            if (scanStateFlow != null) {
+                combine(scanStateFlow, isResolvingFlow) { state, resolving ->
+                    state to resolving
+                }.collectLatest { (state, resolving) ->
+                    updateUiState(resolvedResultsFlow.value, state, resolving)
+                }
+            } else {
+                isResolvingFlow.collectLatest { resolving ->
+                    val state = if (resolving) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE
+                    updateUiState(resolvedResultsFlow.value, state, resolving)
                 }
             }
         }
+    }
+
+    private fun updateUiState(
+        results: List<com.mediasaver.app.browser.model.CandidateMediaResult>,
+        state: com.mediasaver.app.browser.lifecycle.ScanState,
+        isResolving: Boolean = isResolvingFlow.value
+    ) {
+        val validCount = results.count { it is com.mediasaver.app.browser.model.CandidateMediaResult.Success }
+        val isScanning = (state == com.mediasaver.app.browser.lifecycle.ScanState.SCANNING ||
+            state == com.mediasaver.app.browser.lifecycle.ScanState.SETTLING) ||
+            (isResolving && state != com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED)
+
+        binding.progressBar.visibility = if (isScanning) View.VISIBLE else View.GONE
+
+        if (isScanning) {
+            binding.tvHeaderTitle.text = getString(R.string.scanning_n_found, validCount)
+            binding.btnScanAction.visibility = View.VISIBLE
+            binding.btnScanAction.text = getString(R.string.scan_stop)
+            binding.btnScanAction.setOnClickListener { onStopScan?.invoke() }
+
+            binding.tvEmptyMessage.visibility = View.GONE
+            setMediaListVisible(validCount > 0)
+        } else {
+            // Finished (DONE / CANCELLED)
+            binding.btnScanAction.visibility = View.VISIBLE
+            binding.btnScanAction.text = getString(R.string.scan_rescan)
+            binding.btnScanAction.setOnClickListener { onRescan?.invoke() }
+
+            if (validCount > 0) {
+                binding.tvHeaderTitle.text = getString(R.string.scan_finished_n, validCount)
+                binding.tvEmptyMessage.visibility = View.GONE
+                setMediaListVisible(true)
+            } else {
+                binding.tvHeaderTitle.text = getString(R.string.no_downloadable_videos)
+                binding.tvEmptyMessage.text = getString(R.string.no_downloadable_videos)
+                binding.tvEmptyMessage.visibility = View.VISIBLE
+                setMediaListVisible(false)
+            }
+        }
+    }
+
+    private fun setMediaListVisible(visible: Boolean) {
+        val visibility = if (visible) View.VISIBLE else View.GONE
+        binding.rvDetectedMedia.visibility = visibility
+        binding.layoutSelectAll.visibility = visibility
+        binding.layoutQualitySelection.visibility = visibility
+        binding.dividerQuality.visibility = visibility
+        binding.btnDownloadSelected.visibility = visibility
     }
 
     override fun onStart() {

@@ -51,7 +51,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -170,9 +169,7 @@ class SavedDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClickLis
             }
 
             if (item != null){
-                runBlocking {
-                    downloadViewModel.queueDownloads(listOf(item))
-                }
+                downloadViewModel.queueDownloads(listOf(item))
             }else{
                 Toast.makeText(requireContext(), getString(R.string.error_restarting_download), Toast.LENGTH_LONG).show()
             }
@@ -196,7 +193,7 @@ class SavedDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClickLis
                     removeItem(it, sheet)
                 },
                 downloadItem = {it: DownloadItem ->
-                    runBlocking {
+                    lifecycleScope.launch {
                         downloadViewModel.queueDownloads(listOf(it))
                     }
                 },

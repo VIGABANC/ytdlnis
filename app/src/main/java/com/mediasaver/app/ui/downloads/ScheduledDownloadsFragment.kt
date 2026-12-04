@@ -48,7 +48,6 @@ import it.xabaras.android.recyclerview.swipedecorator.RecyclerViewSwipeDecorator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -190,7 +189,7 @@ class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemCl
                 },
                 downloadItem = {
                     it.downloadStartTime = 0
-                    runBlocking {
+                    lifecycleScope.launch {
                         downloadViewModel.queueDownloads(listOf(it), ignoreDuplicates = true)
                     }
                 },
@@ -206,7 +205,7 @@ class ScheduledDownloadsFragment : Fragment(), ScheduledDownloadAdapter.OnItemCl
                     UiUtil.showDatePicker(parentFragmentManager, preferences) {
                         Toast.makeText(context, getString(R.string.download_rescheduled_to) + " " + it.time, Toast.LENGTH_LONG).show()
                         downloadItem.downloadStartTime = it.timeInMillis
-                        runBlocking {
+                        lifecycleScope.launch {
                             downloadViewModel.queueDownloads(listOf(downloadItem), ignoreDuplicates = true)
                         }
                     }

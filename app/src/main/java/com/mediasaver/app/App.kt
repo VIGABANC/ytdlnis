@@ -3,7 +3,6 @@ package com.mediasaver.app
 import android.app.Application
 import android.content.Intent
 import android.os.Build
-import android.os.Looper
 import android.util.Log
 import android.webkit.WebView
 import android.widget.Toast
@@ -30,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 class App : Application() {
@@ -71,8 +71,8 @@ class App : Application() {
                     .filter { it.status == ObserveSourcesRepository.SourceStatus.ACTIVE && !it.hasReachedEnd() }
                     .forEach { scheduler.schedule(it) }         // idempotent: FLAG_UPDATE_CURRENT updates in place
 
-            }catch (e: Exception){
-                Looper.prepare().runCatching {
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
                     Toast.makeText(this@App, e.message, Toast.LENGTH_SHORT).show()
                 }
                 e.printStackTrace()

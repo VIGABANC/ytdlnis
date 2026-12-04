@@ -51,7 +51,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -184,7 +183,7 @@ class CancelledDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClic
                     removeItem(it, sheet)
                 },
                 downloadItem = {
-                    runBlocking{
+                    lifecycleScope.launch {
                         downloadViewModel.queueDownloads(listOf(it))
                     }
                 },
@@ -302,12 +301,10 @@ class CancelledDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClic
                     true
                 }
                 R.id.redownload -> {
-                    val selectedObjects = runBlocking {
-                        getSelectedIDs()
-                    }
-                    val showDownloadCard = preferences.getBoolean("download_card", true)
-                    if (showDownloadCard) {
-                        lifecycleScope.launch {
+                    lifecycleScope.launch {
+                        val selectedObjects = getSelectedIDs()
+                        val showDownloadCard = preferences.getBoolean("download_card", true)
+                        if (showDownloadCard) {
                             if (selectedObjects.size == 1) {
                                 val itm = withContext(Dispatchers.IO){
                                     downloadViewModel.getItemByID(selectedObjects.first())
@@ -331,13 +328,10 @@ class CancelledDownloadsFragment : Fragment(), GenericDownloadAdapter.OnItemClic
                                     findNavController().navigate(R.id.downloadMultipleBottomSheetDialog2, bundle)
                                 }
                             }
+                        } else {
+                            downloadViewModel.reQueueDownloadItems(selectedObjects)
                         }
-                    }else {
-                        downloadViewModel.reQueueDownloadItems(selectedObjects)
-                    }
-
-                    adapter.clearCheckedItems()
-                    runBlocking {
+                        adapter.clearCheckedItems()
                         actionMode?.finish()
                     }
                     true

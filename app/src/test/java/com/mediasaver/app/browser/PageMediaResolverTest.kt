@@ -76,7 +76,10 @@ class PageMediaResolverTest {
             errorMessage = "Extraction failed",
             pageUrl = "https://example.com"
         )
-        assertTrue("Failure must be instance of CandidateMediaResult.Failure", failure is com.mediasaver.app.browser.model.CandidateMediaResult.Failure)
+        assertTrue(
+            "Failure must be instance of CandidateMediaResult.Failure",
+            failure is com.mediasaver.app.browser.model.CandidateMediaResult.Failure
+        )
         assertEquals("Extraction failed", failure.errorMessage)
     }
 
@@ -100,7 +103,10 @@ class PageMediaResolverTest {
             availableSubtitles = emptyList()
         )
         val success = com.mediasaver.app.browser.model.CandidateMediaResult.Success(validItem)
-        assertTrue("Success must be instance of CandidateMediaResult.Success", success is com.mediasaver.app.browser.model.CandidateMediaResult.Success)
+        assertTrue(
+            "Success must be instance of CandidateMediaResult.Success",
+            success is com.mediasaver.app.browser.model.CandidateMediaResult.Success
+        )
         assertEquals("https://example.com/video.mp4", success.url)
     }
 
@@ -115,13 +121,15 @@ class PageMediaResolverTest {
             thumb = "",
             website = "",
             playlistTitle = "",
-            formats = listOf(com.mediasaver.app.database.models.Format(
-                format_id = "0",
-                container = "mp4",
-                vcodec = "h264",
-                acodec = "aac",
-                url = "https://example.com/video.mp4"
-            )),
+            formats = listOf(
+                com.mediasaver.app.database.models.Format(
+                    format_id = "0",
+                    container = "mp4",
+                    vcodec = "h264",
+                    acodec = "aac",
+                    url = "https://example.com/video.mp4"
+                )
+            ),
             urls = "",
             chapters = null,
             playlistURL = "",
@@ -132,14 +140,33 @@ class PageMediaResolverTest {
         val success = com.mediasaver.app.browser.model.CandidateMediaResult.Success(itemWithFormats)
         val conversion = success.toDownloadItem {
             com.mediasaver.app.database.models.DownloadItem(
-                id = 0, url = it.url, title = it.title, author = it.author, thumb = it.thumb,
-                duration = it.duration, type = com.mediasaver.app.database.enums.DownloadType.video,
-                format = it.formats.first(), container = "mp4", downloadSections = "",
-                allFormats = it.formats.toMutableList(), downloadPath = "", website = it.website,
-                downloadSize = "", playlistTitle = "", audioPreferences = com.mediasaver.app.database.models.AudioPreferences(),
-                videoPreferences = com.mediasaver.app.database.models.VideoPreferences(), extraCommands = "",
-                customFileNameTemplate = "", SaveThumb = false, status = "", downloadStartTime = 0,
-                logID = null, playlistURL = null, playlistIndex = null, incognito = false, availableSubtitles = emptyList()
+                id = 0,
+                url = it.url,
+                title = it.title,
+                author = it.author,
+                thumb = it.thumb,
+                duration = it.duration,
+                type = com.mediasaver.app.database.enums.DownloadType.video,
+                format = it.formats.first(),
+                container = "mp4",
+                downloadSections = "",
+                allFormats = it.formats.toMutableList(),
+                downloadPath = "",
+                website = it.website,
+                downloadSize = "",
+                playlistTitle = "",
+                audioPreferences = com.mediasaver.app.database.models.AudioPreferences(),
+                videoPreferences = com.mediasaver.app.database.models.VideoPreferences(),
+                extraCommands = "",
+                customFileNameTemplate = "",
+                SaveThumb = false,
+                status = "",
+                downloadStartTime = 0,
+                logID = null,
+                playlistURL = null,
+                playlistIndex = null,
+                incognito = false,
+                availableSubtitles = emptyList()
             )
         }
         assertTrue("Success with formats must convert to DownloadItem", conversion.isSuccess)
@@ -324,7 +351,11 @@ class PageMediaResolverTest {
 
             var threwException = false
             try {
-                com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.getFromYTDL(query, headers, tempDir) { request, cookieFile ->
+                com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.getFromYTDL(
+                    query,
+                    headers,
+                    tempDir
+                ) { request, cookieFile ->
                     createdCookieFile = cookieFile
                     assertNotNull("Temp cookie file should have been created before command run", cookieFile)
                     assertTrue("Temp cookie file must exist on disk before command execution", cookieFile!!.exists())
@@ -338,7 +369,10 @@ class PageMediaResolverTest {
 
             assertTrue("Execution must throw failure exception", threwException)
             assertNotNull("Cookie file was created during execution", createdCookieFile)
-            assertFalse("Cookie temp file MUST be deleted in finally block after command failure", createdCookieFile!!.exists())
+            assertFalse(
+                "Cookie temp file MUST be deleted in finally block after command failure",
+                createdCookieFile!!.exists()
+            )
         } finally {
             tempDir.deleteRecursively()
         }
@@ -432,7 +466,8 @@ class PageMediaResolverTest {
             "X-Page-Url" to pageUrl,
             "User-Agent" to "Mozilla/5.0"
         )
-        val sanitized = com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(streamUrl, pageUrl, headers)
+        val sanitized =
+            com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(streamUrl, pageUrl, headers)
         assertFalse("Cross-host candidate must not receive Cookie", sanitized.containsKey("Cookie"))
         assertFalse("Cross-host candidate must not receive X-Page-Url", sanitized.containsKey("X-Page-Url"))
         assertEquals("Referer must point to page URL", pageUrl, sanitized["Referer"])
@@ -447,7 +482,8 @@ class PageMediaResolverTest {
             "Cookie" to "session=secret_bank_token",
             "X-Page-Url" to pageUrl
         )
-        val sanitized = com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(streamUrl, pageUrl, headers)
+        val sanitized =
+            com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(streamUrl, pageUrl, headers)
         assertTrue("Same-host candidate must retain Cookie", sanitized.containsKey("Cookie"))
         assertEquals("session=secret_bank_token", sanitized["Cookie"])
     }
@@ -456,60 +492,142 @@ class PageMediaResolverTest {
     fun `candidate on CDN domain accepted without page cookie`() {
         val pageUrl = "https://bank.example.com/video"
         val cdnUrl = "https://cdn.example.net/video.m3u8"
-        assertTrue("CDN candidate URL must be extractable", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl(cdnUrl))
+        assertTrue(
+            "CDN candidate URL must be extractable",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl(cdnUrl)
+        )
         val headers = mapOf(
             "Cookie" to "session=bank_secret",
             "User-Agent" to "Mozilla/5.0"
         )
-        val sanitized = com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(cdnUrl, pageUrl, headers)
+        val sanitized =
+            com.mediasaver.app.browser.resolve.PageMediaResolver.sanitizeCandidateHeaders(cdnUrl, pageUrl, headers)
         assertFalse("CDN candidate must not receive bank session cookie", sanitized.containsKey("Cookie"))
         assertEquals(pageUrl, sanitized["Referer"])
     }
 
     @Test
     fun `isExtractableUrl rejects loopback addresses`() {
-        assertFalse("localhost rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://localhost/video.mp4"))
-        assertFalse("sub.localhost rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://sub.localhost/video.mp4"))
-        assertFalse("127.0.0.1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://127.0.0.1/video.mp4"))
-        assertFalse("127.0.0.2 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://127.0.0.2:8080/stream"))
-        assertFalse("IPv6 loopback rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[::1]/video.mp4"))
+        assertFalse(
+            "localhost rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://localhost/video.mp4")
+        )
+        assertFalse(
+            "sub.localhost rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://sub.localhost/video.mp4")
+        )
+        assertFalse(
+            "127.0.0.1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://127.0.0.1/video.mp4")
+        )
+        assertFalse(
+            "127.0.0.2 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://127.0.0.2:8080/stream")
+        )
+        assertFalse(
+            "IPv6 loopback rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[::1]/video.mp4")
+        )
     }
 
     @Test
     fun `isExtractableUrl rejects link-local addresses`() {
-        assertFalse("IPv4 link-local rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://169.254.169.254/latest/meta-data"))
-        assertFalse("IPv4 link-local rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://169.254.1.1/stream.mp4"))
-        assertFalse("IPv6 link-local rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fe80::1]/video.mp4"))
+        assertFalse(
+            "IPv4 link-local rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://169.254.169.254/latest/meta-data")
+        )
+        assertFalse(
+            "IPv4 link-local rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://169.254.1.1/stream.mp4")
+        )
+        assertFalse(
+            "IPv6 link-local rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fe80::1]/video.mp4")
+        )
     }
 
     @Test
     fun `isExtractableUrl rejects private-range addresses`() {
-        assertFalse("10.0.0.1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://10.0.0.1/video.mp4"))
-        assertFalse("10.255.255.255 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://10.255.255.255/video.mp4"))
-        assertFalse("172.16.0.1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://172.16.0.1/video.mp4"))
-        assertFalse("172.31.255.255 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://172.31.255.255/video.mp4"))
-        assertFalse("192.168.1.1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://192.168.1.1/video.mp4"))
-        assertFalse("192.168.0.254 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://192.168.0.254/video.mp4"))
-        assertFalse("IPv6 ULA fc00::1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fc00::1]/video.mp4"))
-        assertFalse("IPv6 ULA fd12::1 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fd12:3456:789a::1]/video.mp4"))
+        assertFalse(
+            "10.0.0.1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://10.0.0.1/video.mp4")
+        )
+        assertFalse(
+            "10.255.255.255 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://10.255.255.255/video.mp4")
+        )
+        assertFalse(
+            "172.16.0.1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://172.16.0.1/video.mp4")
+        )
+        assertFalse(
+            "172.31.255.255 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://172.31.255.255/video.mp4")
+        )
+        assertFalse(
+            "192.168.1.1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://192.168.1.1/video.mp4")
+        )
+        assertFalse(
+            "192.168.0.254 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://192.168.0.254/video.mp4")
+        )
+        assertFalse(
+            "IPv6 ULA fc00::1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fc00::1]/video.mp4")
+        )
+        assertFalse(
+            "IPv6 ULA fd12::1 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://[fd12:3456:789a::1]/video.mp4")
+        )
     }
 
     @Test
     fun `isExtractableUrl rejects non-http schemes and any-local`() {
-        assertFalse("0.0.0.0 rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://0.0.0.0/video.mp4"))
-        assertFalse("ftp rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("ftp://example.com/video.mp4"))
-        assertFalse("file rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("file:///data/local/video.mp4"))
-        assertFalse("content rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("content://media/external/1"))
-        assertFalse("javascript rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("javascript:alert(1)"))
-        assertFalse("mediastart rejected", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("mediastart://home"))
+        assertFalse(
+            "0.0.0.0 rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://0.0.0.0/video.mp4")
+        )
+        assertFalse(
+            "ftp rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("ftp://example.com/video.mp4")
+        )
+        assertFalse(
+            "file rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("file:///data/local/video.mp4")
+        )
+        assertFalse(
+            "content rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("content://media/external/1")
+        )
+        assertFalse(
+            "javascript rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("javascript:alert(1)")
+        )
+        assertFalse(
+            "mediastart rejected",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("mediastart://home")
+        )
     }
 
     @Test
     fun `isExtractableUrl accepts valid public URLs`() {
-        assertTrue("https example.com accepted", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://example.com/video.mp4"))
-        assertTrue("http public IP accepted", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://8.8.8.8/stream.m3u8"))
-        assertTrue("CDN domain accepted", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://cdn.example.net/video.m3u8"))
-        assertTrue("YouTube URL accepted", com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://m.youtube.com/watch?v=123"))
+        assertTrue(
+            "https example.com accepted",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://example.com/video.mp4")
+        )
+        assertTrue(
+            "http public IP accepted",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("http://8.8.8.8/stream.m3u8")
+        )
+        assertTrue(
+            "CDN domain accepted",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://cdn.example.net/video.m3u8")
+        )
+        assertTrue(
+            "YouTube URL accepted",
+            com.mediasaver.app.browser.resolve.PageMediaResolver.isExtractableUrl("https://m.youtube.com/watch?v=123")
+        )
     }
 
     @Test

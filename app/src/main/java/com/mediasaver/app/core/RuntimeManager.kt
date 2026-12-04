@@ -3,6 +3,7 @@ package com.mediasaver.app.core
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.system.Os
 import com.mediasaver.app.App
 import com.mediasaver.app.R
 import com.mediasaver.app.core.models.ExecuteException
@@ -97,6 +98,13 @@ object RuntimeManager {
         PackageItem("Aria2c", Aria2c)
     )
 
+    // QuickJS is bundled-only, so it does not appear in the user-facing package list.
+    private val runtimes: List<PackageBase> get() = packages.map { it.plugin } + QuickJS
+
+    /** Every available runtime command resolved to its executable binary. */
+    fun commandFiles(): Map<String, File> = runtimes.flatMap { it.commandFiles().entries }
+        .associate { it.toPair() }
+
     fun init(appContext: Context) {
         if (initialized) return
 
@@ -116,8 +124,7 @@ object RuntimeManager {
                     val deno = Deno.getInstance()
 
                     coroutineScope {
-                        val packages = listOf(python, ffmpeg, aria2c, nodeJS, quickJS, deno)
-                        packages.map { pkg ->
+                        runtimes.map { pkg ->
                             async {
                                 pkg.init(appContext)
                             }
@@ -159,6 +166,17 @@ object RuntimeManager {
 
                     val binPaths = locations.filter { it.binDir.exists() }.map { it.binDir.absolutePath }.toMutableList()
                     binPaths.add(System.getenv("PATH") ?: "/system/bin")
+
+                    // yt-dlp's --exec resolves tools by command name, while Android libraries are named
+                    // lib<command>.so. Expose private links that remain executable through their APK target.
+                    val linkDir = File(baseDir, "bin").apply {
+                        deleteRecursively()
+                        mkdirs()
+                    }
+                    commandFiles().forEach { (name, target) ->
+                        runCatching { Os.symlink(target.absolutePath, File(linkDir, name).absolutePath) }
+                    }
+                    binPaths.add(0, linkDir.absolutePath)
                     PATH = binPaths.distinct().joinToString(":")
 
                     ENV_SSL_CERT_FILE = listOf(pythonLocation, ffmpegLocation)

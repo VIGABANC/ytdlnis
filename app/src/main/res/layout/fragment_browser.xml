@@ -29,6 +29,16 @@
                 app:tint="?attr/colorPrimary"
                 android:contentDescription="@string/privacy" />
 
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:background="@drawable/browser_navigation_button_background"
+                android:src="@drawable/outline_arrow_back_24"
+                app:tint="?attr/colorPrimary"
+                android:contentDescription="@string/browser_back" />
+
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etUrlOrSearch"
                 android:layout_width="0dp"
@@ -51,6 +61,27 @@
                 android:src="@drawable/baseline_close_24"
                 android:visibility="gone"
                 android:contentDescription="@string/clear" />
+
+            <ImageButton
+                android:id="@+id/btnForward"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:background="@drawable/browser_navigation_button_background"
+                android:src="@drawable/outline_arrow_forward_24"
+                app:tint="?attr/colorPrimary"
+                android:visibility="gone"
+                android:contentDescription="@string/browser_forward" />
+
+            <ImageButton
+                android:id="@+id/btnOverflow"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/baseline_more_vert_24"
+                app:tint="?attr/colorPrimary"
+                android:contentDescription="@string/browser_overflow" />
 
             <ImageButton
                 android:id="@+id/btnReload"

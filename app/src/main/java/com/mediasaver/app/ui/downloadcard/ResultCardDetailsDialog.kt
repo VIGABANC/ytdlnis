@@ -69,7 +69,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -477,7 +476,7 @@ class ResultCardDetailsDialog : BottomSheetDialogFragment(), GenericDownloadAdap
                     removeQueuedItem(itemID)
                 },
                 downloadItem = {
-                    runBlocking{
+                    lifecycleScope.launch {
                         downloadViewModel.queueDownloads(listOf(it))
                     }
                 },

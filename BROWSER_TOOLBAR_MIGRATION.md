@@ -1,19 +1,19 @@
 # Browser Toolbar Migration Note
 
 ## Overview
-The browser toolbar row has been completely removed from `BrowserFragment` and replaced with a single Snaptube-style floating download bubble. This reclaims vertical space for the WebView while maintaining all functionality.
+The original browser toolbar row was removed during migration and replaced with the floating download bubble. The current browser UI retains the URL field and Reload control, and restores browser Back/Forward controls when the address field meets its minimum width; otherwise Forward is available from the always-visible overflow button.
 
 ## Deleted Toolbar Actions → New Locations
 
 | Action | Old Location | New Location |
 |--------|-------------|--------------|
-| **Back** | Toolbar left arrow | **Removed** - System back button handles navigation |
-| **Forward** | Toolbar right arrow | **Removed** - System back button handles forward via back stack |
-| **Home** | Toolbar home icon | **Overflow menu** - Accessible via URL bar trailing chip tap |
+| **Back** | Toolbar left arrow | **Browser Back control** - Navigates the active tab's WebView history; system Back retains its existing Back/fallback behavior |
+| **Forward** | Toolbar right arrow | **Browser Forward control** when the address field remains at least 128dp wide; otherwise the menu opened by the **always-visible overflow button**. System Back does not handle Forward. |
+| **Home** | Toolbar home icon | **Overflow menu** - Accessible via the always-visible overflow button |
 | **Media Download** | Toolbar download icon | **Floating bubble tap** - Opens DetectedMediaBottomSheetDialog |
 | **Links badge** | Toolbar link counter badge | **Bubble badge** - Merged into floating bubble's MEDIA_DETECTED state; long-press bubble opens links list |
 | **Tab counter** | Toolbar tab count badge | **URL bar trailing chip** - Small "1" chip beside reload icon, only visible when >1 tab |
-| **Overflow menu** | Toolbar three-dot menu | **URL bar trailing chip** - Tap opens tab switcher sheet with overflow options |
+| **Overflow menu** | Toolbar three-dot menu | **Always-visible overflow button** - Opens the menu with Forward and existing browser actions |
 
 ## New Component: FloatingDownloadBubble
 
@@ -72,7 +72,7 @@ Dropping a URL on the bubble follows the **exact same pipeline** as pasting a UR
 
 - **WebView height**: Grew by the removed toolbar height (~56dp)
 - **No bottom-padding hacks**: WebView config cleaned of artificial padding
-- **URL bar**: Remains sticky at top (lock icon, URL, reload) - unchanged
+- **URL bar**: Remains sticky at top (lock icon, URL, navigation controls, reload)
 - **Nav bar**: App navigation bar unchanged at bottom
 - **Bubble positioning**: Respects WindowInsets/IME - hides above keyboard when visible
 

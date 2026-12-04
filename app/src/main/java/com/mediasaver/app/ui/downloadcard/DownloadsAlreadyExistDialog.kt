@@ -32,7 +32,6 @@ import com.google.android.material.elevation.SurfaceColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -93,8 +92,8 @@ class DownloadsAlreadyExistDialog : BottomSheetDialogFragment(), AlreadyExistsAd
         recyclerView.adapter = adapter
         recyclerView.enableFastScroll()
 
-        runBlocking {
-            val items = withContext(Dispatchers.IO){
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) {
                 downloadViewModel.getAllByIDs(duplicateIDs.map { it.downloadItemID })
             }
             duplicates = items.map { item -> AlreadyExistsItem(item, duplicateIDs.firstOrNull { it.downloadItemID == item.id }?.historyItemID) }.toMutableList()

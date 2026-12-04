@@ -6,7 +6,7 @@ object Aria2c : PackageBase() {
     override val bundledZipName: String get() = "libaria2c.zip.so"
     override val canUninstall: Boolean = false
     override val bundledVersion: String get() = "v3.1.0"
-    override val githubRepo: String  get() = "deniscerri/MediaSaver-packages"
+    override val githubRepo: String  get() = "deniscerri/ytdlnis-packages"
     override val githubPackageName: String  get() = "aria2c"
     override val apkPackage: String get() = "com.mediasaver.app.aria2c"
 }

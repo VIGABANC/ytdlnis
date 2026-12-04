@@ -6,7 +6,7 @@
 
 **Architecture:** Add GeckoView behind `BrowserEngine`, preserve MediaSaver's page extraction and download manager, and use a bundled uBlock Origin WebExtension for request and cosmetic filtering. Add local protection/list controls and a deterministic Kotlin media classifier that gates all DOM, network, manifest, and extractor candidates before resolution or display.
 
-**Tech Stack:** Kotlin/JVM 17, Android minSdk 24 / compileSdk 36, GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455`, uBlock Origin `1.76.0` (`aa9236c`), EasyList/EasyPrivacy, AndroidX Room, WorkManager `2.11.0`, OkHttp `5.3.2`, JUnit 4, AndroidX instrumentation.
+**Tech Stack:** Kotlin/JVM 17, Android minSdk 24 / compileSdk 36, GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455`, uBlock Origin `1.77.0`, EasyList/EasyPrivacy, AndroidX Room, WorkManager `2.11.0`, OkHttp `5.3.2`, JUnit 4, AndroidX instrumentation.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-mediasaver-protection-design.md`
 
@@ -78,7 +78,7 @@ After the baseline, decision entries, and plan are approved, commit only `DECISI
 **Files:**
 - Modify: `settings.gradle`
 - Modify: `app/build.gradle`
-- Create: `app/src/main/assets/browser/extensions/ublock/` (official unpacked build from uBlock Origin `1.76.0`; include its license, tag, source commit, and attribution)
+- Create: `app/src/main/assets/browser/extensions/ublock/` (official unpacked build from uBlock Origin `1.77.0`; include its license, tag, source commit, and attribution)
 - Create: `app/src/androidTest/java/com/mediasaver/app/browser/engine/GeckoViewProtectionProofTest.kt`
 - Create: `app/src/androidTest/java/com/mediasaver/app/browser/engine/GeckoViewProtectionTestPage.kt` (local loopback fixture server)
 - Create: `app/src/main/assets/browser/filters/easylist.txt`
@@ -109,11 +109,11 @@ Expected before implementation: tests fail because GeckoView/extension integrati
 
 - [ ] **Step 4: Add and pin the official extension and filter assets**
 
-Verify uBlock Origin `1.76.0` source commit and exact licenses, record them in `DECISIONS.md`, then package the reviewed unpacked build with EasyList and EasyPrivacy snapshots and exact notices. Do not package a signed desktop `.xpi` as the built-in extension.
+Verify uBlock Origin `1.77.0` source commit and exact licenses, record them in `DECISIONS.md`, then package the reviewed unpacked build with EasyList and EasyPrivacy snapshots and exact notices. Do not package a signed desktop `.xpi` as the built-in extension.
 
 - [ ] **Step 5: Implement only the proof runtime and extension bridge**
 
-Create the minimal Gecko runtime/session fixture and extension registration/message adapter required by the tests. Keep request callbacks on the extension's in-memory path; do not wait for app network or disk work during a request.
+Create the minimal Gecko runtime/session fixture and extension registration/message adapter required by the tests, using GeckoView 160's `installBuiltIn` API. Keep request callbacks on the extension's in-memory path; do not wait for app network or disk work during a request.
 
 - [ ] **Step 6: Run the compatibility gate and all flavor assemblies**
 

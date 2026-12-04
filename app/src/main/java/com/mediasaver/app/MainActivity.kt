@@ -65,11 +65,9 @@ import com.google.android.material.navigationrail.NavigationRailView
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -250,21 +248,16 @@ class MainActivity : BaseActivity() {
 
                     terminateDialog.setNegativeButton(getString(R.string.cancel)) { dialogInterface: DialogInterface, _: Int -> dialogInterface.cancel() }
                     terminateDialog.setPositiveButton(getString(R.string.ok)) { _: DialogInterface?, _: Int ->
-                        runBlocking {
-                            val job : Job = lifecycleScope.launch(Dispatchers.IO) {
-                                val activeDownloads = downloadViewModel.getActiveDownloads().toMutableList()
-                                activeDownloads.map { it.status = DownloadRepository.Status.Queued.toString() }
-                                activeDownloads.forEach {
-                                    downloadViewModel.updateDownload(it)
-                                }
+                        lifecycleScope.launch {
+                            withContext(Dispatchers.IO) {
+                                downloadViewModel.getActiveDownloads()
+                                    .onEach { it.status = DownloadRepository.Status.Queued.toString() }
+                                    .forEach { downloadViewModel.updateDownload(it) }
                             }
-                            runBlocking {
-                                job.join()
-                                if (doNotShowAgain){
-                                    preferences.edit().putBoolean("ask_terminate_app", false).apply()
-                                }
-                                terminateApp()
+                            if (doNotShowAgain) {
+                                preferences.edit().putBoolean("ask_terminate_app", false).apply()
                             }
+                            terminateApp()
                         }
                     }
                     terminateDialog.show()

@@ -773,6 +773,16 @@
     <string name="quality_1080p">1080p HD</string>
     <string name="quality_720p">720p HD</string>
     <string name="quality_360p">360p SD</string>
+    <string name="scanning_n_found">Scanning… %1$d found</string>
+    <string name="scan_finished_n">Scan finished · %1$d videos</string>
+    <string name="no_downloadable_videos">No downloadable videos found on this page</string>
+    <string name="scan_stop">Stop</string>
+    <string name="scan_rescan">Rescan</string>
     <string name="quality_audio_mp3">Audio MP3</string>
     <string name="tabs">Tabs</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_back_unavailable">Back unavailable</string>
+    <string name="browser_forward_unavailable">Forward unavailable</string>
+    <string name="browser_overflow">More browser options</string>
 </resources>

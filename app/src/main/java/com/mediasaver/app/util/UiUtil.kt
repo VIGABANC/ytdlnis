@@ -52,6 +52,8 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.afollestad.materialdialogs.utils.MDUtil.getStringArray
@@ -111,7 +113,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -2212,7 +2213,7 @@ object UiUtil {
         val shortcuts = view.findViewById<View>(R.id.shortcut)
         shortcuts.isEnabled = shortcutCount > 0
         shortcuts.setOnClickListener {
-            runBlocking {
+            view.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                 shortcutClicked()
             }
         }

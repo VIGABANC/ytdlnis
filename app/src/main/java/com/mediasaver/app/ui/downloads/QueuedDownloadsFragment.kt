@@ -53,7 +53,6 @@ import it.xabaras.android.recyclerview.swipedecorator.RecyclerViewSwipeDecorator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 
@@ -446,7 +445,7 @@ class QueuedDownloadsFragment : Fragment(), QueuedDownloadAdapter.OnItemClickLis
                 downloadItem = {
                     downloadViewModel.deleteDownload(it.id)
                     it.downloadStartTime = 0
-                    runBlocking {
+                    lifecycleScope.launch {
                         downloadViewModel.queueDownloads(listOf(it))
                     }
                 },
@@ -469,7 +468,7 @@ class QueuedDownloadsFragment : Fragment(), QueuedDownloadAdapter.OnItemClickLis
                         Toast.makeText(context, getString(R.string.download_rescheduled_to) + " " + it.time, Toast.LENGTH_LONG).show()
                         downloadViewModel.deleteDownload(downloadItem.id)
                         downloadItem.downloadStartTime = it.timeInMillis
-                        runBlocking {
+                        lifecycleScope.launch {
                             downloadViewModel.queueDownloads(listOf(downloadItem))
                         }
                     }

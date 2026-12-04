@@ -22,10 +22,10 @@
 -if @kotlinx.serialization.Serializable class **
 -keep class androidx.lifecycle.LiveData { *; }
 -keep class com.google.gson.** { *; }
--keep class com.deniscerri.ytdl.database.models.AudioPreferences
--keep class com.deniscerri.ytdl.database.models.VideoPreferences
--keep class com.deniscerri.ytdl.database.models.GithubRelease
--keep class com.deniscerri.ytdl.database.models.GithubReleaseAsset
+-keep class com.mediasaver.app.database.models.AudioPreferences
+-keep class com.mediasaver.app.database.models.VideoPreferences
+-keep class com.mediasaver.app.database.models.GithubRelease
+-keep class com.mediasaver.app.database.models.GithubReleaseAsset
 -keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
@@ -69,8 +69,10 @@
 -keepclassmembers class * extends androidx.work.Worker {
     public <init>(android.content.Context,androidx.work.WorkerParameters);
 }
--keep @androidx.room.Entity class *
--keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+-keep @androidx.room.Database class * { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
 -dontwarn androidx.room.paging.**
 
 -dontwarn com.google.android.exoplayer2.**
@@ -78,7 +80,12 @@
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
--keep class com.deniscerri.** { *; }
+-keepclassmembers class com.mediasaver.app.browser.detection.MediaDetector {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.mediasaver.app.browser.detection.LinkDetector {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -keep class org.apache.commons.compress.archivers.zip.** { *; }
 
 # Keep `Companion` object fields of serializable classes.
@@ -130,4 +137,3 @@
 -dontwarn com.google.re2j.Pattern
 
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
--dontobfuscate

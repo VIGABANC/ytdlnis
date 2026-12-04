@@ -30,7 +30,7 @@ abstract class PackageBase {
     protected abstract val packageFolderName: String      // e.g., "ffmpeg"
     protected abstract val bundledZipName: String   // e.g., "libffmpeg.zip.so"
     protected abstract val canUninstall: Boolean   // set false if library is essential
-    protected abstract val githubRepo: String  // e.g deniscerri/MediaSaver-packages
+    protected abstract val githubRepo: String  // e.g deniscerri/ytdlnis-packages
     protected abstract val githubPackageName: String  // e.g ffmpeg
     abstract val apkPackage: String // e.g. com.mediasaver.app.ffmpeg
     fun getInstance(): PackageBase = this
@@ -74,6 +74,13 @@ abstract class PackageBase {
 
 
     lateinit var location: PackageLocation
+
+    /** Command names this package provides, mapped to the binary file name in its bin dir. */
+    protected open val commands: Map<String, String> get() = mapOf(executableName to "lib$executableName.so")
+
+    /** The package's commands that exist on this device, resolved to their binaries. */
+    fun commandFiles(): Map<String, File> =
+        commands.mapValues { File(location.binDir, it.value) }.filterValues { it.exists() }
 
     companion object {
         val sharedClient: OkHttpClient by lazy {

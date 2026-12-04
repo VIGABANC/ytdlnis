@@ -1,4 +1,4 @@
-package com.deniscerri.ytdl
+package com.mediasaver.app
 
 import org.junit.Test
 import org.junit.Assert.*

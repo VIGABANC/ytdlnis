@@ -13,3 +13,5 @@
 !fastlane/**/*.png
 app/src/main/jniLibs
 .kotlin
+/evidence/
+/reference/

@@ -9,6 +9,8 @@ import com.mediasaver.app.database.models.Format
 import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.database.repository.ResultRepository
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,8 +68,10 @@ class PageMediaResolver internal constructor(
         fetchFormats = { url -> resultRepository.getFormats(url) }
     )
 
-    private val _resolvedResults = MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
-    val resolvedResults: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> = _resolvedResults.asStateFlow()
+    private val _resolvedResults =
+        MutableStateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>(emptyList())
+    val resolvedResults: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>> =
+        _resolvedResults.asStateFlow()
 
     private fun logDebug(msg: String) {
         runCatching { Log.d("PageMediaResolver", msg) }
@@ -87,6 +91,9 @@ class PageMediaResolver internal constructor(
     private val candidateLock = Any()
     private val candidateJobs = mutableMapOf<String, Job>()
     private val resolvedCandidateUrls = mutableSetOf<String>()
+    private val resolverSemaphore = kotlinx.coroutines.sync.Semaphore(
+        com.mediasaver.app.browser.lifecycle.ScanConfig().resolverConcurrency
+    )
 
     /**
      * Resolve media for the given page URL using the shared extraction pipeline.
@@ -136,7 +143,8 @@ class PageMediaResolver internal constructor(
                 if (isActive) {
                     // When resetResults=false, ResultRepository sets playlistTitle to MediaSaver_SEARCH.
                     // Keep all results — don't filter by playlistTitle since that would remove everything.
-                    _resolvedResults.value = results.map { com.mediasaver.app.browser.model.CandidateMediaResult.Success(it) }
+                    _resolvedResults.value =
+                        results.map { com.mediasaver.app.browser.model.CandidateMediaResult.Success(it) }
                     logDebug("Resolved ${results.size} items for $url")
                 }
             } catch (e: CancellationException) {
@@ -188,8 +196,11 @@ class PageMediaResolver internal constructor(
         isProtected: Boolean = false,
         headers: Map<String, String>? = null
     ) {
-        // Filter internal URLs / SSRF
-        if (!isExtractableUrl(streamUrl)) {
+        // Filter internal URLs / SSRF and Advertising
+        if (!isExtractableUrl(streamUrl) || com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(
+                streamUrl
+            )
+        ) {
             return
         }
 
@@ -226,31 +237,56 @@ class PageMediaResolver internal constructor(
 
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
-                val results = fetchResults(
-                    streamUrl,
-                    false,
-                    false,
-                    false,
-                    if (requestHeaders.isEmpty()) null else requestHeaders
-                )
+                val results = resolverSemaphore.withPermit {
+                    fetchResults(
+                        streamUrl,
+                        false,
+                        false,
+                        false,
+                        if (requestHeaders.isEmpty()) null else requestHeaders
+                    )
+                }
 
                 if (isActive && results.isNotEmpty()) {
-                    // Merge results into the resolved list
-                    _resolvedResults.update { current ->
-                        val existingUrls = current.map { item -> item.url }.toSet()
-                        val newResults = results
-                            .filter { item -> item.url !in existingUrls }
-                            .map { item -> com.mediasaver.app.browser.model.CandidateMediaResult.Success(item) }
-                        if (newResults.isEmpty()) {
-                            current
+                    val sanitizedResults = results.mapNotNull { item ->
+                        if (item.formats.isEmpty()) return@mapNotNull null
+                        val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(item.title)) {
+                            ""
                         } else {
-                            current + newResults
+                            item.title.trim()
                         }
+                        if (cleanTitle.isBlank()) return@mapNotNull null
+
+                        val cleanThumb = if (item.thumb.isNotBlank() &&
+                            isExtractableUrl(item.thumb) &&
+                            !com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(item.thumb)
+                        ) {
+                            item.thumb
+                        } else {
+                            ""
+                        }
+                        item.copy(title = cleanTitle, thumb = cleanThumb)
                     }
-                    logDebug("Candidate $streamUrl resolved to ${results.size} items")
+
+                    if (sanitizedResults.isNotEmpty()) {
+                        // Merge results into the resolved list
+                        _resolvedResults.update { current ->
+                            val existingUrls = current.map { item -> item.url }.toSet()
+                            val newResults = sanitizedResults
+                                .filter { item -> item.url !in existingUrls }
+                                .map { item -> com.mediasaver.app.browser.model.CandidateMediaResult.Success(item) }
+                            if (newResults.isEmpty()) {
+                                current
+                            } else {
+                                current + newResults
+                            }
+                        }
+                        logDebug("Candidate $streamUrl resolved to ${sanitizedResults.size} items")
+                    } else {
+                        logDebug("Discarding non-playable/invalid candidate $streamUrl")
+                    }
                 } else if (isActive && results.isEmpty()) {
-                    // Extraction returned no results — add a failure item with error info
-                    addErrorCandidate(streamUrl, pageUrl, "No media found at this URL")
+                    logDebug("Discarding empty candidate $streamUrl")
                 }
             } catch (e: CancellationException) {
                 // Expected when navigation cancels the job
@@ -260,7 +296,6 @@ class PageMediaResolver internal constructor(
                 if (isActive) {
                     val message = e.message ?: "Extraction failed"
                     logWarn("Candidate extraction failed for $streamUrl: $message")
-                    addErrorCandidate(streamUrl, pageUrl, message)
                 }
             } finally {
                 synchronized(candidateLock) {
@@ -367,7 +402,11 @@ class PageMediaResolver internal constructor(
         fun isExtractableUrl(url: String): Boolean {
             if (url.isBlank()) return false
             if (url.startsWith("mediastart://", ignoreCase = true)) return false
-            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return false
+            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith(
+                    "https://",
+                    ignoreCase = true
+                )
+            ) return false
 
             val baseUrl = url.split("#").first()
             val uri = runCatching { java.net.URI(baseUrl) }.getOrNull() ?: return false

@@ -61,7 +61,7 @@ Reason: Direct-file HEAD probes are outside this approved scope; use extractor-p
 
 ## 15. Request-level ad blocking
 Status: APPROVED
-Implementation: GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455` plus the bundled official uBlock Origin `1.76.0` WebExtension source (release commit `aa9236c`) and EasyList/EasyPrivacy. Ad blocking defaults on in balanced mode; strict mode is opt-in. Bundle the extension source rather than adding adblock-rust/JNI.
+Implementation: GeckoView `org.mozilla.geckoview:geckoview:160.0.20261116130455` plus the bundled official uBlock Origin `1.77.0` WebExtension source and EasyList/EasyPrivacy. Ad blocking defaults on in balanced mode; strict mode is opt-in. Bundle the extension source rather than adding adblock-rust/JNI. The exact upstream tag commit and license must be recorded before packaging.
 Approved direct dependencies from this GeckoView artifact's Gradle metadata:
 - `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`
 - `androidx.annotation:annotation:1.11.0`, `androidx.annotation:annotation-experimental:1.6.0`, `androidx.collection:collection:1.7.0`, `androidx.core:core:1.19.1`, `androidx.lifecycle:lifecycle-common:2.11.0`, `androidx.lifecycle:lifecycle-process:2.11.0`

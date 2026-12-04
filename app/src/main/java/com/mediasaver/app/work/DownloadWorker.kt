@@ -159,6 +159,12 @@ class DownloadWorker(
                 }
             }
 
+            // a priority item cancelled/removed before it started would stay first forever and block every other download.
+            // Priority items sort first in the LIMIT 10 query, so one missing from a short or mixed result is no longer queued
+            if (items.size < 10 || items.any { it.id !in priorityItemIDs }) {
+                priorityItemIDs.retainAll { id -> items.any { it.id == id } }
+            }
+
             if (priorityItemIDs.isEmpty() && !continueAfterPriorityIds) {
                 WorkManager.Companion.getInstance(context).cancelWorkById(this@DownloadWorker.id)
                 return@collectLatest

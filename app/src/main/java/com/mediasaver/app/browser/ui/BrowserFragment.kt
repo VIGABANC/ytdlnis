@@ -7,15 +7,19 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageButton
 import android.widget.PopupMenu
 import androidx.activity.OnBackPressedCallback
 import androidx.core.os.bundleOf
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.mediasaver.app.R
 import com.mediasaver.app.browser.engine.BrowserEngine
+import com.mediasaver.app.browser.model.BrowserAddressBarState
+import com.mediasaver.app.browser.model.BrowserNavigationState
 import com.mediasaver.app.browser.util.BrowserStartPage
 import com.mediasaver.app.database.enums.DownloadType
 import com.mediasaver.app.database.models.ResultItem
@@ -34,6 +38,11 @@ class BrowserFragment : Fragment() {
     private lateinit var downloadViewModel: DownloadViewModel
 
     private var backCallback: OnBackPressedCallback? = null
+    private var addressBarState = BrowserAddressBarState()
+    private var addressBarTabId: String? = null
+    private var lastAddressUrl = ""
+    private var lastAddressIsLoading = false
+    private var isRenderingAddressText = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -64,6 +73,8 @@ class BrowserFragment : Fragment() {
                 setupInitialTab()
             }
         }
+        binding.root.isFocusableInTouchMode = true
+        binding.root.requestFocus()
         setupControls()
         setupFloatingBubble()
         setupBackNavigation()
@@ -90,6 +101,15 @@ class BrowserFragment : Fragment() {
 
     private fun attachEngineView(tabId: String) {
         val engine = browserViewModel.tabManager.getEngine(tabId) ?: return
+        if (addressBarTabId != tabId) {
+            binding.etUrlOrSearch.clearFocus()
+            val navigationState = engine.navigationState.value
+            addressBarState = BrowserAddressBarState(navigationState.currentUrl)
+            addressBarTabId = tabId
+            lastAddressUrl = navigationState.currentUrl
+            lastAddressIsLoading = navigationState.isLoading
+            renderAddressText()
+        }
         binding.webViewContainer.removeAllViews()
         val engineView = engine.getView()
         if (engineView.parent != null) {
@@ -118,13 +138,9 @@ class BrowserFragment : Fragment() {
                     binding.btnReload.setImageResource(R.drawable.ic_refresh)
                 }
 
-                if (!binding.etUrlOrSearch.hasFocus()) {
-                    val displayUrl = if (BrowserStartPage.isStartPageUrl(state.currentUrl)) {
-                        ""
-                    } else {
-                        state.currentUrl
-                    }
-                    binding.etUrlOrSearch.setText(displayUrl)
+                if (browserViewModel.tabManager.activeTabId.value == tabId) {
+                    updateAddressBarState(state)
+                    updateNavigationControlState()
                 }
 
                 binding.ivSecurityStatus.setImageResource(
@@ -156,7 +172,107 @@ class BrowserFragment : Fragment() {
         }
     }
 
+    private fun updateAddressBarState(state: BrowserNavigationState) {
+        if (state.currentUrl != lastAddressUrl) {
+            if (state.isLoading || addressBarState.mode == BrowserAddressBarState.Mode.SUBMITTING) {
+                addressBarState.onPageStarted(state.currentUrl)
+            } else {
+                addressBarState.onHistoryUrlChanged(state.currentUrl)
+            }
+        } else if (lastAddressIsLoading && !state.isLoading) {
+            addressBarState.onPageFinished(state.currentUrl)
+        }
+
+        lastAddressUrl = state.currentUrl
+        lastAddressIsLoading = state.isLoading
+        renderAddressText()
+    }
+
+    private fun renderAddressText() {
+        val text = if (
+            addressBarState.mode == BrowserAddressBarState.Mode.VIEWING &&
+            BrowserStartPage.isStartPageUrl(addressBarState.text)
+        ) {
+            ""
+        } else {
+            addressBarState.text
+        }
+        if (binding.etUrlOrSearch.text?.toString() != text) {
+            isRenderingAddressText = true
+            binding.etUrlOrSearch.setText(text)
+            isRenderingAddressText = false
+        }
+    }
+
+    private fun startAddressEditing() {
+        addressBarState.startEditing(binding.etUrlOrSearch.text?.toString().orEmpty())
+        renderAddressText()
+    }
+
+    private fun updateNavigationControlState() {
+        val navigationState = browserViewModel.tabManager.getActiveEngine()?.navigationState?.value
+        setNavigationButtonState(
+            binding.btnBack,
+            navigationState?.canGoBack == true,
+            R.string.browser_back,
+            R.string.browser_back_unavailable
+        )
+        setNavigationButtonState(
+            binding.btnForward,
+            navigationState?.canGoForward == true,
+            R.string.browser_forward,
+            R.string.browser_forward_unavailable
+        )
+    }
+
+    private fun setNavigationButtonState(
+        button: ImageButton,
+        enabled: Boolean,
+        enabledDescription: Int,
+        disabledDescription: Int
+    ) {
+        button.isEnabled = enabled
+        button.alpha = if (enabled) 1f else 0.55f
+        button.contentDescription = getString(if (enabled) enabledDescription else disabledDescription)
+    }
+
+    private fun updateForwardButtonVisibility() {
+        val addressWidth = binding.etUrlOrSearch.width
+        if (addressWidth <= 0) return
+
+        val density = resources.displayMetrics.density
+        val minimumAddressWidth = (128 * density + 0.5f).toInt()
+        val forwardButtonWidth = (48 * density + 0.5f).toInt()
+        val isVisible = binding.btnForward.visibility == View.VISIBLE
+        val shouldBeVisible = if (isVisible) {
+            addressWidth >= minimumAddressWidth
+        } else {
+            addressWidth - forwardButtonWidth >= minimumAddressWidth
+        }
+
+        if (shouldBeVisible != isVisible) {
+            binding.btnForward.visibility = if (shouldBeVisible) View.VISIBLE else View.GONE
+        }
+    }
+
     private fun setupControls() {
+        binding.etUrlOrSearch.doAfterTextChanged { text ->
+            if (!isRenderingAddressText) {
+                addressBarState.updateTypedText(text?.toString().orEmpty())
+            }
+        }
+        binding.etUrlOrSearch.setOnClickListener {
+            startAddressEditing()
+        }
+        binding.etUrlOrSearch.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                startAddressEditing()
+            } else {
+                addressBarState.endEditing()
+                renderAddressText()
+            }
+        }
+
         binding.etUrlOrSearch.setOnEditorActionListener { _, actionId, event ->
             if (actionId == EditorInfo.IME_ACTION_GO ||
                 (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
@@ -164,8 +280,12 @@ class BrowserFragment : Fragment() {
                 val input = binding.etUrlOrSearch.text.toString().trim()
                 if (input.isNotBlank()) {
                     val targetUrl = BrowserStartPage.resolveSearchOrUrl(input)
-                    browserViewModel.tabManager.getActiveEngine()?.loadUrl(targetUrl)
-                    hideKeyboard()
+                    val engine = browserViewModel.tabManager.getActiveEngine()
+                    if (engine != null) {
+                        addressBarState.submit(targetUrl)?.let(engine::loadUrl)
+                        renderAddressText()
+                        hideKeyboard()
+                    }
                 }
                 true
             } else {
@@ -182,6 +302,27 @@ class BrowserFragment : Fragment() {
             }
         }
 
+        binding.btnBack.setOnClickListener {
+            val engine = browserViewModel.tabManager.getActiveEngine()
+            if (engine?.navigationState?.value?.canGoBack == true) {
+                engine.goBack()
+            }
+        }
+        binding.btnForward.setOnClickListener {
+            val engine = browserViewModel.tabManager.getActiveEngine()
+            if (engine?.navigationState?.value?.canGoForward == true) {
+                engine.goForward()
+            }
+        }
+        binding.btnOverflow.setOnClickListener { anchor ->
+            showOverflowMenu(anchor)
+        }
+
+        binding.etUrlOrSearch.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateForwardButtonVisibility()
+        }
+        binding.etUrlOrSearch.post { updateForwardButtonVisibility() }
+
         // Tab count badge tap opens tab switcher sheet
         binding.tvTabCountBadge.setOnClickListener {
             TabSwitcherBottomSheetDialog(
@@ -189,6 +330,8 @@ class BrowserFragment : Fragment() {
                 onTabSelected = { tabId -> attachEngineView(tabId) }
             ).show(childFragmentManager, "TabSwitcher")
         }
+
+        updateNavigationControlState()
     }
 
     /**
@@ -198,13 +341,12 @@ class BrowserFragment : Fragment() {
      * - Drop: opens DownloadBottomSheetDialog (same as Home) using the dropped URL.
      * - Long-press: opens detected links list (DOM-sniffed fallback for non-yt-dlp sites).
      * Migration note:
-     * - Back button: Removed (system back handles navigation)
-     * - Forward button: Removed (system back handles forward via back stack)
+     * - Back/Forward: Browser history controls; system Back retains its existing Back/fallback behavior
      * - Home button: Moved to overflow menu
      * - Media download: Replaced by floating bubble tap → DownloadBottomSheetDialog
      * - Links: Merged into bubble badge; long-press bubble opens links list
      * - Tabs: Moved to URL bar trailing chip; tap opens tab switcher
-     * - Overflow menu: Accessible via tab chip tap or URL bar long-press
+     * - Overflow menu: Accessible from the always-visible toolbar menu button
      */
     private fun setupFloatingBubble() {
         val bubble = binding.floatingDownloadBubble
@@ -221,20 +363,32 @@ class BrowserFragment : Fragment() {
             if (engine != null && currentUrl != null &&
                 currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
 
-                // Fire both detection methods at the same time:
-                // 1. yt-dlp server-side extraction (rich: formats, thumbnails)
-                // 2. DOM link extraction (fast: finds all <a href> video links on the page)
-                engine.resolvePage()
+                // Fire detection if not currently scanning and no valid results have been resolved yet
+                val hasResolved = engine.resolvedResultsFlow.value.any {
+                    it is com.mediasaver.app.browser.model.CandidateMediaResult.Success
+                }
+                val currentScanState = engine.scanStateFlow.value
+                if (!hasResolved && !engine.isResolvingFlow.value &&
+                    (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
+                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
+                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
+                ) {
+                    engine.rescan()
+                } else {
+                    engine.resolvePage()
+                }
                 engine.extractLinks()
 
-                // Open the unified selection sheet backed by both flows.
-                // DOM links appear immediately; yt-dlp results merge in as they arrive.
+                // Open the unified selection sheet backed by resolved results and finite scan lifecycle.
                 val dialog = DetectedMediaBottomSheetDialog(
-                    engine.resolvedResultsFlow,
-                    engine.detectedLinksFlow,
-                    engine.isResolvingFlow,
-                    downloadViewModel,
-                    downloadCardViewModel
+                    resolvedResultsFlow = engine.resolvedResultsFlow,
+                    detectedLinksFlow = engine.detectedLinksFlow,
+                    isResolvingFlow = engine.isResolvingFlow,
+                    downloadViewModel = downloadViewModel,
+                    downloadCardViewModel = downloadCardViewModel,
+                    scanStateFlow = engine.scanStateFlow,
+                    onStopScan = { engine.stopScan() },
+                    onRescan = { engine.rescan() }
                 )
                 dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
             }
@@ -307,17 +461,30 @@ class BrowserFragment : Fragment() {
 
     private fun showOverflowMenu(anchor: View) {
         val popup = PopupMenu(requireContext(), anchor)
-        popup.menu.add(0, 1, 0, R.string.new_tab)
-        val privateItem = popup.menu.add(0, 2, 1, R.string.new_incognito_tab)
+        if (binding.btnForward.visibility != View.VISIBLE) {
+            val canGoForward = browserViewModel.tabManager.getActiveEngine()
+                ?.navigationState?.value?.canGoForward == true
+            popup.menu.add(0, 6, 0, R.string.browser_forward).isEnabled = canGoForward
+        }
+        popup.menu.add(0, 1, 1, R.string.new_tab)
+        val privateItem = popup.menu.add(0, 2, 2, R.string.new_incognito_tab)
         if (!browserViewModel.tabManager.canCreatePrivateTab()) {
             privateItem.isEnabled = false
         }
-        popup.menu.add(0, 3, 2, R.string.desktop_site)
-        popup.menu.add(0, 4, 3, R.string.clear_history)
-        popup.menu.add(0, 5, 4, R.string.home)
+        popup.menu.add(0, 3, 3, R.string.desktop_site)
+        popup.menu.add(0, 4, 4, R.string.clear_history)
+        popup.menu.add(0, 5, 5, R.string.home)
 
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                6 -> {
+                    val engine = browserViewModel.tabManager.getActiveEngine()
+                    if (engine?.navigationState?.value?.canGoForward == true) {
+                        engine.goForward()
+                    }
+                    true
+                }
+
                 1 -> {
                     val tab = browserViewModel.tabManager.createTab("mediastart://newtab", isIncognito = false)
                     attachEngineView(tab.id)

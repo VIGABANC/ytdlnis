@@ -43,6 +43,15 @@
             android:textStyle="bold"
             tools:text="Vidéos détectées" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnScanAction"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/scan_stop"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
     </LinearLayout>
 
     <!-- "Select all" dedicated row with Snaptube yellow circle checkbox -->

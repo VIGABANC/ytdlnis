@@ -13,6 +13,7 @@ interface BrowserEngine {
     val resolvedResultsFlow: StateFlow<List<CandidateMediaResult>>
     val isResolvingFlow: StateFlow<Boolean>
     val detectedLinksFlow: StateFlow<List<DetectedLink>>
+    val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>
 
     fun getView(): View
     fun loadUrl(url: String)
@@ -26,6 +27,8 @@ interface BrowserEngine {
     fun addDetectedMedia(media: DetectedMedia)
     fun resolvePage(headers: Map<String, String>? = null)
     fun extractLinks()
+    fun stopScan()
+    fun rescan()
     fun destroy()
 }
 

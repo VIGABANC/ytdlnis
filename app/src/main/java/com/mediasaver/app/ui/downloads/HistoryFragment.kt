@@ -67,7 +67,6 @@ import it.xabaras.android.recyclerview.swipedecorator.RecyclerViewSwipeDecorator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -501,7 +500,7 @@ class HistoryFragment : Fragment(), HistoryPaginatedAdapter.OnItemClickListener{
                 },
                 redownloadItem = {
                     val downloadItem = downloadViewModel.createDownloadItemFromHistory(it)
-                    runBlocking{
+                    lifecycleScope.launch {
                         if (!filePresent) {
                             historyViewModel.delete(it, false)
                         }
