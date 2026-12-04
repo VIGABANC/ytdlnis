@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.util.TypedValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
@@ -27,9 +26,6 @@ object TerminalUtils {
     fun getViewColor(context: Context): Int = MaterialColors.getColor(context, android.R.attr.textColorPrimary, Color.BLACK)
 
     fun getBackgroundColor(context: Context): Int = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.BLACK)
-
-    fun getComposeColor(): androidx.compose.ui.graphics.Color =
-        androidx.compose.ui.graphics.Color.White
 
     const val stat = """
 cpu  1957 0 2877 93280 262 342 254 87 0 0
