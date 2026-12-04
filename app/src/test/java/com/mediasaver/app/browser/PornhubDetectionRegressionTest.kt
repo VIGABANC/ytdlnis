@@ -358,4 +358,17 @@ class PornhubDetectionRegressionTest {
         assertNull(com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog.extractRefererHost(""))
         assertNull(com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog.extractRefererHost(null))
     }
+
+    @Test
+    fun `UI-PH-05 AdvertisingBlocklist blocks ad hosts so counter chip can record them`() {
+        val blocked = listOf(
+            "https://static.trafficjunky.com/t/t.js",
+            "https://a.adtng.com/adserver/ad.js",
+            "https://www.pornhub.com/_xa/ads_batch"
+        )
+        val hosts = blocked.filter { com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(it) }
+            .mapNotNull { runCatching { java.net.URI(it).host }.getOrNull() }
+        assertEquals(3, hosts.size)
+        assertTrue(hosts.contains("static.trafficjunky.com"))
+    }
 }

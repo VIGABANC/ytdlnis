@@ -99,6 +99,9 @@ class WebViewEngineImpl(
     private val _detectedLinksFlow = MutableStateFlow<List<DetectedLink>>(emptyList())
     override val detectedLinksFlow: StateFlow<List<DetectedLink>> = _detectedLinksFlow.asStateFlow()
 
+    private val _blockedAdHostsFlow = MutableStateFlow<List<String>>(emptyList())
+    override val blockedAdHostsFlow: StateFlow<List<String>> = _blockedAdHostsFlow.asStateFlow()
+
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val scanCoordinator = com.mediasaver.app.browser.lifecycle.ScanLifecycleCoordinator(
@@ -467,9 +470,11 @@ class WebViewEngineImpl(
     }
 
     private fun checkAndInterceptMedia(url: String, pageUrl: String = url) {
-        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url) ||
-            com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)
-        ) {
+        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url)) {
+            recordBlockedAdHost(url)
+            return
+        }
+        if (com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)) {
             return
         }
         val lower = url.lowercase()
@@ -507,11 +512,19 @@ class WebViewEngineImpl(
 
     override fun clearMedia() {
         _detectedMediaFlow.value = emptyList()
+        _blockedAdHostsFlow.value = emptyList()
+    }
+
+    private fun recordBlockedAdHost(url: String) {
+        val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: url
+        _blockedAdHostsFlow.update { current -> (current + host).takeLast(100) }
     }
 
     override fun addDetectedMedia(media: DetectedMedia) {
         if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(media.streamUrl)) {
             scanDiagnostics.rejectedByAdFilter.incrementAndGet()
+            recordBlockedAdHost(media.streamUrl)
             return
         }
         if (!scanCoordinator.onCandidateDiscovered(scanCoordinator.currentSessionId, media.streamUrl)) {

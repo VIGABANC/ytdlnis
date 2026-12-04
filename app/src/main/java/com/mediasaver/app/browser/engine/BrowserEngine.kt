@@ -15,6 +15,8 @@ interface BrowserEngine {
     val lastErrorFlow: StateFlow<String?>
     val detectedLinksFlow: StateFlow<List<DetectedLink>>
     val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>
+    val blockedAdHostsFlow: StateFlow<List<String>>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(emptyList())
 
     fun getView(): View
     fun loadUrl(url: String)

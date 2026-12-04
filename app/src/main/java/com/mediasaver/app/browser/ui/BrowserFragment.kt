@@ -171,6 +171,25 @@ class BrowserFragment : Fragment() {
                 binding.floatingDownloadBubble.setResolving(resolving)
             }
         }
+
+        // UI-PH-05: Observe blocked ad hosts and show counter chip
+        viewLifecycleOwner.lifecycleScope.launch {
+            engine.blockedAdHostsFlow.collectLatest { hosts ->
+                if (hosts.isNotEmpty()) {
+                    binding.chipAdBlocked.text = getString(R.string.ad_blocked_count, hosts.size)
+                    binding.chipAdBlocked.visibility = View.VISIBLE
+                    binding.chipAdBlocked.setOnClickListener {
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.blocked_ad_hosts_title)
+                            .setMessage(hosts.distinct().joinToString("\n"))
+                            .setPositiveButton(R.string.ok, null)
+                            .show()
+                    }
+                } else {
+                    binding.chipAdBlocked.visibility = View.GONE
+                }
+            }
+        }
     }
 
     private fun updateAddressBarState(state: BrowserNavigationState) {

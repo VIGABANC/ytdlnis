@@ -112,6 +112,27 @@
         android:layout_height="match_parent"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
+    <!-- UI-PH-05: Ad-block counter chip -->
+    <TextView
+        android:id="@+id/chipAdBlocked"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginTop="64dp"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/rounded_corner"
+        android:backgroundTint="?attr/colorSecondaryContainer"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
+        android:textColor="?attr/colorOnSecondaryContainer"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="Ad blocked: 3"
+        tools:visibility="visible" />
+
     <!-- Tab count chip in URL bar area (visible only when >1 tab) -->
     <TextView
         android:id="@+id/tvTabCountBadge"
