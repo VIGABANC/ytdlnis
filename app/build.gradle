@@ -174,7 +174,8 @@ android {
         }
     }
     lint {
-        disable 'MissingTranslation', 'RestrictedApi'
+        disable 'RestrictedApi'
+        warning 'MissingTranslation'
     }
 
     androidResources {
