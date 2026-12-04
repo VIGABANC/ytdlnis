@@ -53,8 +53,30 @@ class DetectedMediaBottomSheetDialog(
     private val downloadCardViewModel: DownloadCardViewModel,
     private val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>? = null,
     private val onStopScan: (() -> Unit)? = null,
-    private val onRescan: (() -> Unit)? = null
+    private val onRescan: (() -> Unit)? = null,
+    private val lastErrorFlow: StateFlow<String?>? = null,
+    private val currentPageUrl: String? = null
 ) : BottomSheetDialogFragment() {
+
+    enum class EmptyStateKind {
+        EXTRACTOR_FAILED,
+        UNSUPPORTED,
+        NO_MEDIA
+    }
+
+    companion object {
+        fun resolveEmptyStateKind(lastError: String?, currentPageUrl: String?): EmptyStateKind {
+            if (!lastError.isNullOrBlank()) {
+                return EmptyStateKind.EXTRACTOR_FAILED
+            }
+            if (currentPageUrl != null &&
+                !com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedPlatformOrUrl(currentPageUrl)
+            ) {
+                return EmptyStateKind.UNSUPPORTED
+            }
+            return EmptyStateKind.NO_MEDIA
+        }
+    }
 
     enum class SelectedQuality {
         VIDEO_1080P,
@@ -196,27 +218,45 @@ class DetectedMediaBottomSheetDialog(
             }
         }
 
-        // Observe resolved results from PageMediaResolver (no raw unverified links)
+        // Observe resolved results and eligible DOM links from the shared aggregator
         viewLifecycleOwner.lifecycleScope.launch {
-            resolvedResultsFlow.collectLatest { resolved ->
-                adapter.submitList(resolved)
+            combine(resolvedResultsFlow, detectedLinksFlow) { resolved, links ->
+                com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                    .buildDisplayCandidates(resolved, links)
+            }.collectLatest { displayResults ->
+                adapter.submitList(displayResults)
                 val currentState = scanStateFlow?.value ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
-                updateUiState(resolved, currentState, isResolvingFlow.value)
+                updateUiState(displayResults, currentState, isResolvingFlow.value, lastErrorFlow?.value)
             }
         }
 
-        // Observe scan state and resolver activity together so we never show empty-state while resolving
+        // Observe scan state, resolver activity, and extractor errors together
         viewLifecycleOwner.lifecycleScope.launch {
             if (scanStateFlow != null) {
                 combine(scanStateFlow, isResolvingFlow) { state, resolving ->
                     state to resolving
                 }.collectLatest { (state, resolving) ->
-                    updateUiState(resolvedResultsFlow.value, state, resolving)
+                    val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                        .buildDisplayCandidates(resolvedResultsFlow.value, detectedLinksFlow.value)
+                    updateUiState(displayResults, state, resolving, lastErrorFlow?.value)
                 }
             } else {
                 isResolvingFlow.collectLatest { resolving ->
                     val state = if (resolving) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE
-                    updateUiState(resolvedResultsFlow.value, state, resolving)
+                    val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                        .buildDisplayCandidates(resolvedResultsFlow.value, detectedLinksFlow.value)
+                    updateUiState(displayResults, state, resolving, lastErrorFlow?.value)
+                }
+            }
+        }
+
+        lastErrorFlow?.let { errFlow ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                errFlow.collectLatest { err ->
+                    val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                        .buildDisplayCandidates(resolvedResultsFlow.value, detectedLinksFlow.value)
+                    val currentState = scanStateFlow?.value ?: (if (isResolvingFlow.value) com.mediasaver.app.browser.lifecycle.ScanState.SCANNING else com.mediasaver.app.browser.lifecycle.ScanState.DONE)
+                    updateUiState(displayResults, currentState, isResolvingFlow.value, err)
                 }
             }
         }
@@ -225,9 +265,11 @@ class DetectedMediaBottomSheetDialog(
     private fun updateUiState(
         results: List<com.mediasaver.app.browser.model.CandidateMediaResult>,
         state: com.mediasaver.app.browser.lifecycle.ScanState,
-        isResolving: Boolean = isResolvingFlow.value
+        isResolving: Boolean = isResolvingFlow.value,
+        lastError: String? = lastErrorFlow?.value
     ) {
         val validCount = results.count { it is com.mediasaver.app.browser.model.CandidateMediaResult.Success }
+        val totalCount = results.size
         val isScanning = (state == com.mediasaver.app.browser.lifecycle.ScanState.SCANNING ||
             state == com.mediasaver.app.browser.lifecycle.ScanState.SETTLING) ||
             (isResolving && state != com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED)
@@ -241,20 +283,25 @@ class DetectedMediaBottomSheetDialog(
             binding.btnScanAction.setOnClickListener { onStopScan?.invoke() }
 
             binding.tvEmptyMessage.visibility = View.GONE
-            setMediaListVisible(validCount > 0)
+            setMediaListVisible(totalCount > 0)
         } else {
             // Finished (DONE / CANCELLED)
             binding.btnScanAction.visibility = View.VISIBLE
             binding.btnScanAction.text = getString(R.string.scan_rescan)
             binding.btnScanAction.setOnClickListener { onRescan?.invoke() }
 
-            if (validCount > 0) {
+            if (totalCount > 0) {
                 binding.tvHeaderTitle.text = getString(R.string.scan_finished_n, validCount)
                 binding.tvEmptyMessage.visibility = View.GONE
                 setMediaListVisible(true)
             } else {
-                binding.tvHeaderTitle.text = getString(R.string.no_downloadable_videos)
-                binding.tvEmptyMessage.text = getString(R.string.no_downloadable_videos)
+                val emptyMessage = when (resolveEmptyStateKind(lastError, currentPageUrl)) {
+                    EmptyStateKind.EXTRACTOR_FAILED -> getString(R.string.extractor_failed_with_reason, lastError)
+                    EmptyStateKind.UNSUPPORTED -> getString(R.string.unsupported_site_or_no_media)
+                    EmptyStateKind.NO_MEDIA -> getString(R.string.open_video_to_download)
+                }
+                binding.tvHeaderTitle.text = emptyMessage
+                binding.tvEmptyMessage.text = emptyMessage
                 binding.tvEmptyMessage.visibility = View.VISIBLE
                 setMediaListVisible(false)
             }

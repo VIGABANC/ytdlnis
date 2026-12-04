@@ -79,9 +79,21 @@ class WebViewEngineImpl(
     private val _isResolvingFlow = MutableStateFlow(false)
     override val isResolvingFlow: StateFlow<Boolean> = _isResolvingFlow.asStateFlow()
 
+    private val _lastErrorFlow = MutableStateFlow<String?>(null)
+    override val lastErrorFlow: StateFlow<String?> = _lastErrorFlow.asStateFlow()
+
     // Link detection
     private val linkDetector = LinkDetector { links ->
-        _detectedLinksFlow.value = links
+        _detectedLinksFlow.update { current ->
+            val byUrl = LinkedHashMap<String, DetectedLink>()
+            current.forEach { byUrl[it.url] = it }
+            links.forEach { link ->
+                if (!byUrl.containsKey(link.url)) {
+                    byUrl[link.url] = link
+                }
+            }
+            byUrl.values.toList()
+        }
     }
 
     private val _detectedLinksFlow = MutableStateFlow<List<DetectedLink>>(emptyList())
@@ -104,6 +116,7 @@ class WebViewEngineImpl(
     override val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState> = scanCoordinator.scanState
 
     init {
+        com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.init(context.applicationContext)
         setupWebView()
         // Observe resolved results and resolving state from PageMediaResolver
         pageMediaResolver?.let { resolver ->
@@ -123,6 +136,11 @@ class WebViewEngineImpl(
             coroutineScope.launch {
                 resolver.isResolving.collect { resolving ->
                     _isResolvingFlow.value = resolving
+                }
+            }
+            coroutineScope.launch {
+                resolver.lastError.collect { err ->
+                    _lastErrorFlow.value = err
                 }
             }
         }
@@ -239,6 +257,7 @@ class WebViewEngineImpl(
                     pageMediaResolver?.clearResolvedResults()
                     scanCoordinator.startScan(current)
                     injectDetector()
+                    extractLinks()
                     resolvePage()
                 }
             }
@@ -430,6 +449,41 @@ class WebViewEngineImpl(
                 (current + media).takeLast(200)
             }
         }
+        // Video card links (e.g. from feed/search/channel DOM) are page links, not direct media streams.
+        // On a supported single-item page, ignore unrelated sidebar VIDEO_CARDs; on listing/other pages,
+        // surface them in _detectedLinksFlow so the sheet and bubble stay in sync without spamming yt-dlp.
+        if (media.source == DetectionSource.VIDEO_CARD) {
+            val currentPage = navigationState.value.currentUrl
+            if (com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(currentPage)) {
+                return
+            }
+            val cardLink = DetectedLink(
+                id = media.id,
+                url = media.streamUrl,
+                title = media.title.ifBlank { media.streamUrl },
+                pageUrl = media.pageUrl,
+                linkType = DetectedLink.LinkType.ANCHOR,
+                thumbnailUrl = media.thumbnailUrl,
+                durationSeconds = media.durationSeconds
+            )
+            _detectedLinksFlow.update { current ->
+                val existingIndex = current.indexOfFirst { it.url == cardLink.url }
+                if (existingIndex >= 0) {
+                    val existing = current[existingIndex]
+                    if ((existing.thumbnailUrl.isNullOrBlank() && !cardLink.thumbnailUrl.isNullOrBlank()) ||
+                        (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(existing.title) &&
+                            !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(cardLink.title))
+                    ) {
+                        current.toMutableList().apply { set(existingIndex, cardLink) }
+                    } else {
+                        current
+                    }
+                } else {
+                    (current + cardLink).takeLast(200)
+                }
+            }
+            return
+        }
         // Route the detected candidate through ResultRepository for extraction.
         // If pageMediaResolver is null (DB unavailable), log the candidate — never drop silently.
         if (pageMediaResolver == null) {
@@ -482,6 +536,7 @@ class WebViewEngineImpl(
         Log.d("WebViewEngineImpl", "rescan currentUrl=$currentUrl")
         if (currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
             clearMedia()
+            _detectedLinksFlow.value = emptyList()
             pageMediaResolver?.clearResolvedResults()
             scanCoordinator.startScan(currentUrl)
             webView.post {
@@ -489,6 +544,7 @@ class WebViewEngineImpl(
                     Log.d("WebViewEngineImpl", "rescan eval result=$res")
                 }
                 webView.evaluateJavascript(com.mediasaver.app.browser.detection.PlayerConfigParser.SCRIPT, null)
+                webView.evaluateJavascript(LinkDetector.SCRIPT, null)
             }
             resolvePage()
         }

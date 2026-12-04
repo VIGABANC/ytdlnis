@@ -645,7 +645,7 @@ object Extensions {
                 "<small>" + subtitle + "</small>" + "<br />", HtmlCompat.FROM_HTML_MODE_LEGACY)
     }
 
-    private val youtubeUrlRegex = Regex("((^(https?)://)?(www.)?(m.)?youtu(.be)?)|(^(https?)://(www.)?piped.video)")
+    private val youtubeUrlRegex = Regex("((^(https?)://)?(www\\.|m\\.|music\\.)?youtu(.be)?)|(^(https?)://(www\\.)?piped\\.video)")
 
     fun String.isYoutubeURL() : Boolean {
         return youtubeUrlRegex.containsMatchIn(this)

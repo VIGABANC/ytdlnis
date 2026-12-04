@@ -155,19 +155,17 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        // Observe resolved results and update bubble state
+        // Observe resolved results and detected links from one shared aggregator so bubble count == sheet count
         viewLifecycleOwner.lifecycleScope.launch {
-            engine.resolvedResultsFlow.collectLatest { resolvedResults ->
-                binding.floatingDownloadBubble.setMediaCount(resolvedResults.size)
-            }
-        }
-
-        // Observe detected links and merge into bubble badge
-        viewLifecycleOwner.lifecycleScope.launch {
-            engine.detectedLinksFlow.collectLatest { links ->
-                val engine = browserViewModel.tabManager.getActiveEngine()
-                val mediaCount = engine?.resolvedResultsFlow?.value?.size ?: 0
-                binding.floatingDownloadBubble.setMediaCount(mediaCount + links.size)
+            kotlinx.coroutines.flow.combine(
+                engine.resolvedResultsFlow,
+                engine.detectedLinksFlow
+            ) { resolvedResults, links ->
+                com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                    .buildDisplayCandidates(resolvedResults, links)
+                    .size
+            }.collectLatest { count ->
+                binding.floatingDownloadBubble.setMediaCount(count)
             }
         }
     }
@@ -363,34 +361,47 @@ class BrowserFragment : Fragment() {
             if (engine != null && currentUrl != null &&
                 currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
 
-                // Fire detection if not currently scanning and no valid results have been resolved yet
-                val hasResolved = engine.resolvedResultsFlow.value.any {
-                    it is com.mediasaver.app.browser.model.CandidateMediaResult.Success
-                }
-                val currentScanState = engine.scanStateFlow.value
-                if (!hasResolved && !engine.isResolvingFlow.value &&
-                    (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
-                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
-                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
-                ) {
-                    engine.rescan()
+                if (com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(currentUrl)) {
+                    // Supported single item (any yt-dlp extractor or NewPipe service):
+                    // route directly through the same DownloadBottomSheetDialog Home uses.
+                    val resolvedItem = engine.resolvedResultsFlow.value
+                        .filterIsInstance<com.mediasaver.app.browser.model.CandidateMediaResult.Success>()
+                        .firstOrNull { it.item.url == currentUrl }
+                        ?.item
+                        ?: downloadViewModel.createEmptyResultItem(currentUrl)
+                    showDownloadBottomSheet(resolvedItem, downloadCardViewModel)
                 } else {
-                    engine.resolvePage()
-                }
-                engine.extractLinks()
+                    // Fire detection if not currently scanning and no valid results have been resolved yet
+                    val hasResolved = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                        .buildDisplayCandidates(engine.resolvedResultsFlow.value, engine.detectedLinksFlow.value)
+                        .isNotEmpty()
+                    val currentScanState = engine.scanStateFlow.value
+                    if (!hasResolved && !engine.isResolvingFlow.value &&
+                        (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
+                            currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
+                            currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
+                    ) {
+                        engine.rescan()
+                    } else {
+                        engine.resolvePage()
+                    }
+                    engine.extractLinks()
 
-                // Open the unified selection sheet backed by resolved results and finite scan lifecycle.
-                val dialog = DetectedMediaBottomSheetDialog(
-                    resolvedResultsFlow = engine.resolvedResultsFlow,
-                    detectedLinksFlow = engine.detectedLinksFlow,
-                    isResolvingFlow = engine.isResolvingFlow,
-                    downloadViewModel = downloadViewModel,
-                    downloadCardViewModel = downloadCardViewModel,
-                    scanStateFlow = engine.scanStateFlow,
-                    onStopScan = { engine.stopScan() },
-                    onRescan = { engine.rescan() }
-                )
-                dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+                    // Open the unified selection sheet backed by resolved results and finite scan lifecycle.
+                    val dialog = DetectedMediaBottomSheetDialog(
+                        resolvedResultsFlow = engine.resolvedResultsFlow,
+                        detectedLinksFlow = engine.detectedLinksFlow,
+                        isResolvingFlow = engine.isResolvingFlow,
+                        downloadViewModel = downloadViewModel,
+                        downloadCardViewModel = downloadCardViewModel,
+                        scanStateFlow = engine.scanStateFlow,
+                        onStopScan = { engine.stopScan() },
+                        onRescan = { engine.rescan() },
+                        lastErrorFlow = engine.lastErrorFlow,
+                        currentPageUrl = currentUrl
+                    )
+                    dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
+                }
             }
             // If on start page, do nothing (no valid URL to scan)
         }

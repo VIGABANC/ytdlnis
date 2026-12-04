@@ -84,6 +84,9 @@ class PageMediaResolver internal constructor(
     private val _isResolving = MutableStateFlow(false)
     val isResolving: StateFlow<Boolean> = _isResolving.asStateFlow()
 
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
     private var currentJob: Job? = null
     private var lastResolvedUrl: String? = null
 
@@ -123,6 +126,7 @@ class PageMediaResolver internal constructor(
         currentJob?.cancel()
 
         _resolvedResults.value = emptyList()
+        _lastError.value = null
         _isResolving.value = true
         lastResolvedUrl = url
 
@@ -153,7 +157,9 @@ class PageMediaResolver internal constructor(
                 throw e
             } catch (e: Exception) {
                 if (isActive) {
-                    logWarn("Extraction failed for $url: ${e.message}")
+                    val message = e.message ?: "Extraction failed"
+                    logWarn("Extraction failed for $url: $message")
+                    _lastError.value = message
                     _resolvedResults.value = emptyList()
                 }
             } finally {
@@ -249,7 +255,9 @@ class PageMediaResolver internal constructor(
 
                 if (isActive && results.isNotEmpty()) {
                     val sanitizedResults = results.mapNotNull { item ->
-                        if (item.formats.isEmpty()) return@mapNotNull null
+                        if (item.formats.isEmpty() && !ExtractorSupportRegistry.isSupportedSingleItem(item.url)) {
+                            return@mapNotNull null
+                        }
                         val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(item.title)) {
                             ""
                         } else {
@@ -296,6 +304,7 @@ class PageMediaResolver internal constructor(
                 if (isActive) {
                     val message = e.message ?: "Extraction failed"
                     logWarn("Candidate extraction failed for $streamUrl: $message")
+                    _lastError.value = message
                 }
             } finally {
                 synchronized(candidateLock) {
@@ -345,6 +354,7 @@ class PageMediaResolver internal constructor(
             resolvedCandidateUrls.clear()
         }
         _isResolving.value = false
+        _lastError.value = null
         lastResolvedUrl = null
     }
 
@@ -353,6 +363,7 @@ class PageMediaResolver internal constructor(
      */
     fun clearResolvedResults() {
         _resolvedResults.value = emptyList()
+        _lastError.value = null
         lastResolvedUrl = null
         synchronized(candidateLock) {
             candidateJobs.values.forEach { it.cancel() }

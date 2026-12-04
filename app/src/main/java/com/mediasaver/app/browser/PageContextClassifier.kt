@@ -93,6 +93,9 @@ object PageContextClassifier {
         "/category",
         "/tags",
 
+        // Feed pages
+        "/feed",
+
         // Pagination / chunk endpoints
         "viewchunked",
         "/chunked"
@@ -141,13 +144,21 @@ object PageContextClassifier {
         val lowerUrl = url.lowercase().trim()
         if (lowerUrl.isBlank()) return PageType.UNKNOWN
 
-        val (path, queryParams) = try {
+        val (host, path, queryParams) = try {
             val uri = URI(url.trim())
+            val host = uri.host?.lowercase() ?: ""
             val path = uri.path?.lowercase() ?: "/"
             val query = uri.rawQuery?.lowercase() ?: ""
-            path to parseQueryParams(query)
+            Triple(host, path, parseQueryParams(query))
         } catch (e: Exception) {
             return PageType.UNKNOWN
+        }
+
+        // Short-link video hosts (e.g. https://youtu.be/<id>)
+        if ((host == "youtu.be" || host == "www.youtu.be" || host == "m.youtu.be") &&
+            path.trim('/').isNotEmpty()
+        ) {
+            return PageType.VIDEO
         }
 
         // 0. Check Homepage
@@ -170,7 +181,9 @@ object PageContextClassifier {
         }
 
         // 3. Check VIDEO path patterns
-        // Note: Check /shorts/ explicitly before listing checks so it is never confused with a channel
+        if (path == "/shorts" || path == "/shorts/") {
+            return PageType.LISTING
+        }
         for (prefix in videoPathPrefixes) {
             if (path.startsWith(prefix.lowercase())) {
                 return PageType.VIDEO
@@ -235,7 +248,9 @@ object PageContextClassifier {
         }
 
         val type = classify(url)
-        return type == PageType.VIDEO || type == PageType.GIF
+        if (type == PageType.LISTING) return false
+        if (type == PageType.VIDEO || type == PageType.GIF) return true
+        return com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(url)
     }
 
     /**

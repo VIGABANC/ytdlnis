@@ -776,6 +776,9 @@
     <string name="scanning_n_found">Scanning… %1$d found</string>
     <string name="scan_finished_n">Scan finished · %1$d videos</string>
     <string name="no_downloadable_videos">No downloadable videos found on this page</string>
+    <string name="open_video_to_download">No downloadable items found — open an item to download it</string>
+    <string name="unsupported_site_or_no_media">Unsupported site or no downloadable media</string>
+    <string name="extractor_failed_with_reason">Extraction failed: %1$s</string>
     <string name="scan_stop">Stop</string>
     <string name="scan_rescan">Rescan</string>
     <string name="quality_audio_mp3">Audio MP3</string>

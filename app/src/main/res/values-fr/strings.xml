@@ -626,6 +626,9 @@
     <string name="scanning_n_found">Analyse… %1$d trouvée(s)</string>
     <string name="scan_finished_n">Scan terminé · %1$d vidéos</string>
     <string name="no_downloadable_videos">Aucune vidéo téléchargeable trouvée sur cette page</string>
+    <string name="open_video_to_download">Aucun élément trouvé — ouvrez un média pour le télécharger</string>
+    <string name="unsupported_site_or_no_media">Site non pris en charge ou aucun média téléchargeable</string>
+    <string name="extractor_failed_with_reason">Échec de l’extraction : %1$s</string>
     <string name="scan_stop">Arrêter</string>
     <string name="scan_rescan">Réanalyser</string>
     <string name="new_tab">Nouvel onglet</string>

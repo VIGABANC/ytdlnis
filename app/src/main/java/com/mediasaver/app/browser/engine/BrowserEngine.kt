@@ -12,6 +12,7 @@ interface BrowserEngine {
     val detectedMediaFlow: StateFlow<List<DetectedMedia>>
     val resolvedResultsFlow: StateFlow<List<CandidateMediaResult>>
     val isResolvingFlow: StateFlow<Boolean>
+    val lastErrorFlow: StateFlow<String?>
     val detectedLinksFlow: StateFlow<List<DetectedLink>>
     val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>
 
