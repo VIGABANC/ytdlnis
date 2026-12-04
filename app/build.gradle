@@ -44,6 +44,19 @@ android {
             }
         }
     }catch(IOException ignored){}
+    signingConfigs {
+        release {
+            def keystoreFile = rootProject.file("keystore.properties")
+            if (keystoreFile.exists()) {
+                def props = new Properties()
+                keystoreFile.withInputStream { props.load(it) }
+                storeFile file(props['storeFile'] ?: props['signingConfig.storeFile'] ?: "release_keystore.jks")
+                storePassword props['storePassword'] ?: props['signingConfig.storePassword']
+                keyAlias props['keyAlias'] ?: props['signingConfig.keyAlias']
+                keyPassword props['keyPassword'] ?: props['signingConfig.keyPassword']
+            }
+        }
+    }
     defaultConfig {
         applicationId "com.mediasaver.app"
         minSdk 24
@@ -70,6 +83,7 @@ android {
 
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
