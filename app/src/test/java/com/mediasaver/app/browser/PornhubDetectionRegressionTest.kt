@@ -69,4 +69,19 @@ class PornhubDetectionRegressionTest {
         assertTrue(prRes.isManifest)
         assertTrue("PlayReady SAMPLE-AES must be flagged as DRM", prRes.isProtected)
     }
+
+    @Test
+    fun `PH-07 extracts duration in both mm ss, h mm ss, and integer seconds`() {
+        val mmssJson = """{ "duration": "12:34" }"""
+        val mmssObj = com.google.gson.JsonParser.parseString(mmssJson).asJsonObject
+        assertEquals(754L, PlayerConfigParser.extractDuration(mmssObj))
+
+        val hmmssJson = """{ "video_duration": "1:02:03" }"""
+        val hmmssObj = com.google.gson.JsonParser.parseString(hmmssJson).asJsonObject
+        assertEquals(3723L, PlayerConfigParser.extractDuration(hmmssObj))
+
+        val secJson = """{ "duration": 754 }"""
+        val secObj = com.google.gson.JsonParser.parseString(secJson).asJsonObject
+        assertEquals(754L, PlayerConfigParser.extractDuration(secObj))
+    }
 }

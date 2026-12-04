@@ -248,6 +248,7 @@ object PlayerConfigParser {
 
     /**
      * Extract video duration in seconds from a player config object.
+     * Supports numeric seconds (754), numeric strings ("754"), and formatted durations ("12:34", "1:02:03").
      */
     fun extractDuration(config: JsonObject): Long? {
         val candidates = listOf("video_duration", "duration", "durationSeconds")
@@ -259,12 +260,28 @@ object PlayerConfigParser {
                     val n = prim.asLong
                     if (n > 0) return n
                 } else if (prim.isString) {
-                    val n = prim.asString.trim().toLongOrNull()
-                    if (n != null && n > 0) return n
+                    val parsed = parseDurationString(prim.asString)
+                    if (parsed != null && parsed > 0) return parsed
                 }
             }
         }
         return null
+    }
+
+    internal fun parseDurationString(raw: String?): Long? {
+        val trimmed = raw?.trim() ?: return null
+        if (trimmed.isEmpty()) return null
+        trimmed.toLongOrNull()?.let { return if (it > 0) it else null }
+        val parts = trimmed.split(":")
+        if (parts.size !in 2..3) return null
+        val nums = parts.map { it.toLongOrNull() ?: return null }
+        if (nums.any { it < 0 }) return null
+        val total = when (nums.size) {
+            2 -> nums[0] * 60 + nums[1]
+            3 -> nums[0] * 3600 + nums[1] * 60 + nums[2]
+            else -> null
+        }
+        return total?.takeIf { it > 0 }
     }
 
     /**
@@ -413,8 +430,21 @@ object PlayerConfigParser {
         var dur = 0;
         for (var dui = 0; dui < durationFields.length; dui++) {
             var dv = obj[durationFields[dui]];
-            if (typeof dv === 'number' && dv > 0) { dur = dv; break; }
-            if (typeof dv === 'string') { var n = parseInt(dv, 10); if (n > 0) { dur = n; break; } }
+            if (typeof dv === 'number' && dv > 0) { dur = Math.round(dv); break; }
+            if (typeof dv === 'string') {
+                var trimmed = dv.trim();
+                if (trimmed.indexOf(':') !== -1) {
+                    var parts = trimmed.split(':').map(function(p) { return parseInt(p, 10); });
+                    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                        dur = parts[0] * 60 + parts[1]; break;
+                    } else if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+                        dur = parts[0] * 3600 + parts[1] * 60 + parts[2]; break;
+                    }
+                } else {
+                    var n = parseInt(trimmed, 10);
+                    if (n > 0) { dur = n; break; }
+                }
+            }
         }
         var subs = null;
         for (var si = 0; si < subtitleFields.length; si++) {
