@@ -84,4 +84,34 @@ class PornhubDetectionRegressionTest {
         val secObj = com.google.gson.JsonParser.parseString(secJson).asJsonObject
         assertEquals(754L, PlayerConfigParser.extractDuration(secObj))
     }
+
+    @Test
+    fun `PH-05 dedupes candidate resolution by normalizedUrl and quality`() {
+        val fetchedUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val resolver = com.mediasaver.app.browser.resolve.PageMediaResolver(
+            fetchResults = { query, _, _, _, _ ->
+                fetchedUrls.add(query)
+                latch.countDown()
+                emptyList()
+            },
+            fetchFormats = { emptyList() }
+        )
+
+        resolver.resolveCandidate(
+            streamUrl = "https://ev.phncdn.com/hls/master.m3u8?ttl=111&hash=aaa",
+            pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph1",
+            quality = "720p"
+        )
+        resolver.resolveCandidate(
+            streamUrl = "https://ev.phncdn.com/hls/master.m3u8?ttl=222&hash=bbb",
+            pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph1",
+            quality = "720p"
+        )
+
+        assertTrue(latch.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(100)
+        assertEquals("Same normalizedUrl+quality must only be resolved once", 1, fetchedUrls.size)
+        resolver.cancel()
+    }
 }

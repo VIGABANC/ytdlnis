@@ -200,7 +200,8 @@ class PageMediaResolver internal constructor(
         streamUrl: String,
         pageUrl: String,
         isProtected: Boolean = false,
-        headers: Map<String, String>? = null
+        headers: Map<String, String>? = null,
+        quality: String? = null
     ) {
         // Filter internal URLs / SSRF and Advertising
         if (!isExtractableUrl(streamUrl) || com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(
@@ -210,12 +211,14 @@ class PageMediaResolver internal constructor(
             return
         }
 
+        val dedupeKey = buildCandidateDedupeKey(streamUrl, quality)
+
         synchronized(candidateLock) {
-            // De-duplicate: skip if already resolved or resolving this candidate
-            if (resolvedCandidateUrls.contains(streamUrl)) {
+            // De-duplicate by (normalizedUrl, quality): skip if already resolved or resolving
+            if (resolvedCandidateUrls.contains(dedupeKey)) {
                 return
             }
-            if (candidateJobs[streamUrl]?.isActive == true) {
+            if (candidateJobs[dedupeKey]?.isActive == true) {
                 return
             }
 
@@ -230,11 +233,11 @@ class PageMediaResolver internal constructor(
             // Block DRM-protected candidates — show as error immediately
             if (isProtected) {
                 addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
-                resolvedCandidateUrls.add(streamUrl)
+                resolvedCandidateUrls.add(dedupeKey)
                 return
             }
 
-            resolvedCandidateUrls.add(streamUrl)
+            resolvedCandidateUrls.add(dedupeKey)
         }
         _isResolving.value = true
 
@@ -308,7 +311,7 @@ class PageMediaResolver internal constructor(
                 }
             } finally {
                 synchronized(candidateLock) {
-                    candidateJobs.remove(streamUrl)
+                    candidateJobs.remove(dedupeKey)
                     if (candidateJobs.isEmpty() && currentJob?.isActive != true) {
                         _isResolving.value = false
                     }
@@ -317,7 +320,7 @@ class PageMediaResolver internal constructor(
         }
 
         synchronized(candidateLock) {
-            candidateJobs[streamUrl] = job
+            candidateJobs[dedupeKey] = job
         }
     }
 
@@ -374,6 +377,12 @@ class PageMediaResolver internal constructor(
     }
 
     companion object {
+        internal fun buildCandidateDedupeKey(streamUrl: String, quality: String?): String {
+            val normalized = com.mediasaver.app.browser.model.DetectedMedia.normalizeUrl(streamUrl)
+            val q = quality?.trim()?.lowercase() ?: ""
+            return "$normalized|$q"
+        }
+
         /**
          * Sanitize headers for candidate extraction.
          * Enforces that cookies and X-Page-Url are ONLY sent to candidate URLs matching the page host.

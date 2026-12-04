@@ -164,6 +164,8 @@ class WebViewEngineImpl(
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
+        settings.setSupportMultipleWindows(true)
+        settings.javaScriptCanOpenWindowsAutomatically = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -185,12 +187,24 @@ class WebViewEngineImpl(
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                request?.url?.toString()?.let { url ->
-                    if (BrowserStartPage.isStartPageUrl(url)) {
-                        @Suppress("DEPRECATION")
-                        loadStartPage()
-                        return true
-                    }
+                val url = request?.url?.toString() ?: return false
+                if (BrowserStartPage.isStartPageUrl(url)) {
+                    @Suppress("DEPRECATION")
+                    loadStartPage()
+                    return true
+                }
+                val current = navigationState.value.currentUrl
+                if (com.mediasaver.app.browser.detection.BrowserBlockingPolicy.shouldBlockNavigation(
+                        targetUrl = url,
+                        currentPageUrl = current,
+                        hasUserGesture = request.hasGesture()
+                    )
+                ) {
+                    Log.d(
+                        "WebViewEngineImpl",
+                        "Blocked navigation/redirect: url=$url from=$current hasGesture=${request.hasGesture()}"
+                    )
+                    return true
                 }
                 return false
             }
@@ -329,6 +343,41 @@ class WebViewEngineImpl(
                 if (!title.isNullOrBlank()) {
                     _navigationState.update { it.copy(title = title) }
                 }
+            }
+
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                val targetUrl = view?.hitTestResult?.extra
+                if (com.mediasaver.app.browser.detection.BrowserBlockingPolicy.shouldBlockPopup(
+                        targetUrl = targetUrl,
+                        isUserGesture = isUserGesture
+                    )
+                ) {
+                    Log.d("WebViewEngineImpl", "Blocked popup: url=$targetUrl isUserGesture=$isUserGesture")
+                    return false
+                }
+                // User-initiated popup (e.g. OAuth/login button): inspect URL via transport and load in current tab if safe
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                val helperWebView = WebView(context)
+                helperWebView.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                        val popupUrl = req?.url?.toString()
+                        if (!popupUrl.isNullOrBlank() &&
+                            !com.mediasaver.app.browser.detection.BrowserBlockingPolicy.shouldBlockPopup(popupUrl, true)
+                        ) {
+                            webView.loadUrl(popupUrl)
+                        }
+                        helperWebView.destroy()
+                        return true
+                    }
+                }
+                transport.webView = helperWebView
+                resultMsg.sendToTarget()
+                return true
             }
         }
     }
@@ -498,7 +547,7 @@ class WebViewEngineImpl(
                     val existing = current[existingIndex]
                     if ((existing.thumbnailUrl.isNullOrBlank() && !cardLink.thumbnailUrl.isNullOrBlank()) ||
                         (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(existing.title) &&
-                            !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(cardLink.title))
+                                !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(cardLink.title))
                     ) {
                         current.toMutableList().apply { set(existingIndex, cardLink) }
                     } else {
@@ -526,7 +575,8 @@ class WebViewEngineImpl(
             streamUrl = media.streamUrl,
             pageUrl = media.pageUrl,
             isProtected = media.isProtected,
-            headers = resolvedHeaders
+            headers = resolvedHeaders,
+            quality = media.format
         )
     }
 
