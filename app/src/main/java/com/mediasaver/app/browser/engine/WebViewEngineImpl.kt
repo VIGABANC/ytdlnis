@@ -164,9 +164,16 @@ class WebViewEngineImpl(
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            settings.safeBrowsingEnabled = true
+        }
 
         if (isIncognito) {
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            settings.saveFormData = false
         } else {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
         }
@@ -589,6 +596,8 @@ class WebViewEngineImpl(
     inner class StartPageBridge {
         @android.webkit.JavascriptInterface
         fun navigate(input: String) {
+            // Only honor start-page navigation when the tab is actually displaying the local start page.
+            if (!BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) return
             val url = BrowserStartPage.resolveSearchOrUrl(input)
             webView.post { webView.loadUrl(url) }
         }
