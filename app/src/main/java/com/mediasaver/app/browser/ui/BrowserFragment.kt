@@ -381,7 +381,8 @@ class BrowserFragment : Fragment() {
             val currentUrl = engine?.navigationState?.value?.currentUrl
 
             if (engine != null && currentUrl != null &&
-                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
+                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)
+            ) {
 
                 if (com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(currentUrl)) {
                     // Supported single item (any yt-dlp extractor or NewPipe service):
@@ -400,8 +401,8 @@ class BrowserFragment : Fragment() {
                     val currentScanState = engine.scanStateFlow.value
                     if (!hasResolved && !engine.isResolvingFlow.value &&
                         (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
-                            currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
-                            currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
+                                currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
+                                currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
                     ) {
                         engine.rescan()
                     } else {
@@ -434,7 +435,8 @@ class BrowserFragment : Fragment() {
             val engine = browserViewModel.tabManager.getActiveEngine()
             val currentUrl = engine?.navigationState?.value?.currentUrl
             if (engine != null && currentUrl != null &&
-                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)) {
+                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)
+            ) {
 
                 // Trigger DOM link extraction so the sheet has data immediately.
                 engine.extractLinks()

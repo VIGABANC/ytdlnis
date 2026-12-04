@@ -1,0 +1,61 @@
+# Prioritized Improvement & Upgrade Plan
+
+> **Sequencing Principle**: Security, data-loss, and broken-release fixes first; each step is independently mergeable with passing `:app:testGithubDebugUnitTest` and `:app:lintGithubRelease`. Respects `DECISIONS.md` `BLOCKED` (Items 13 & 14) and `KEEP` (Item 11 `demo/`).
+
+---
+
+## Phase A — Critical (Security / Data Loss / Broken Release)
+
+| ID | Item | Effort | Risk | Files Touched | Acceptance Test | Rollback Plan |
+|---|---|---|---|---|---|---|
+| **A1** | **Sign release builds & fix CI secrets** (`BLD-01`, `SEC-09`) | S | Low | `app/build.gradle`, `.github/workflows/android.yml`, `.github/workflows/tg-bot.yml` | Configure `signingConfigs.release` in `app/build.gradle`, pass CI secrets via `env:`, pin `appleboy/telegram-action` to a commit SHA, and add `testGithubDebugUnitTest` + `lintGithubRelease` CI jobs. Verify `apksigner verify` on release APK. | Revert workflow & Gradle signing block; keep `signingConfigs.debug` intact. |
+| **A2** | **Preserve `YTDLnisDatabase` on upgrade** (`CORE-07`) | S | Medium | `app/src/main/java/com/mediasaver/app/database/DBManager.kt` | Before `Room.databaseBuilder(..., "MediaSaverDatabase")`, if `YTDLnisDatabase` exists and `MediaSaverDatabase` does not, rename/copy DB + `-wal`/`-shm`. Add unit/instrumented migration test. | Revert helper; no schema version change. |
+| **A3** | **Harden WebView `@JavascriptInterface` & `WebSettings`** (`SEC-01`, `SEC-02`, `SEC-03`) | M | Medium | `WebViewEngineImpl.kt`, `MediaDetector.kt`, `LinkDetector.kt`, `SECURITY_AND_PRIVACY_REVIEW.md` | Migrate `StartPageBridge` and detectors to `WebViewCompat.addWebMessageListener` with `allowedOriginRules`; ignore untrusted `pageUrl` in `MediaDetector`; set `allowFileAccess=false`, `allowContentAccess=false`, `mixedContentMode=NEVER_ALLOW`. Run browser unit tests + manual WebView QA. | Keep `addJavascriptInterface` behind feature flag if old WebView compatibility issues arise. |
+| **A4** | **Verify SHA-256 digests on runtime packages & app updates** (`SEC-06`) | M | Medium | `PackageBase.kt`, `GithubRelease.kt`, `UpdateUtil.kt`, `ApkInstallUtil.kt`, `BgUtilsPoTokenGeneratorUtil.kt` | Add SHA-256 checksum verification before installing APKs/binaries; download APKs to app-private `filesDir`/`cacheDir`; guard `release.assets.isNotEmpty()`; update/confirm `UpdateUtil.RELEASES_URL` & `PackageBase.githubRepo`. | Allow fallback flag only for signed-APK OS verification if upstream release lacks checksums. |
+| **A5** | **Fix Manifest bogus permission & privacy policy** (`MAN-01`, `MAN-02`, `SEC-08`) | S | Low | `app/src/main/AndroidManifest.xml`, `SECURITY.md` | Remove bogus `ACTION_OPEN_DOCUMENT` `<uses-permission>`, add `android:maxSdkVersion="29"` to `WRITE_EXTERNAL_STORAGE`, and update `SECURITY.md` to match actual MediaSaver permissions & network calls. | Revert manifest/markdown commit. |
+
+---
+
+## Phase B — High (Stability & Security Hardening)
+
+| ID | Item | Effort | Risk | Files Touched | Acceptance Test | Rollback Plan |
+|---|---|---|---|---|---|---|
+| **B1** | **Prevent yt-dlp URL argument injection** (`CORE-05`) | S | Low | `core/models/YTDLRequest.kt`, `ArgumentBuilderTest.kt` | Add `"--"` before `urls` in `YTDLRequest.buildCommand()`. Add unit test in `ArgumentBuilderTest` for URLs starting with `"-"`. | Revert single line in `YTDLRequest.kt`. |
+| **B2** | **Fix `DownloadWorker` negative `take()` crash & unstructured coroutines** (`CORE-02`, `CORE-03`, `CORE-04`) | M | Medium | `DownloadWorker.kt`, `DownloadQueueUtil.kt`, `MainActivity.kt` | Clamp `concurrentDownloads.coerceAtLeast(0)`; replace per-line `CoroutineScope(Dispatchers.IO).launch` with bounded `Channel` in `workerScope`; fix `MainActivity.kt:492` to use `lifecycleScope` + `Dispatchers.Main` for `Snackbar`; convert `DownloadQueueUtil` `runBlocking` to `suspend`. | Revert per-file; `DownloadQueueUtilTest` must pass. |
+| **B3** | **Fix manual Room migrations** (`CORE-08`) | S | Low | `database/Migrations.kt` | Close `Cursor`s with `.use {}` and use bound parameters `?` in `Migration(13,14)` and `Migration(20,21)`. | Revert `Migrations.kt`. |
+| **B4** | **Eliminate high-risk `!!` & unsafe pref parsing** (`CORE-09`) | M | Low | `DownloadWorker.kt`, `AlarmScheduler.kt`, `UiUtil.kt`, `ShareActivity.kt`, `DownloadViewModel.kt`, `SettingsViewModel.kt` | Replace `getString(...)!!` and unguarded `.toFloat()`/`.toInt()` with safe defaults + `toFloatOrNull()`/`toIntOrNull()`. Add unit tests for malformed `download_delay` and `schedule_start`. | Revert per-file. |
+| **B5** | **Add DNS-resolution SSRF check** (`SEC-05`) | S | Low | `PageMediaResolver.kt`, `PageMediaResolverTest.kt` | Resolve `InetAddress.getAllByName(host)` on IO and reject loopback/link-local/site-local IPs. Add unit test with `127.0.0.1.nip.io` / mocked resolver. | Revert `isBlockedIpAddress` change. |
+| **B6** | **Upgrade `commons-compress` (1.12 → 1.27+) & `commons-io` (2.5 → 2.18+)** | S | Low | `build.gradle`, `app/build.gradle`, `ZipUtils.kt` | Bump versions and test archive extraction in `ZipUtils` / `RuntimeManager`. | Pin previous version if API break occurs. |
+| **B7** | **Fix Fragment/BottomSheet non-default constructors** (`UI-03`) | M | Medium | `DownloadAudioFragment.kt`, `DownloadVideoFragment.kt`, `DetectedMediaBottomSheetDialog.kt`, `TabSwitcherBottomSheetDialog.kt` | Move constructor args to `Bundle` / `newInstance()` or shared `ViewModel`. Test rotation & process-death restoration. | Revert per-fragment. |
+
+---
+
+## Phase C — Medium (Maintainability & Architecture)
+
+| ID | Item | Effort | Risk | Files Touched | Acceptance Test | Rollback Plan |
+|---|---|---|---|---|---|---|
+| **C1** | **Unify duplicated download-list fragments & adapters** (`UI-02`, `DUP-01`) | L | Medium | `Cancelled/Errored/Saved/ScheduledDownloadsFragment.kt`, `Generic/ScheduledDownloadAdapter.kt`, `DownloadQueueMainFragment.kt` | Parameterize a single `DownloadStatusListFragment` + shared adapter (`DECISIONS.md` Item 1). Verify all queue/history/saved/scheduled tabs. | Keep legacy fragments until QA passes, then delete. |
+| **C2** | **Drop Compose & Accompanist WebView** (`UI-01`, `DUP-02`) | M | Low | `app/build.gradle`, `PoTokenWebViewLoginActivity.kt`, `webview_potoken_activity.xml`, `TerminalViewModel.kt`, `TerminalSessionService.kt`, `TerminalUtils.kt` | Replace `ComposeView` with `<WebView>`, migrate `mutableStateOf` to `MutableStateFlow`, remove Compose plugin & deps. Verify `PoTokenWebViewLoginActivity` & `TerminalFragment`. | Revert commit. |
+| **C3** | **Remove dead code & unused dependencies** (`UI-04`, `BLD`) | S | Low | `app/build.gradle`, `DownloadListFragmentAdapter.kt`, `ActiveQueuedDownloadsFragment.kt`, `ActiveDownloadsFragment.kt`, `QueuedDownloadsFragment.kt`, `Active/QueuedDownloadAdapter.kt`, `LogAdapter.kt`, `fragment_downloads.xml` | Delete dead classes/layout; remove `rxandroid`, `legacy-support-v4`, `core-splashscreen`, `secrets-gradle-plugin`, duplicate `preference-ktx`; move `junit-ktx` to `androidTestImplementation`; declare or remove `afollestad` `MDUtil` usage. Build all 3 flavors. | `git revert`. |
+| **C4** | **Retire `exomedia` & consolidate JSON/WebView helpers** (`DUP-02`, `DUP-04`) | M | Low | `app/build.gradle`, `res/drawable/`, `Media3` usages | Copy the 4 `exomedia_ic_*` drawables into `res/drawable/`, remove `exomedia:5.2.0`; extract shared `WebViewHardeningUtil`. | Revert commit. |
+| **C5** | **Split `UiUtil.kt` (3,463) & `YTDLPUtil.kt` (1,943)** | L | Medium | `UiUtil.kt`, `YTDLPUtil.kt`, callers | Extract focused single-responsibility classes (`DialogUtil`, `ThemeUtil`, `YtdlpCommandBuilder`, etc.) with no behavior change. | Split one cohesive group per PR. |
+| **C6** | **Standardize logging & encrypt PoToken/cookie prefs** (`CORE-10`, `SEC-07`) | M | Low | `AppLogger` (new), `GenerateYoutubePoTokensFragment.kt`, `YoutubePlayerClientFragment.kt`, `PoTokenWebView.kt` | Replace `printStackTrace()` / empty catches; store PoTokens in `EncryptedSharedPreferences`; remove hardcoded `GOOGLE_API_KEY`. | Revert per-module. |
+
+---
+
+## Phase D — Low (Polish & Repo Hygiene)
+
+| ID | Item | Effort | Risk | Files Touched | Acceptance Test | Rollback Plan |
+|---|---|---|---|---|---|---|
+| **D1** | **Clean up 16 empty locales & hardcoded Toasts** (`UI-07`) | S | Low | `res/values-*/strings.xml`, `app/build.gradle`, `MainActivity.kt`, `DownloadLogFragment.kt`, `FileUtil.kt` | Remove 16 empty `values-*/strings.xml`, localize 7 Toasts, re-enable `MissingTranslation` as lint warning. | Revert commit. |
+| **D2** | **Deduplicate launcher icons/dimens & remove commented code** (`UI-05`) | S | Low | `res/mipmap-anydpi-v26/`, `values-land/dimens.xml`, `CutVideoBottomSheetDialog.kt`, `HomeFragment.kt`, etc. | Remove identical empty `dimens.xml` and 434 commented-out lines. | `git revert`. |
+| **D3** | **Repo hygiene** | S | Low | `.idea/`, `.kotlin/errors/*.log`, `docs/browser/logs/`, root `*.md` / `*.png` | `git rm --cached` ignored artifacts; archive root working docs/screenshots under `docs/archive/`. | `git revert`. |
+
+---
+
+## Phase E — UI/UX Polish
+
+| ID | Item | Effort | Risk | Files Touched | Acceptance Test | Rollback Plan |
+|---|---|---|---|---|---|---|
+| **E1** | **Accessibility fixes** (`UI-06`) | S | Low | `fragment_more.xml`, `no_results.xml`, `layout_*_snackbar.xml`, `active_download_card.xml`, `download_card.xml`, `FloatingDownloadBubble.kt` | Add `contentDescription` / `importantForAccessibility`, ensure `>= 48dp` touch targets, announce bubble count/state in TalkBack. | Revert commit. |
+| **E2** | **Design system tokens & edge-to-edge** (`UI-08`) | M | Low | `values/dimens.xml`, `values/colors.xml`, `values/themes.xml`, `FloatingDownloadBubble.kt` | Define spacing/radius tokens, replace hardcoded `#E53935` with theme attr, plan Android 15 edge-to-edge opt-in. | Revert commit. |

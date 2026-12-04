@@ -45,7 +45,7 @@ object BrowserCandidateAggregator {
             val cleanTitle = if (PageContextClassifier.isUrlLikeTitle(link.title)) {
                 link.url
             } else {
-                link.title.trim()
+                java.text.Normalizer.normalize(link.title.trim(), java.text.Normalizer.Form.NFC)
             }
             val durationStr = link.durationSeconds?.takeIf { it > 0 }?.let { secs ->
                 val h = secs / 3600

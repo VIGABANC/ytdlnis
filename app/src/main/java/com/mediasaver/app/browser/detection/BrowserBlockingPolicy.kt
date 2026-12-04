@@ -158,3 +158,4 @@ object BrowserBlockingPolicy {
         return false
     }
 }
+

@@ -147,7 +147,8 @@ class DetectedMediaAdapter(
         return selectable > 0 && getSelectedCount() == selectable
     }
 
-    fun getSelectedCount(): Int = currentList.count { it is CandidateMediaResult.Success && selectedUrls.contains(it.url) }
+    fun getSelectedCount(): Int =
+        currentList.count { it is CandidateMediaResult.Success && selectedUrls.contains(it.url) }
 
     fun getSelectableCount(): Int = currentList.count { it is CandidateMediaResult.Success }
 
@@ -170,8 +171,19 @@ class DetectedMediaAdapter(
         holder.bind(getItem(position))
     }
 
+    override fun onViewRecycled(holder: ResultItemViewHolder) {
+        super.onViewRecycled(holder)
+        holder.cancelPendingThumbnail()
+    }
+
     inner class ResultItemViewHolder(private val binding: ItemBrowserDetectedMediaBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        fun cancelPendingThumbnail() {
+            Picasso.get().cancelRequest(binding.ivThumb)
+            binding.ivThumb.tag = null
+            binding.ivThumb.setImageDrawable(null)
+        }
 
         private fun itOrHeight(f: com.mediasaver.app.database.models.Format): String {
             val h = f.height
@@ -185,7 +197,11 @@ class DetectedMediaAdapter(
                     val category = classifyFailure(candidate.errorMessage)
                     val chipText = resolveFailureLabel(context, candidate.errorMessage)
                     binding.tvTitle.text = candidate.errorMessage.ifBlank { chipText }
-                    val domain = try { URI(candidate.url).host ?: "" } catch (_: Exception) { "" }
+                    val domain = try {
+                        URI(candidate.url).host ?: ""
+                    } catch (_: Exception) {
+                        ""
+                    }
                     binding.tvDomain.text = domain
                     binding.tvDuration.visibility = View.GONE
                     binding.root.alpha = if (category == FailureCategory.NETWORK) 0.85f else 0.55f
@@ -199,13 +215,18 @@ class DetectedMediaAdapter(
                             View.OnClickListener { onRetryCandidate?.invoke(candidate) }
                         } else null
                     )
+                    cancelPendingThumbnail()
                     binding.ivThumb.setImageResource(R.drawable.ic_video)
                 }
 
                 is CandidateMediaResult.Success -> {
                     val item = candidate.item
                     binding.tvTitle.text = item.title.ifBlank { binding.root.context.getString(R.string.untitled) }
-                    val domain = try { URI(item.url).host ?: item.website } catch (_: Exception) { item.website }
+                    val domain = try {
+                        URI(item.url).host ?: item.website
+                    } catch (_: Exception) {
+                        item.website
+                    }
                     binding.tvDomain.text = domain
 
                     if (item.duration.isNotBlank()) {
@@ -224,7 +245,8 @@ class DetectedMediaAdapter(
                     val hasAuthor = item.author.isNotBlank()
                     val sourceLabel = when {
                         item.url.substringBefore("?").endsWith(".m3u8", ignoreCase = true) ||
-                            item.formats.any { it.format_id.startsWith("hls_", ignoreCase = true) } -> "HLS"
+                                item.formats.any { it.format_id.startsWith("hls_", ignoreCase = true) } -> "HLS"
+
                         item.url.substringBefore("?").endsWith(".mpd", ignoreCase = true) -> "DASH"
                         item.formats.isNotEmpty() -> item.formats.first().container.uppercase().ifBlank { "MP4" }
                         else -> ""
@@ -290,10 +312,12 @@ class DetectedMediaAdapter(
                     binding.root.setOnClickListener(toggleAction)
                     binding.cbSelect.setOnClickListener(toggleAction)
 
-                    binding.ivThumb.setImageDrawable(null)
+                    cancelPendingThumbnail()
+                    binding.ivThumb.tag = item.url
                     if (item.thumb.isNotBlank()) {
                         Picasso.get()
                             .load(item.thumb)
+                            .tag(item.url)
                             .placeholder(R.drawable.ic_video)
                             .error(R.drawable.ic_video)
                             .into(binding.ivThumb)
