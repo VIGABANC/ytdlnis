@@ -14,6 +14,33 @@ import org.junit.Test
 class FloatingDownloadBubbleTest {
 
     @Test
+    fun `UI-G-06 clampSnapY prevents bubble from overlapping gesture inset area`() {
+        val clampedBottom = com.mediasaver.app.browser.ui.FloatingDownloadBubble.clampSnapY(
+            currentTop = 2200f,
+            parentHeight = 2400,
+            bubbleHeight = 150,
+            margin = 40,
+            topInset = 80,
+            bottomInset = 120,
+            navBarHeight = 100
+        )
+        // maxTop = 2400 - 150 - 40 - 120 = 2090
+        assertEquals(2090f, clampedBottom, 0.01f)
+
+        val clampedTop = com.mediasaver.app.browser.ui.FloatingDownloadBubble.clampSnapY(
+            currentTop = 10f,
+            parentHeight = 2400,
+            bubbleHeight = 150,
+            margin = 40,
+            topInset = 80,
+            bottomInset = 120,
+            navBarHeight = 100
+        )
+        // minTop = 40 + 80 = 120
+        assertEquals(120f, clampedTop, 0.01f)
+    }
+
+    @Test
     fun `UI-G-03 bubble supports RESOLVING state with 8s timeout`() {
         val states = com.mediasaver.app.browser.ui.FloatingDownloadBubble.BubbleState.values().toSet()
         assertTrue(states.contains(com.mediasaver.app.browser.ui.FloatingDownloadBubble.BubbleState.RESOLVING))

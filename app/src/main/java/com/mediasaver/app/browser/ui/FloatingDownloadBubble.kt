@@ -75,9 +75,13 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     private val hoverSize = dpToPx(68)
     private val currentSize: Int get() = if (currentState == BubbleState.DRAG_HOVER) hoverSize else idleSize
 
-    // Margins
+    // Margins & system gesture insets
     private val defaultMargin = dpToPx(16)
     private val navBarHeight = dpToPx(56)
+    private var insetLeft = 0
+    private var insetTop = 0
+    private var insetRight = 0
+    private var insetBottom = 0
 
     // Drag tracking
     private var initialX = 0f
@@ -169,8 +173,23 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
         setupPaints()
         setupDragAndDrop()
+        setupWindowInsets()
         startPulseAnimation()
         updateAccessibilityDescription()
+    }
+
+    private fun setupWindowInsets() {
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.systemGestures()
+            )
+            insetLeft = bars.left
+            insetTop = bars.top
+            insetRight = bars.right
+            insetBottom = bars.bottom
+            insets
+        }
     }
 
     private fun setupDragAndDrop() {
@@ -461,6 +480,25 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
     companion object {
         const val RESOLVING_TIMEOUT_MS = 8_000L
+
+        /**
+         * UI-G-06: Clamp vertical bubble position respecting top/bottom system and gesture insets.
+         */
+        fun clampSnapY(
+            currentTop: Float,
+            parentHeight: Int,
+            bubbleHeight: Int,
+            margin: Int,
+            topInset: Int,
+            bottomInset: Int,
+            navBarHeight: Int
+        ): Float {
+            val minTop = (margin + topInset).toFloat()
+            if (parentHeight <= 0) return currentTop.coerceAtLeast(minTop)
+            val effectiveBottom = maxOf(navBarHeight, bottomInset)
+            val maxTop = (parentHeight - bubbleHeight - margin - effectiveBottom).toFloat().coerceAtLeast(minTop)
+            return currentTop.coerceIn(minTop, maxTop)
+        }
     }
 
     fun hide() {
@@ -482,20 +520,25 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         if (parentWidth <= 0) return
 
         val currentCenterX = left + translationX + width / 2f
+        val leftMargin = defaultMargin + insetLeft
+        val rightMargin = defaultMargin + insetRight
         val targetX = if (currentCenterX < parentWidth / 2f) {
-            defaultMargin.toFloat() - left
+            leftMargin.toFloat() - left
         } else {
-            (parentWidth - width - defaultMargin).toFloat() - left
+            (parentWidth - width - rightMargin).toFloat() - left
         }
 
-        val minTop = defaultMargin.toFloat()
-        val maxTop = if (parentHeight > 0) {
-            (parentHeight - height - defaultMargin - navBarHeight).toFloat().coerceAtLeast(minTop)
-        } else {
-            top + translationY
-        }
         val currentTop = top + translationY
-        val targetY = currentTop.coerceIn(minTop, maxTop) - top
+        val clampedTop = clampSnapY(
+            currentTop = currentTop,
+            parentHeight = parentHeight,
+            bubbleHeight = height,
+            margin = defaultMargin,
+            topInset = insetTop,
+            bottomInset = insetBottom,
+            navBarHeight = navBarHeight
+        )
+        val targetY = clampedTop - top
 
         animate()
             .translationX(targetX)
