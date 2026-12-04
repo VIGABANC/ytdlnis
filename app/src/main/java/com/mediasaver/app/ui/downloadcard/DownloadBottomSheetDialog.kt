@@ -157,6 +157,15 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
         shimmerLoadingSubtitle = view.findViewById(R.id.shimmer_loading_subtitle)
         subtitle = view.findViewById(R.id.bottom_sheet_subtitle)
 
+        val refererChip = view.findViewById<TextView>(R.id.tvRefererChip)
+        val refererHost = extractRefererHost(currentDownloadItem?.referer)
+        if (refererHost != null) {
+            refererChip.text = getString(R.string.referer_chip_label, refererHost)
+            refererChip.visibility = View.VISIBLE
+        } else {
+            refererChip.visibility = View.GONE
+        }
+
         fun cancelLoadingData() {
             lifecycleScope.launch {
                 resultViewModel.cancelUpdateItemData()
@@ -696,6 +705,14 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
             //let the lifecycle listener handle it
         }else{
             dismiss()
+        }
+    }
+
+    companion object {
+        fun extractRefererHost(referer: String?): String? {
+            val clean = referer?.trim() ?: return null
+            if (clean.isEmpty()) return null
+            return runCatching { java.net.URI(clean).host?.takeIf { it.isNotBlank() } }.getOrNull()
         }
     }
 }

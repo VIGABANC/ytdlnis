@@ -346,4 +346,16 @@ class PornhubDetectionRegressionTest {
         assertFalse(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError(null))
         assertFalse(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError("SocketTimeoutException"))
     }
+
+    @Test
+    fun `UI-PH-04 extractRefererHost extracts host for Referer chip`() {
+        assertEquals(
+            "www.pornhub.com",
+            com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog.extractRefererHost(
+                "https://www.pornhub.com/view_video.php?viewkey=ph123"
+            )
+        )
+        assertNull(com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog.extractRefererHost(""))
+        assertNull(com.mediasaver.app.ui.downloadcard.DownloadBottomSheetDialog.extractRefererHost(null))
+    }
 }

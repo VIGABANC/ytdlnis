@@ -98,6 +98,22 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/bottom_sheet_title" />
 
+            <!-- UI-PH-04: Referer transparency chip -->
+            <TextView
+                android:id="@+id/tvRefererChip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/rounded_corner"
+                android:backgroundTint="?attr/colorSecondaryContainer"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                android:textSize="11sp"
+                android:visibility="gone"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/bottom_sheet_subtitle" />
+
             <Button
                 android:id="@+id/bottomsheet_schedule_button"
                 style="@style/Widget.Material3.Button.IconButton.Filled"
