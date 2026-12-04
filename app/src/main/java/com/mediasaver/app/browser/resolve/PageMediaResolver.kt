@@ -207,7 +207,9 @@ class PageMediaResolver internal constructor(
         pageUrl: String,
         isProtected: Boolean = false,
         headers: Map<String, String>? = null,
-        quality: String? = null
+        quality: String? = null,
+        fallbackThumbnailUrl: String? = null,
+        fallbackTitle: String? = null
     ) {
         // Filter internal URLs / SSRF and Advertising
         if (!isExtractableUrl(streamUrl) || com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(
@@ -323,18 +325,20 @@ class PageMediaResolver internal constructor(
                         if (item.formats.isEmpty() && !ExtractorSupportRegistry.isSupportedSingleItem(item.url)) {
                             return@mapNotNull null
                         }
-                        val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(item.title)) {
+                        val rawTitle = item.title.ifBlank { fallbackTitle ?: "" }
+                        val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(rawTitle)) {
                             ""
                         } else {
-                            item.title.trim()
+                            rawTitle.trim()
                         }
                         if (cleanTitle.isBlank()) return@mapNotNull null
 
-                        val cleanThumb = if (item.thumb.isNotBlank() &&
-                            isExtractableUrl(item.thumb) &&
-                            !com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(item.thumb)
+                        val rawThumb = item.thumb.ifBlank { fallbackThumbnailUrl ?: "" }
+                        val cleanThumb = if (rawThumb.isNotBlank() &&
+                            isExtractableUrl(rawThumb) &&
+                            !com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(rawThumb)
                         ) {
-                            item.thumb
+                            rawThumb
                         } else {
                             ""
                         }

@@ -576,7 +576,9 @@ class WebViewEngineImpl(
             pageUrl = media.pageUrl,
             isProtected = media.isProtected,
             headers = resolvedHeaders,
-            quality = media.format
+            quality = media.format,
+            fallbackThumbnailUrl = media.thumbnailUrl,
+            fallbackTitle = media.title.takeIf { it.isNotBlank() }
         )
     }
 

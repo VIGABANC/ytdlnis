@@ -178,4 +178,59 @@ class PornhubDetectionRegressionTest {
         assertTrue(success.item.formats.any { it.height == 1080 && it.format_note == "1080p" })
         resolver.cancel()
     }
+
+    @Test
+    fun `PH-06 prefers video-level thumbnail over page-level OG image and preserves fallback thumb`() {
+        val videoPoster = "https://ei.phncdn.com/videos/specific_poster.jpg"
+        val ogLogo = "https://www.pornhub.com/images/generic_og_logo.png"
+        assertEquals(
+            videoPoster,
+            com.mediasaver.app.browser.detection.MediaDetector.preferVideoThumbnail(videoPoster, ogLogo)
+        )
+        assertEquals(
+            ogLogo,
+            com.mediasaver.app.browser.detection.MediaDetector.preferVideoThumbnail(null, ogLogo)
+        )
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val resolver = com.mediasaver.app.browser.resolve.PageMediaResolver(
+            fetchResults = { _, _, _, _, _ ->
+                latch.countDown()
+                listOf(
+                    com.mediasaver.app.database.models.ResultItem(
+                        id = 0,
+                        url = "https://ev.phncdn.com/videos/720p.mp4",
+                        title = "Sample Video",
+                        author = "",
+                        duration = "10:00",
+                        thumb = "",
+                        website = "pornhub.com",
+                        playlistTitle = "",
+                        formats = listOf(
+                            com.mediasaver.app.database.models.Format(
+                                format_id = "720p",
+                                container = "mp4",
+                                vcodec = "avc1",
+                                acodec = "mp4a",
+                                url = "https://ev.phncdn.com/videos/720p.mp4"
+                            )
+                        ),
+                        urls = "",
+                        chapters = null
+                    )
+                )
+            },
+            fetchFormats = { emptyList() }
+        )
+        resolver.resolveCandidate(
+            streamUrl = "https://ev.phncdn.com/videos/720p.mp4",
+            pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph123",
+            fallbackThumbnailUrl = videoPoster
+        )
+        assertTrue(latch.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(150)
+        val item = (resolver.resolvedResults.value.first() as com.mediasaver.app.browser.model.CandidateMediaResult.Success).item
+        assertEquals(videoPoster, item.thumb)
+        resolver.cancel()
+    }
 }

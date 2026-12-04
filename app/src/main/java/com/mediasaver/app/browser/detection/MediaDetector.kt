@@ -122,6 +122,20 @@ class MediaDetector(
             "if (window.__MediaSaver_disconnectObserver) window.__MediaSaver_disconnectObserver();"
         const val RESCAN_SCRIPT = "if (window.__MediaSaver_rescan) window.__MediaSaver_rescan();"
 
+        /**
+         * Prefer a video-specific thumbnail (e.g., `<video poster>` or `flashvars.image_url`)
+         * over a generic page-level `og:image`, rejecting blank or advertising URLs.
+         */
+        fun preferVideoThumbnail(videoPoster: String?, ogImage: String?): String? {
+            val cleanPoster = videoPoster?.trim()?.takeIf {
+                it.isNotEmpty() && !AdvertisingBlocklist.isAdvertisingResource(it)
+            }
+            if (cleanPoster != null) return cleanPoster
+            return ogImage?.trim()?.takeIf {
+                it.isNotEmpty() && !AdvertisingBlocklist.isAdvertisingResource(it)
+            }
+        }
+
         const val SCRIPT = """
 (function() {
     if (window.__MediaSaver_detector_installed) {
@@ -152,7 +166,9 @@ class MediaDetector(
                 const existing = candidatesByUrl.get(absUrl);
                 if (existing) {
                     if (!existing.title && cleanTitle) existing.title = cleanTitle;
-                    if (!existing.thumbnailUrl && cleanPoster) existing.thumbnailUrl = cleanPoster;
+                    if (cleanPoster && (!existing.thumbnailUrl || existing.source === 'OPEN_GRAPH') && type !== 'OPEN_GRAPH') {
+                        existing.thumbnailUrl = cleanPoster;
+                    }
                     if (!existing.duration && duration) existing.duration = Math.round(duration);
                     return;
                 }
