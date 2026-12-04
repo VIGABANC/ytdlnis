@@ -253,4 +253,15 @@ class PornhubDetectionRegressionTest {
             com.mediasaver.app.browser.ui.DetectedMediaAdapter.classifyFailure("SocketTimeoutException")
         )
     }
+
+    @Test
+    fun `UI-PH-07 ensureNoMediaInDirectory creates nomedia marker to exclude thumbnails from gallery`() {
+        val tempDir = java.nio.file.Files.createTempDirectory("ui_ph_07_test").toFile()
+        try {
+            assertTrue(com.mediasaver.app.util.FileUtil.ensureNoMediaInDirectory(tempDir))
+            assertTrue(java.io.File(tempDir, ".nomedia").exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

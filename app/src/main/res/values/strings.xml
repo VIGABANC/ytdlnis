@@ -800,4 +800,13 @@
     <string name="error_drm_protected">DRM protected — cannot download</string>
     <string name="error_retry_resolve">Could not resolve — tap to retry</string>
     <string name="error_http_forbidden">The site blocked this request. Try again in a few minutes.</string>
+    <string name="video_download_generic">Video download</string>
+    <string name="age_verification_banner">This page requires login. Open in browser to sign in, then tap Rescan.</string>
+    <string name="open_in_browser_short">Open</string>
+    <string name="referer_chip_label">Referer: %1$s</string>
+    <string name="ad_blocked_count">Ad blocked: %1$d</string>
+    <string name="blocked_ad_hosts_title">Blocked ad hosts</string>
+    <string name="select_all_visible">Select all visible</string>
+    <string name="select_by_quality">Select by quality</string>
+    <string name="download_selected_links">Download (%1$d)</string>
 </resources>

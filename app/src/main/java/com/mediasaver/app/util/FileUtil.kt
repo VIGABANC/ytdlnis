@@ -600,4 +600,13 @@ object FileUtil {
         return deleted
     }
 
+    /**
+     * UI-PH-07: Create a .nomedia marker in [dir] so cached thumbnails are never indexed by the system gallery.
+     */
+    fun ensureNoMediaInDirectory(dir: File): Boolean {
+        if (!dir.exists() && !dir.mkdirs()) return false
+        val marker = File(dir, ".nomedia")
+        return if (marker.exists()) true else runCatching { marker.createNewFile() }.getOrDefault(false)
+    }
+
 }

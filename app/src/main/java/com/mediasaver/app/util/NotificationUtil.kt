@@ -98,6 +98,20 @@ class NotificationUtil(var context: Context) {
         }
     }
 
+    private fun applyLockScreenPrivacy(
+        builder: NotificationCompat.Builder,
+        channel: String
+    ): NotificationCompat.Builder {
+        val publicNotification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_launcher_foreground_large)
+            .setContentTitle(context.getString(R.string.video_download_generic))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        return builder
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicNotification)
+    }
+
     private fun getBuilder(channel: String) : NotificationCompat.Builder {
         when(channel) {
             DOWNLOAD_SERVICE_CHANNEL_ID -> { return downloadNotificationBuilder}
@@ -265,7 +279,7 @@ class NotificationUtil(var context: Context) {
             .setGroup(DOWNLOAD_FINISHED_NOTIFICATION_ID.toString())
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply { applyLockScreenPrivacy(this, DOWNLOAD_FINISHED_CHANNEL_ID) }
             .clearActions()
         if (filepath != null){
             contentText.append("\n\n"+ filepath.joinToString("\n"))
@@ -399,7 +413,7 @@ class NotificationUtil(var context: Context) {
             .setGroup(DOWNLOAD_ERRORED_NOTIFICATION_ID.toString())
             .setContentIntent(errorTabPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply { applyLockScreenPrivacy(this, DOWNLOAD_FINISHED_CHANNEL_ID) }
             .clearActions()
 
         notificationBuilder.addAction(0, res.getString(R.string.configure_download), reconfigurePendingItent)
@@ -828,7 +842,7 @@ class NotificationUtil(var context: Context) {
             )
             .setContentIntent(openMultipleDownloads)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply { applyLockScreenPrivacy(this, DOWNLOAD_FINISHED_CHANNEL_ID) }
             .clearActions()
 
         notificationManager.notify(FORMAT_UPDATING_FINISHED_NOTIFICATION_ID, notificationBuilder.build())
@@ -855,7 +869,7 @@ class NotificationUtil(var context: Context) {
             )
             .setContentIntent(openMultipleDownloads)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply { applyLockScreenPrivacy(this, DOWNLOAD_FINISHED_CHANNEL_ID) }
             .clearActions()
 
         notificationManager.notify(QUERY_PROCESS_FINISHED_NOTIFICATION_ID, notificationBuilder.build())
