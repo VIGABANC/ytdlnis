@@ -107,35 +107,6 @@ class HomeAdapter(onItemClickListener: OnItemClickListener, activity: Activity) 
         progressBar.isIndeterminate = true
         progressBar.visibility = View.GONE
 
-//        if (video.isDownloading()){
-//            progressBar.setVisibility(View.VISIBLE);
-//        }else {
-//            progressBar.setProgress(0);
-//            progressBar.setIndeterminate(true);
-//            progressBar.setVisibility(View.GONE);
-//        }
-//
-//        if (video.isDownloadingAudio()) {
-//            musicBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_cancel));
-//            musicBtn.setTag(R.id.cancelDownload, "true");
-//        }else{
-//            if(video.isAudioDownloaded() == 1){
-//                musicBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_music_downloaded));
-//            }else{
-//                musicBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_music));
-//            }
-//        }
-//
-//        if (video.isDownloadingVideo()){
-//            videoBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_cancel));
-//            videoBtn.setTag(R.id.cancelDownload, "true");
-//        }else{
-//            if(video.isVideoDownloaded() == 1){
-//                videoBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_video_downloaded));
-//            }else{
-//                videoBtn.setIcon(ContextCompat.getDrawable(activity, R.drawable.ic_video));
-//            }
-//        }
         if ((checkedItems.contains(video.id) && !inverted) || (!checkedItems.contains(video.id) && inverted)) {
             card.isChecked = true
             card.strokeWidth = 5

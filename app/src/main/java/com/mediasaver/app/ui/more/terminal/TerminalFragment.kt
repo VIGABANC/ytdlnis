@@ -232,28 +232,7 @@ class TerminalFragment : Fragment() {
                     }
                     session.write("\u0001\u000b\u000cexit\n")
                 }
-                R.id.wrap -> {
-//                    var scrollView = requireView().findViewById<HorizontalScrollView>(R.id.horizontalscroll_output)
-//                    if(scrollView != null){
-//                        val parent = (scrollView.parent as ViewGroup)
-//                        scrollView.removeAllViews()
-//                        parent.removeView(scrollView)
-//                        parent.addView(output, 0)
-//                        sharedPreferences.edit().putBoolean("wrap_text_terminal", true).apply()
-//                    }else{
-//                        val parent = output.parent as ViewGroup
-//                        parent.removeView(output)
-//                        scrollView = HorizontalScrollView(requireContext())
-//                        scrollView.layoutParams = LinearLayout.LayoutParams(
-//                            ViewGroup.LayoutParams.MATCH_PARENT,
-//                            ViewGroup.LayoutParams.MATCH_PARENT
-//                        )
-//                        scrollView.addView(output)
-//                        scrollView.id = R.id.horizontalscroll_output
-//                        parent.addView(scrollView, 0)
-//                        sharedPreferences.edit().putBoolean("wrap_text_terminal", false).apply()
-//                    }
-                }
+                R.id.wrap -> {}
                 R.id.clear -> {
                     // Drop the scrollback (ESC[3J) directly in the emulator, then ask the shell to
                     // wipe the typed line (Ctrl-A, Ctrl-K) and clear the screen (Ctrl-L), which
