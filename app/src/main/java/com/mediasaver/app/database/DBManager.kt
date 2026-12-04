@@ -1,6 +1,7 @@
 package com.mediasaver.app.database
 
 import android.content.Context
+import android.util.Log
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
@@ -25,6 +26,7 @@ import com.mediasaver.app.database.models.SearchHistoryItem
 import com.mediasaver.app.database.models.TemplateShortcut
 import com.mediasaver.app.database.models.TerminalItem
 import com.mediasaver.app.database.models.observeSources.ObserveSourcesItem
+import java.io.File
 
 @TypeConverters(Converters::class)
 @Database(
@@ -94,7 +96,7 @@ abstract class DBManager : RoomDatabase(){
         //if its not null return it, otherwise create db
         fun getInstance(context: Context) : DBManager {
             return instance ?: synchronized(this){
-
+                ensureLegacyDatabaseMigrated(context)
                 val dbInstance = Room.databaseBuilder(
                     context.applicationContext,
                     DBManager::class.java,
@@ -106,6 +108,27 @@ abstract class DBManager : RoomDatabase(){
                     .build()
                 instance = dbInstance
                 dbInstance
+            }
+        }
+
+        internal fun ensureLegacyDatabaseMigrated(context: Context) {
+            val legacy = context.getDatabasePath("YTDLnisDatabase")
+            val current = context.getDatabasePath("MediaSaverDatabase")
+            if (!legacy.exists() || current.exists()) return
+
+            current.parentFile?.mkdirs()
+            try {
+                // Copy main db + WAL + SHM atomically enough for a cold-start migration.
+                listOf("", "-wal", "-shm").forEach { suffix ->
+                    val src = File("${legacy.path}$suffix")
+                    val dst = File("${current.path}$suffix")
+                    if (src.exists()) {
+                        src.copyTo(dst, overwrite = true)
+                    }
+                }
+                // Keep the legacy file so a rollback of this build still works.
+            } catch (t: Throwable) {
+                Log.e("DBManager", "Legacy DB migration failed; starting fresh", t)
             }
         }
 
