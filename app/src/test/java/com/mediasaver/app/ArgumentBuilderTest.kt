@@ -157,6 +157,31 @@ class ArgumentBuilderTest {
         assertEquals("mp4", cmd[remuxIdx + 1])
     }
 
+    @Test
+    fun `PH-DL-04 caps concurrent fragments to 4 for phncdn while keeping 8 for other hosts`() {
+        assertEquals(
+            4,
+            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+                "https://ev.phncdn.com/hls/master.m3u8",
+                8
+            )
+        )
+        assertEquals(
+            2,
+            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+                "https://ev.phncdn.com/hls/master.m3u8",
+                2
+            )
+        )
+        assertEquals(
+            8,
+            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                8
+            )
+        )
+    }
+
     // === Home argument list unchanged tests ===
 
     @Test

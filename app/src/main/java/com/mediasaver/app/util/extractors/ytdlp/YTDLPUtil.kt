@@ -1121,7 +1121,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             //request.addOption("--external-downloader-args", "aria2c:\"--check-certificate=false\"")
         }
 
-        val concurrentFragments = sharedPreferences.getInt("concurrent_fragments", 1)
+        val configuredFragments = sharedPreferences.getInt("concurrent_fragments", 1)
+        val concurrentFragments = resolveConcurrentFragments(downloadItem.url, configuredFragments)
         if (concurrentFragments > 1) request.addOption("-N", concurrentFragments)
 
         val retries = sharedPreferences.getString("retries", "")!!
@@ -1870,6 +1871,24 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     }
 
     companion object {
+        private val DOMAIN_CONCURRENCY_CAPS: Map<String, Int> = mapOf(
+            "phncdn.com" to 4
+        )
+
+        /**
+         * PH-DL-04: Cap concurrent fragments per domain to avoid CDN 429/403 rate limits.
+         */
+        fun resolveConcurrentFragments(url: String, configuredFragments: Int): Int {
+            if (configuredFragments <= 1) return configuredFragments
+            val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: return configuredFragments
+            for ((domain, cap) in DOMAIN_CONCURRENCY_CAPS) {
+                if (host == domain || host.endsWith(".$domain")) {
+                    return minOf(configuredFragments, cap)
+                }
+            }
+            return configuredFragments
+        }
+
         /**
          * PH-DL-01 / PH-DL-03: Ensure native HLS downloader is preferred for .m3u8 inputs
          * and remuxed output uses the expected .mp4 extension (unless --hls-use-mpegts is set).
