@@ -171,16 +171,21 @@ class DownloadWorker(
             }
 
             val concurrencyConfig = concurrencyManager.getCurrentConfig()
-            var concurrentDownloads = concurrencyConfig.maxConcurrentDownloads - running.size
-            if (hasDownloadDelay) {
-                concurrentDownloads = 1 - running.size
+            val rawSlots = if (hasDownloadDelay) {
+                1 - running.size
+            } else {
+                concurrencyConfig.maxConcurrentDownloads - running.size
+            }
+            val availableSlots = rawSlots.coerceAtLeast(0)
+            if (availableSlots == 0) {
+                return@collectLatest
             }
 
             val eligibleDownloads = if (priorityItemIDs.isNotEmpty()) {
-                val tmp = priorityItemIDs.take(concurrentDownloads)
+                val tmp = priorityItemIDs.take(availableSlots)
                 items.filter { it.id !in running && tmp.contains(it.id) }
             }else{
-                items.take(concurrentDownloads).filter {  it.id !in running }
+                items.take(availableSlots).filter {  it.id !in running }
             }
 
             eligibleDownloads.forEach{downloadItem ->
