@@ -22,6 +22,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:background="@drawable/ic_app_icon"
+                android:importantForAccessibility="no"
                 android:scaleType="center" />
 
             <TextView

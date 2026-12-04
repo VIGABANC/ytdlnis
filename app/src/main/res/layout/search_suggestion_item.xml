@@ -36,8 +36,9 @@
         <ImageButton
             android:id="@+id/set_search_query_button"
             style="?attr/materialIconButtonStyle"
-            android:layout_width="40dp"
+            android:layout_width="48dp"
             android:layout_height="match_parent"
+            android:minHeight="48dp"
             android:layout_weight="0.01"
             android:contentDescription="@android:string/selectTextMode"
             android:background="?attr/selectableItemBackground"

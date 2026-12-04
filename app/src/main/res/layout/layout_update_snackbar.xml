@@ -38,6 +38,7 @@
                 android:clickable="false"
                 android:focusable="false"
                 android:layout_gravity="center"
+                android:importantForAccessibility="no"
                 android:src="@android:drawable/stat_sys_download_done"
                 app:tint="?attr/colorPrimaryContainer" />
         </com.google.android.material.card.MaterialCardView>

@@ -130,6 +130,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         setupPaints()
         setupDragAndDrop()
         startPulseAnimation()
+        updateAccessibilityDescription()
     }
 
     private fun setupDragAndDrop() {
@@ -350,6 +351,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         }
         invalidate()
         requestLayout()
+        updateAccessibilityDescription()
     }
 
     /**
@@ -371,6 +373,15 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         }
         invalidate()
         requestLayout()
+        updateAccessibilityDescription()
+    }
+
+    private fun updateAccessibilityDescription() {
+        contentDescription = if (mediaCount > 0) {
+            context.getString(R.string.scan_finished_n, mediaCount)
+        } else {
+            context.getString(R.string.download)
+        }
     }
 
     fun hide() {

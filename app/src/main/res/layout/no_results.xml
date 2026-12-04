@@ -19,6 +19,7 @@
             android:layout_height="100sp"
             android:layout_gravity="center"
             android:scaleType="centerInside"
+            android:importantForAccessibility="no"
             android:background="@drawable/ic_no_results" />
 
         <TextView
