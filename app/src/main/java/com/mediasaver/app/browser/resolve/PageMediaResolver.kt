@@ -49,7 +49,13 @@ class PageMediaResolver internal constructor(
         singleItem: Boolean,
         headers: Map<String, String>?
     ) -> List<ResultItem>,
-    private val fetchFormats: suspend (url: String) -> List<Format>
+    private val fetchFormats: suspend (url: String) -> List<Format>,
+    private val fetchHlsManifest: suspend (
+        url: String,
+        headers: Map<String, String>
+    ) -> Pair<String?, String?> = { url, headers ->
+        com.mediasaver.app.browser.detection.ManifestParser.defaultFetch(url, headers)
+    }
 ) {
 
     constructor(
@@ -246,6 +252,20 @@ class PageMediaResolver internal constructor(
 
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
+                // PH-02: Expand master.m3u8 into quality variants via ManifestParser off the main thread
+                var hlsManifest: com.mediasaver.app.browser.detection.ManifestParser.ManifestResult? = null
+                if (com.mediasaver.app.browser.detection.ManifestParser.isHlsUrl(streamUrl)) {
+                    hlsManifest = com.mediasaver.app.browser.detection.ManifestParser.getOrFetchHls(
+                        url = streamUrl,
+                        headers = requestHeaders,
+                        fetcher = fetchHlsManifest
+                    )
+                    if (hlsManifest?.isProtected == true) {
+                        addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
+                        return@launch
+                    }
+                }
+
                 val results = resolverSemaphore.withPermit {
                     fetchResults(
                         streamUrl,
@@ -256,8 +276,50 @@ class PageMediaResolver internal constructor(
                     )
                 }
 
-                if (isActive && results.isNotEmpty()) {
-                    val sanitizedResults = results.mapNotNull { item ->
+                val hlsFormats = hlsManifest?.variants?.mapIndexed { idx, v ->
+                    val widthStr = v.resolution?.substringBefore("x")
+                    val heightStr = v.resolution?.substringAfter("x")
+                    Format(
+                        format_id = "hls_${v.qualityLabel ?: idx}",
+                        container = "mp4",
+                        vcodec = v.codecs ?: "avc1",
+                        acodec = "mp4a",
+                        format_note = v.qualityLabel ?: v.formatHint ?: "HLS",
+                        tbr = v.bandwidth?.let { (it / 1000).toString() } ?: "",
+                        url = v.url,
+                        _width = widthStr,
+                        _height = heightStr
+                    )
+                }.orEmpty()
+
+                val effectiveResults = if (results.isNotEmpty()) {
+                    if (hlsFormats.isNotEmpty()) {
+                        results.map { item ->
+                            if (item.formats.isEmpty()) item.copy(formats = hlsFormats) else item
+                        }
+                    } else results
+                } else if (hlsFormats.isNotEmpty()) {
+                    val host = runCatching { java.net.URI(pageUrl).host?.removePrefix("www.")?.takeIf { it.isNotBlank() } }.getOrNull()
+                    val fallbackTitle = if (host != null) "HLS Video ($host)" else "HLS Video"
+                    listOf(
+                        ResultItem(
+                            id = 0,
+                            url = streamUrl,
+                            title = fallbackTitle,
+                            author = "",
+                            duration = "",
+                            thumb = "",
+                            website = host ?: "",
+                            playlistTitle = "",
+                            formats = hlsFormats,
+                            urls = streamUrl,
+                            chapters = null
+                        )
+                    )
+                } else emptyList()
+
+                if (isActive && effectiveResults.isNotEmpty()) {
+                    val sanitizedResults = effectiveResults.mapNotNull { item ->
                         if (item.formats.isEmpty() && !ExtractorSupportRegistry.isSupportedSingleItem(item.url)) {
                             return@mapNotNull null
                         }

@@ -114,4 +114,68 @@ class PornhubDetectionRegressionTest {
         assertEquals("Same normalizedUrl+quality must only be resolved once", 1, fetchedUrls.size)
         resolver.cancel()
     }
+
+    @Test
+    fun `PH-02 expands master m3u8 into DetectedMedia variants with quality, codecs, bandwidth, resolution and caches by etag`() = kotlinx.coroutines.runBlocking {
+        val m3u8 = loadFixture("master_720_1080.m3u8")
+        val manifestUrl = "https://ev.phncdn.com/hls/master.m3u8?ttl=1700000000"
+        val manifest = com.mediasaver.app.browser.detection.ManifestParser.parseHlsManifest(m3u8, manifestUrl)
+        assertTrue(manifest.isManifest)
+        assertFalse(manifest.isProtected)
+        assertEquals(2, manifest.variants.size)
+
+        val baseMedia = DetectedMedia(
+            id = "base",
+            pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph123",
+            streamUrl = manifestUrl,
+            title = "Sample Video"
+        )
+        val expanded = com.mediasaver.app.browser.detection.ManifestParser.toDetectedMediaVariants(baseMedia, manifest)
+        assertEquals(2, expanded.size)
+        assertEquals("720p", expanded[0].format)
+        assertEquals("1280x720", expanded[0].resolution)
+        assertEquals("avc1.4d401f,mp4a.40.2", expanded[0].codecs)
+        assertEquals(1800000L, expanded[0].bandwidth)
+        assertEquals("1080p", expanded[1].format)
+        assertEquals("1920x1080", expanded[1].resolution)
+
+        // Session cache test with ETag
+        com.mediasaver.app.browser.detection.ManifestParser.clearCache()
+        var fetchCount = 0
+        val cached1 = com.mediasaver.app.browser.detection.ManifestParser.getOrFetchHls(manifestUrl) { _, _ ->
+            fetchCount++
+            m3u8 to "etag-v1"
+        }
+        val cached2 = com.mediasaver.app.browser.detection.ManifestParser.getOrFetchHls(manifestUrl) { _, _ ->
+            fetchCount++
+            null to "etag-v1"
+        }
+        assertNotNull(cached1)
+        assertEquals(cached1, cached2)
+        assertEquals(2, fetchCount)
+
+        // PageMediaResolver integration: populates formats from master.m3u8
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val resolver = com.mediasaver.app.browser.resolve.PageMediaResolver(
+            fetchResults = { _, _, _, _, _ -> emptyList() },
+            fetchFormats = { emptyList() },
+            fetchHlsManifest = { _, _ ->
+                latch.countDown()
+                m3u8 to "etag-v1"
+            }
+        )
+        resolver.resolveCandidate(
+            streamUrl = manifestUrl,
+            pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph123"
+        )
+        assertTrue(latch.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(150)
+        val resolved = resolver.resolvedResults.value
+        assertEquals(1, resolved.size)
+        val success = resolved[0] as com.mediasaver.app.browser.model.CandidateMediaResult.Success
+        assertEquals(2, success.item.formats.size)
+        assertTrue(success.item.formats.any { it.height == 720 && it.format_note == "720p" })
+        assertTrue(success.item.formats.any { it.height == 1080 && it.format_note == "1080p" })
+        resolver.cancel()
+    }
 }

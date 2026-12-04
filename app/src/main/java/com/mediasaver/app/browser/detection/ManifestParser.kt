@@ -3,7 +3,10 @@ package com.mediasaver.app.browser.detection
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource
 import com.mediasaver.app.browser.model.MediaKind
+import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 
 object ManifestParser {
 
@@ -11,7 +14,9 @@ object ManifestParser {
         val url: String,
         val resolution: String? = null,
         val bandwidth: Long? = null,
-        val formatHint: String? = null
+        val formatHint: String? = null,
+        val codecs: String? = null,
+        val qualityLabel: String? = null
     )
 
     data class ManifestResult(
@@ -19,6 +24,27 @@ object ManifestParser {
         val isProtected: Boolean,
         val variants: List<ParsedVariant> = emptyList()
     )
+
+    private data class CachedManifest(
+        val etag: String?,
+        val result: ManifestResult
+    )
+
+    private val sessionCache = ConcurrentHashMap<String, CachedManifest>()
+
+    fun clearCache() {
+        sessionCache.clear()
+    }
+
+    fun getCachedManifest(url: String, etag: String? = null): ManifestResult? {
+        val cached = sessionCache[url] ?: return null
+        if (etag != null && cached.etag != null && cached.etag != etag) return null
+        return cached.result
+    }
+
+    fun putCachedManifest(url: String, etag: String?, result: ManifestResult) {
+        sessionCache[url] = CachedManifest(etag, result)
+    }
 
     fun isHlsUrl(url: String): Boolean {
         val path = url.substringBefore("?").lowercase()
@@ -41,6 +67,7 @@ object ManifestParser {
 
         var currentResolution: String? = null
         var currentBandwidth: Long? = null
+        var currentCodecs: String? = null
 
         for (line in lines) {
             if (line.startsWith("#EXT-X-KEY:")) {
@@ -60,18 +87,26 @@ object ManifestParser {
 
                 val bwMatch = Regex("BANDWIDTH=(\\d+)").find(line)
                 currentBandwidth = bwMatch?.groupValues?.get(1)?.toLongOrNull()
+
+                val codecsMatch = Regex("CODECS=\"([^\"]+)\"").find(line)
+                currentCodecs = codecsMatch?.groupValues?.get(1)
             } else if (line.isNotBlank() && !line.startsWith("#")) {
                 val absoluteUrl = resolveUrl(baseUrl, line)
+                val height = currentResolution?.substringAfter("x")?.toIntOrNull()
+                val qualityLabel = if (height != null && height > 0) "${height}p" else null
                 variants.add(
                     ParsedVariant(
                         url = absoluteUrl,
                         resolution = currentResolution,
                         bandwidth = currentBandwidth,
-                        formatHint = currentResolution ?: (if (currentBandwidth != null) "${currentBandwidth / 1000} kbps" else "HLS")
+                        formatHint = qualityLabel ?: currentResolution ?: (if (currentBandwidth != null) "${currentBandwidth / 1000} kbps" else "HLS"),
+                        codecs = currentCodecs,
+                        qualityLabel = qualityLabel
                     )
                 )
                 currentResolution = null
                 currentBandwidth = null
+                currentCodecs = null
             }
         }
 
@@ -127,6 +162,81 @@ object ManifestParser {
             baseUri.resolve(relative).toString()
         } catch (e: Exception) {
             relative
+        }
+    }
+
+    /**
+     * Convert parsed HLS variants into individual [DetectedMedia] items with quality, codecs,
+     * bandwidth, and resolution populated.
+     */
+    fun toDetectedMediaVariants(
+        baseMedia: DetectedMedia,
+        manifest: ManifestResult
+    ): List<DetectedMedia> {
+        if (!manifest.isManifest || manifest.variants.isEmpty()) return emptyList()
+        return manifest.variants.map { variant ->
+            val quality = variant.qualityLabel ?: variant.formatHint
+            DetectedMedia(
+                id = DetectedMedia.generateId(baseMedia.pageUrl, variant.url),
+                pageUrl = baseMedia.pageUrl,
+                streamUrl = variant.url,
+                title = baseMedia.title,
+                thumbnailUrl = baseMedia.thumbnailUrl,
+                mimeType = "application/x-mpegURL",
+                format = quality,
+                durationSeconds = baseMedia.durationSeconds,
+                mediaKind = MediaKind.STREAM_MANIFEST,
+                source = DetectionSource.HLS_MANIFEST,
+                isProtected = manifest.isProtected,
+                headers = baseMedia.headers,
+                author = baseMedia.author,
+                resolution = variant.resolution,
+                codecs = variant.codecs,
+                bandwidth = variant.bandwidth
+            )
+        }
+    }
+
+    /**
+     * Fetch (if not cached for the session with matching ETag) and parse an HLS master playlist.
+     * Intended to be called off the main thread.
+     */
+    suspend fun getOrFetchHls(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        fetcher: suspend (String, Map<String, String>) -> Pair<String?, String?> = ::defaultFetch
+    ): ManifestResult? {
+        val (body, etag) = fetcher(url, headers)
+        getCachedManifest(url, etag)?.let { return it }
+        val content = body ?: return null
+        val parsed = parseHlsManifest(content, url)
+        if (parsed.isManifest) {
+            putCachedManifest(url, etag, parsed)
+        }
+        return parsed
+    }
+
+    fun defaultFetch(url: String, headers: Map<String, String>): Pair<String?, String?> {
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                instanceFollowRedirects = true
+                headers.forEach { (k, v) ->
+                    if (!k.equals("X-Page-Url", ignoreCase = true)) {
+                        setRequestProperty(k, v)
+                    }
+                }
+            }
+            val code = conn.responseCode
+            val etag = conn.getHeaderField("ETag")
+            val body = if (code in 200..299) {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } else null
+            conn.disconnect()
+            body to etag
+        } catch (_: Exception) {
+            null to null
         }
     }
 }
