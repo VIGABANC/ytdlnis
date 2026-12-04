@@ -285,7 +285,7 @@ class DetectedMediaBottomSheetDialog(
             binding.btnScanAction.text = getString(R.string.scan_stop)
             binding.btnScanAction.setOnClickListener { onStopScan?.invoke() }
 
-            binding.tvEmptyMessage.visibility = View.GONE
+            binding.layoutEmptyState.visibility = View.GONE
             setMediaListVisible(totalCount > 0)
         } else {
             // Finished (DONE / CANCELLED)
@@ -295,17 +295,18 @@ class DetectedMediaBottomSheetDialog(
 
             if (totalCount > 0) {
                 binding.tvHeaderTitle.text = getString(R.string.scan_finished_n, validCount)
-                binding.tvEmptyMessage.visibility = View.GONE
+                binding.layoutEmptyState.visibility = View.GONE
                 setMediaListVisible(true)
             } else {
                 val emptyMessage = when (resolveEmptyStateKind(lastError, currentPageUrl)) {
                     EmptyStateKind.EXTRACTOR_FAILED -> getString(R.string.extractor_failed_with_reason, lastError)
                     EmptyStateKind.UNSUPPORTED -> getString(R.string.unsupported_site_or_no_media)
-                    EmptyStateKind.NO_MEDIA -> getString(R.string.open_video_to_download)
+                    EmptyStateKind.NO_MEDIA -> getString(R.string.no_media_detected)
                 }
                 binding.tvHeaderTitle.text = emptyMessage
                 binding.tvEmptyMessage.text = emptyMessage
-                binding.tvEmptyMessage.visibility = View.VISIBLE
+                binding.layoutEmptyState.visibility = View.VISIBLE
+                binding.btnEmptyRescan.setOnClickListener { onRescan?.invoke() }
                 setMediaListVisible(false)
             }
         }

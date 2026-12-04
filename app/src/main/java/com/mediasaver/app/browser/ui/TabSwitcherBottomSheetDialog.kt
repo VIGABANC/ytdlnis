@@ -87,9 +87,17 @@ class TabSwitcherBottomSheetDialog(
             }
         }
 
+        binding.btnEmptyNewTab.setOnClickListener {
+            val tab = tabManager.createTab()
+            onTabSelected(tab.id)
+            dismiss()
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             tabManager.tabs.collectLatest { tabs ->
                 binding.tvSwitcherTitle.text = "${getString(R.string.tabs)} (${tabs.size})"
+                binding.layoutEmptyTabs.visibility = if (tabs.isEmpty()) View.VISIBLE else View.GONE
+                binding.rvTabs.visibility = if (tabs.isEmpty()) View.GONE else View.VISIBLE
                 adapter.submitList(tabs)
             }
         }

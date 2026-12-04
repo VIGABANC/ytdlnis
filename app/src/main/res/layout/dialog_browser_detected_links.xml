@@ -27,16 +27,41 @@
         android:paddingBottom="8dp"
         tools:listitem="@layout/item_browser_detected_link" />
 
-    <TextView
-        android:id="@+id/tvEmptyMessage"
+    <LinearLayout
+        android:id="@+id/layoutEmptyLinks"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
+        android:orientation="vertical"
         android:padding="24dp"
-        android:textSize="14sp"
-        android:textColor="?android:attr/textColorSecondary"
-        android:text="No links detected on this page"
         android:visibility="gone"
-        tools:visibility="visible" />
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:alpha="0.6"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_link" />
+
+        <TextView
+            android:id="@+id/tvEmptyMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="@string/no_links_detected"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEmptyRescanLinks"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:text="@string/scan_rescan" />
+
+    </LinearLayout>
 
 </LinearLayout>
