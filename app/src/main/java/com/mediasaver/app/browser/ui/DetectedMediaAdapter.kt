@@ -21,13 +21,40 @@ import java.net.URI
  * Supports batch selection ("Select All" / individual toggling).
  */
 class DetectedMediaAdapter(
-    var onItemClicked: ((ResultItem) -> Unit)? = null
+    var onItemClicked: ((ResultItem) -> Unit)? = null,
+    var onRetryCandidate: ((CandidateMediaResult.Failure) -> Unit)? = null
 ) : ListAdapter<CandidateMediaResult, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
 
     private val selectedUrls = mutableSetOf<String>()
     var onSelectionChanged: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
 
     companion object {
+        enum class FailureCategory {
+            DRM,
+            SSRF,
+            FORBIDDEN,
+            NETWORK
+        }
+
+        fun classifyFailure(errorMessage: String): FailureCategory {
+            val lower = errorMessage.lowercase()
+            return when {
+                lower.contains("drm") || lower.contains("protected") -> FailureCategory.DRM
+                lower.contains("ssrf") || lower.contains("private") || lower.contains("security") || lower.contains("loopback") -> FailureCategory.SSRF
+                lower.contains("403") || lower.contains("forbidden") || lower.contains("blocked") -> FailureCategory.FORBIDDEN
+                else -> FailureCategory.NETWORK
+            }
+        }
+
+        fun resolveFailureLabel(context: android.content.Context, errorMessage: String): String {
+            return when (classifyFailure(errorMessage)) {
+                FailureCategory.DRM -> context.getString(R.string.error_drm_protected)
+                FailureCategory.SSRF -> context.getString(R.string.error_ssrf_blocked)
+                FailureCategory.FORBIDDEN -> context.getString(R.string.error_http_forbidden)
+                FailureCategory.NETWORK -> context.getString(R.string.error_retry_resolve)
+            }
+        }
+
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<CandidateMediaResult>() {
             override fun areItemsTheSame(oldItem: CandidateMediaResult, newItem: CandidateMediaResult): Boolean =
                 oldItem.url == newItem.url
@@ -101,18 +128,24 @@ class DetectedMediaAdapter(
         fun bind(candidate: CandidateMediaResult) {
             when (candidate) {
                 is CandidateMediaResult.Failure -> {
-                    binding.tvTitle.text = candidate.errorMessage.ifBlank {
-                        binding.root.context.getString(R.string.protected_content)
-                    }
+                    val context = binding.root.context
+                    val category = classifyFailure(candidate.errorMessage)
+                    val chipText = resolveFailureLabel(context, candidate.errorMessage)
+                    binding.tvTitle.text = candidate.errorMessage.ifBlank { chipText }
                     val domain = try { URI(candidate.url).host ?: "" } catch (_: Exception) { "" }
                     binding.tvDomain.text = domain
                     binding.tvDuration.visibility = View.GONE
-                    binding.root.alpha = 0.5f
-                    binding.root.isEnabled = false
+                    binding.root.alpha = if (category == FailureCategory.NETWORK) 0.85f else 0.55f
+                    binding.root.isEnabled = category == FailureCategory.NETWORK && onRetryCandidate != null
                     binding.cbSelect.visibility = View.INVISIBLE
                     binding.tvProtected.visibility = View.VISIBLE
-                    binding.tvProtected.text = binding.root.context.getString(R.string.protected_content)
-                    binding.root.setOnClickListener(null)
+                    binding.tvProtected.text = chipText
+                    binding.tvProtected.contentDescription = chipText
+                    binding.root.setOnClickListener(
+                        if (category == FailureCategory.NETWORK) {
+                            View.OnClickListener { onRetryCandidate?.invoke(candidate) }
+                        } else null
+                    )
                     binding.ivThumb.setImageResource(R.drawable.ic_video)
                 }
 

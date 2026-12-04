@@ -104,7 +104,9 @@ class DetectedMediaBottomSheetDialog(
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        adapter = DetectedMediaAdapter()
+        adapter = DetectedMediaAdapter(
+            onRetryCandidate = { onRescan?.invoke() }
+        )
         binding.rvDetectedMedia.layoutManager = LinearLayoutManager(requireContext())
         binding.rvDetectedMedia.adapter = adapter
 

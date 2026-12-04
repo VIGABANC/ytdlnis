@@ -233,4 +233,24 @@ class PornhubDetectionRegressionTest {
         assertEquals(videoPoster, item.thumb)
         resolver.cancel()
     }
+
+    @Test
+    fun `UI-G-04 classifies CandidateMediaResult Failure into DRM, SSRF, FORBIDDEN, and NETWORK`() {
+        assertEquals(
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.Companion.FailureCategory.DRM,
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.classifyFailure("Protected (DRM)")
+        )
+        assertEquals(
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.Companion.FailureCategory.SSRF,
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.classifyFailure("Blocked for security (private network)")
+        )
+        assertEquals(
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.Companion.FailureCategory.FORBIDDEN,
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.classifyFailure("HTTP Error 403: Forbidden")
+        )
+        assertEquals(
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.Companion.FailureCategory.NETWORK,
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.classifyFailure("SocketTimeoutException")
+        )
+    }
 }
