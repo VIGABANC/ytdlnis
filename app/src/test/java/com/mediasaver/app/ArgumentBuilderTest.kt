@@ -182,6 +182,40 @@ class ArgumentBuilderTest {
         )
     }
 
+    @Test
+    fun `PH-DL-05 cleanupOrphanFragments removes part, ytdl, and frag files on cancel and stale files older than 24h`() {
+        val tempDir = java.nio.file.Files.createTempDirectory("ph_dl_05_test").toFile()
+        try {
+            val partFile = java.io.File(tempDir, "video.mp4.part").apply { writeText("x") }
+            val fragFile = java.io.File(tempDir, "video.mp4.part-Frag3").apply { writeText("x") }
+            val ytdlFile = java.io.File(tempDir, "video.mp4.ytdl").apply { writeText("x") }
+            val completedFile = java.io.File(tempDir, "completed.mp4").apply { writeText("ok") }
+
+            val now = System.currentTimeMillis()
+            val twoDaysAgo = now - 48L * 60 * 60 * 1000L
+            partFile.setLastModified(twoDaysAgo)
+            fragFile.setLastModified(now)
+            ytdlFile.setLastModified(now)
+
+            // Non-cancel sweep: only >24h orphan fragment is deleted
+            val staleDeleted = com.mediasaver.app.util.FileUtil.cleanupOrphanFragments(tempDir, nowMs = now, deleteAllInDir = false)
+            assertEquals(1, staleDeleted)
+            assertFalse(partFile.exists())
+            assertTrue(fragFile.exists())
+            assertTrue(ytdlFile.exists())
+            assertTrue(completedFile.exists())
+
+            // Cancel sweep: remaining orphan fragments deleted, completed file untouched
+            val cancelDeleted = com.mediasaver.app.util.FileUtil.cleanupOrphanFragments(tempDir, nowMs = now, deleteAllInDir = true)
+            assertEquals(2, cancelDeleted)
+            assertFalse(fragFile.exists())
+            assertFalse(ytdlFile.exists())
+            assertTrue(completedFile.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     // === Home argument list unchanged tests ===
 
     @Test

@@ -572,4 +572,32 @@ object FileUtil {
         return Environment.isExternalStorageManager()
     }
 
+    /**
+     * PH-DL-05: Remove orphan HLS/download fragment files (.part, .part-Frag*, .ytdl, .frag).
+     * When [deleteAllInDir] is true (e.g. on cancel), deletes all fragment files in [dir] immediately.
+     * Otherwise deletes only fragment files older than [maxAgeMs] (default 24h).
+     */
+    fun cleanupOrphanFragments(
+        dir: File,
+        maxAgeMs: Long = 24L * 60 * 60 * 1000L,
+        nowMs: Long = System.currentTimeMillis(),
+        deleteAllInDir: Boolean = false
+    ): Int {
+        if (!dir.exists() || !dir.isDirectory) return 0
+        var deleted = 0
+        dir.walkTopDown().forEach { file ->
+            if (!file.isFile) return@forEach
+            val name = file.name.lowercase()
+            val isFragment = name.endsWith(".part") ||
+                name.contains(".part-frag") ||
+                name.endsWith(".ytdl") ||
+                name.endsWith(".frag") ||
+                name.contains(".frag.")
+            if (isFragment && (deleteAllInDir || nowMs - file.lastModified() >= maxAgeMs)) {
+                if (file.delete()) deleted++
+            }
+        }
+        return deleted
+    }
+
 }

@@ -532,8 +532,14 @@ class DownloadWorker(
                             withContext(Dispatchers.Main) {
                                 notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
                             }
-                            if (this@DownloadWorker.isStopped) return@onFailure
-                            if (it is RuntimeManager.CanceledException) return@onFailure
+                            if (this@DownloadWorker.isStopped || it is RuntimeManager.CanceledException) {
+                                if (!keepCache) {
+                                    FileUtil.cleanupOrphanFragments(tempFileDir, deleteAllInDir = true)
+                                    tempFileDir.delete()
+                                }
+                                FileUtil.cleanupOrphanFragments(File(cacheDir), deleteAllInDir = false)
+                                return@onFailure
+                            }
                             if (it.message?.contains("JSONDecodeError") == true) {
                                 val cachePath = FileUtil.getInfoJsonPath(context)
                                 val infoJsonName = MessageDigest.getInstance("MD5")
