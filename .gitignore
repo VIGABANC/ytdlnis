@@ -13,5 +13,8 @@
 !fastlane/**/*.png
 app/src/main/jniLibs
 .kotlin
+/.vscode/
+/docs/browser/logs/
+*.log
 /evidence/
 /reference/
