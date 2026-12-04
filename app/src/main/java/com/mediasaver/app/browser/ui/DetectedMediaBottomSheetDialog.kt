@@ -55,7 +55,8 @@ class DetectedMediaBottomSheetDialog(
     private val onStopScan: (() -> Unit)? = null,
     private val onRescan: (() -> Unit)? = null,
     private val lastErrorFlow: StateFlow<String?>? = null,
-    private val currentPageUrl: String? = null
+    private val currentPageUrl: String? = null,
+    private val onOpenInBrowser: (() -> Unit)? = null
 ) : BottomSheetDialogFragment() {
 
     enum class EmptyStateKind {
@@ -81,6 +82,19 @@ class DetectedMediaBottomSheetDialog(
             if (results.size != 1) return null
             val single = results.first() as? com.mediasaver.app.browser.model.CandidateMediaResult.Success ?: return null
             return single.item.takeIf { it.thumb.isNotBlank() }
+        }
+
+        fun isVerificationWallError(lastError: String?): Boolean {
+            if (lastError.isNullOrBlank()) return false
+            val lower = lastError.lowercase()
+            return lower.contains("age") ||
+                lower.contains("sign in") ||
+                lower.contains("login") ||
+                lower.contains("log in") ||
+                lower.contains("verify") ||
+                lower.contains("cookies") ||
+                lower.contains("401") ||
+                lower.contains("403")
         }
     }
 
@@ -301,6 +315,19 @@ class DetectedMediaBottomSheetDialog(
                 (isResolving && state != com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED)
 
         binding.progressBar.visibility = if (isScanning) View.VISIBLE else View.GONE
+
+        if (isVerificationWallError(lastError)) {
+            binding.bannerAgeVerification.visibility = View.VISIBLE
+            binding.btnBannerOpen.setOnClickListener {
+                onOpenInBrowser?.invoke()
+                dismiss()
+            }
+            binding.btnBannerRescan.setOnClickListener {
+                onRescan?.invoke()
+            }
+        } else {
+            binding.bannerAgeVerification.visibility = View.GONE
+        }
 
         val previewItem = shouldShowSinglePreview(DetectedMediaAdapter.groupCandidatesByVideo(results))
         if (previewItem != null) {

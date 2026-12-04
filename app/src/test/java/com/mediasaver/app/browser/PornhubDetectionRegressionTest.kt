@@ -338,4 +338,12 @@ class PornhubDetectionRegressionTest {
         val two = single + com.mediasaver.app.browser.model.CandidateMediaResult.Success(item1.copy(id = 2, url = "https://ev.phncdn.com/other.mp4"))
         assertNull(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.shouldShowSinglePreview(two))
     }
+
+    @Test
+    fun `UI-PH-03 isVerificationWallError detects age-verification and login walls`() {
+        assertTrue(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError("Sign in to confirm your age"))
+        assertTrue(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError("HTTP Error 403: cookies required"))
+        assertFalse(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError(null))
+        assertFalse(com.mediasaver.app.browser.ui.DetectedMediaBottomSheetDialog.isVerificationWallError("SocketTimeoutException"))
+    }
 }

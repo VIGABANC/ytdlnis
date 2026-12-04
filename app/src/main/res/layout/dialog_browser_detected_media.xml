@@ -90,6 +90,52 @@
         android:layout_height="1dp"
         android:background="?attr/colorOutline"
         android:alpha="0.15" />
+
+    <!-- UI-PH-03: Non-blocking age-verification / login notice banner -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/bannerAgeVerification"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSecondaryContainer"
+        app:cardCornerRadius="@dimen/radius_m"
+        app:cardElevation="0dp"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/age_verification_banner"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBannerOpen"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:text="@string/open_in_browser_short" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBannerRescan"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:text="@string/scan_rescan" />
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
     <!-- UI-PH-02: 16:9 preview thumbnail when exactly 1 candidate is detected -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardSinglePreview"
