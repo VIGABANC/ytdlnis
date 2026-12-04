@@ -40,4 +40,33 @@ class PornhubDetectionRegressionTest {
         val third = detected[2]
         assertEquals("480p", third.format)
     }
+
+    @Test
+    fun `PH-08 AES-128 HLS key is not flagged as DRM while Widevine and PlayReady SAMPLE-AES are flagged`() {
+        val aes128Manifest = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128,URI="https://ev.phncdn.com/key.bin"
+            #EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720
+            720p.m3u8
+        """.trimIndent()
+        val aesRes = com.mediasaver.app.browser.detection.ManifestParser.parseHlsManifest(
+            aes128Manifest,
+            "https://ev.phncdn.com/master.m3u8"
+        )
+        assertTrue(aesRes.isManifest)
+        assertFalse("AES-128 must not be flagged as DRM", aesRes.isProtected)
+
+        val playReadyManifest = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=SAMPLE-AES,KEYFORMAT="com.microsoft.playready",URI="skd://pr"
+            #EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1920x1080
+            1080p.m3u8
+        """.trimIndent()
+        val prRes = com.mediasaver.app.browser.detection.ManifestParser.parseHlsManifest(
+            playReadyManifest,
+            "https://ev.phncdn.com/master.m3u8"
+        )
+        assertTrue(prRes.isManifest)
+        assertTrue("PlayReady SAMPLE-AES must be flagged as DRM", prRes.isProtected)
+    }
 }

@@ -44,8 +44,14 @@ object ManifestParser {
 
         for (line in lines) {
             if (line.startsWith("#EXT-X-KEY:")) {
-                // If encrypted with Widevine/FairPlay/Sample-AES
-                if (line.contains("METHOD=SAMPLE-AES") || line.contains("KEYFORMAT=\"com.widevine") || line.contains("KEYFORMAT=\"com.apple.fps")) {
+                // AES-128 is standard HLS encryption (handled by yt-dlp), NOT DRM.
+                // Only flag as DRM when a DRM key system (Widevine, PlayReady, FairPlay) is present.
+                val hasDrmKeyFormat = line.contains("com.widevine", ignoreCase = true) ||
+                    line.contains("com.microsoft.playready", ignoreCase = true) ||
+                    line.contains("com.apple.fps", ignoreCase = true) ||
+                    line.contains("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed", ignoreCase = true) ||
+                    line.contains("9a04f079-9840-4286-ab92-e65be0885f95", ignoreCase = true)
+                if (hasDrmKeyFormat && !line.contains("METHOD=AES-128", ignoreCase = true)) {
                     isProtected = true
                 }
             } else if (line.startsWith("#EXT-X-STREAM-INF:")) {
