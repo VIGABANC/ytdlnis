@@ -1,6 +1,228 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout 
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -11,16 +233,17 @@
     android:background="?attr/selectableItemBackground"
     android:paddingHorizontal="16dp"
     android:paddingVertical="8dp">
-
-    <!-- Snaptube yellow circular checkbox -->
+    <!-- Snaptube yellow circular checkbox (48dp touch target) -->
     <ImageView
         android:id="@+id/cbSelect"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginEnd="12dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:minWidth="48dp"
+        android:minHeight="48dp"
+        android:padding="12dp"
+        android:layout_marginEnd="4dp"
         android:src="@drawable/selector_checkbox_yellow_circle"
         android:contentDescription="@string/select_all" />
-
     <!-- Video thumbnail with rounded corners and duration badge -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="100dp"
@@ -29,11 +252,9 @@
         app:cardCornerRadius="8dp"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
-
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
-
             <ImageView
                 android:id="@+id/ivThumb"
                 android:layout_width="match_parent"
@@ -42,7 +263,6 @@
                 android:src="@drawable/ic_video"
                 android:background="?attr/colorSurfaceVariant"
                 android:contentDescription="@string/video" />
-
             <TextView
                 android:id="@+id/tvDuration"
                 android:layout_width="wrap_content"
@@ -56,18 +276,14 @@
                 android:textSize="10sp"
                 android:textStyle="bold"
                 tools:text="2:31" />
-
         </FrameLayout>
-
     </com.google.android.material.card.MaterialCardView>
-
     <!-- Title and Subtitle / Formats -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:orientation="vertical">
-
         <TextView
             android:id="@+id/tvTitle"
             android:layout_width="match_parent"
@@ -78,7 +294,6 @@
             android:textSize="14sp"
             android:textStyle="bold"
             tools:text="Video Stream Title" />
-
         <TextView
             android:id="@+id/tvDomain"
             android:layout_width="match_parent"
@@ -89,7 +304,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
             tools:text="youtube.com" />
-
         <!-- Protected / Error badge -->
         <TextView
             android:id="@+id/tvProtected"
@@ -106,14 +320,11 @@
             android:textStyle="bold"
             android:visibility="gone"
             tools:visibility="visible" />
-
         <!-- Preserved for compatibility if accessed -->
         <TextView
             android:id="@+id/tvFormat"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:visibility="gone" />
-
     </LinearLayout>
-
 </LinearLayout>

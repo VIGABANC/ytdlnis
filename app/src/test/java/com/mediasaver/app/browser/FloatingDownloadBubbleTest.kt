@@ -1,5 +1,6 @@
 package com.mediasaver.app.browser
 
+import android.view.View
 import org.junit.Assert.*
 import org.junit.Test
 

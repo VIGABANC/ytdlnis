@@ -101,11 +101,14 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
         background = null
         elevation = dpToPx(8).toFloat()
+        minimumWidth = idleSize
+        minimumHeight = idleSize
 
         // Download icon - downward arrow
         ivDownload = ImageView(context).apply {
             setImageResource(R.drawable.baseline_download_24)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(ivDownload)
 
@@ -117,6 +120,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             textSize = 10f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             val badgeBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()

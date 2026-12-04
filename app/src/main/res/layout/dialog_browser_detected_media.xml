@@ -70,8 +70,11 @@
 
         <ImageView
             android:id="@+id/ivSelectAll"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="12dp"
             android:src="@drawable/selector_checkbox_yellow_circle"
             android:contentDescription="@string/select_all" />
 
