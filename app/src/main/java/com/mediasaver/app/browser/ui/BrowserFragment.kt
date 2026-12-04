@@ -155,17 +155,20 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        // Observe resolved results and detected links from one shared aggregator so bubble count == sheet count
+        // Observe resolved results, detected links, and resolving state so bubble stays in sync
         viewLifecycleOwner.lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
                 engine.resolvedResultsFlow,
-                engine.detectedLinksFlow
-            ) { resolvedResults, links ->
-                com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                engine.detectedLinksFlow,
+                engine.isResolvingFlow
+            ) { resolvedResults, links, resolving ->
+                val count = com.mediasaver.app.browser.model.BrowserCandidateAggregator
                     .buildDisplayCandidates(resolvedResults, links)
                     .size
-            }.collectLatest { count ->
+                count to resolving
+            }.collectLatest { (count, resolving) ->
                 binding.floatingDownloadBubble.setMediaCount(count)
+                binding.floatingDownloadBubble.setResolving(resolving)
             }
         }
     }

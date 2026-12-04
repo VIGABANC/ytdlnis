@@ -45,6 +45,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
     enum class BubbleState {
         IDLE,
+        RESOLVING,
         MEDIA_DETECTED,
         DRAG_HOVER
     }
@@ -53,6 +54,21 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     private var mediaCount = 0
     private var isDragging = false
     private var isHidden = false
+    private var isResolving = false
+
+    private val resolvingTimeoutRunnable = Runnable {
+        isResolving = false
+        if (mediaCount > 0) {
+            currentState = BubbleState.MEDIA_DETECTED
+        } else if (!isDragging) {
+            currentState = BubbleState.IDLE
+        }
+        spinner.visibility = GONE
+        ivDownload.visibility = VISIBLE
+        invalidate()
+        requestLayout()
+        updateAccessibilityDescription()
+    }
 
     // Dimensions
     private val idleSize = dpToPx(56)
@@ -71,8 +87,9 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     private var dragThreshold = 0f
 
     // Views & Paints
-    private lateinit var ivDownload: ImageView
-    private lateinit var tvBadge: TextView
+    private val ivDownload: ImageView
+    private val tvBadge: TextView
+    private val spinner: android.widget.ProgressBar
     private lateinit var bubblePaint: Paint
 
     // Callbacks
@@ -111,6 +128,13 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(ivDownload)
+
+        spinner = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleSmall).apply {
+            visibility = GONE
+            isIndeterminate = true
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(spinner)
 
         // Badge indicator
         tvBadge = TextView(context).apply {
@@ -201,13 +225,13 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         val centerY = size / 2f
 
         when (currentState) {
-            BubbleState.IDLE -> {
+            BubbleState.IDLE, BubbleState.RESOLVING -> {
                 bubblePaint.color = MaterialColors.getColor(
                     context,
                     com.google.android.material.R.attr.colorSurfaceVariant,
                     Color.DKGRAY
                 )
-                bubblePaint.alpha = 153 // 60% opacity
+                bubblePaint.alpha = if (currentState == BubbleState.RESOLVING) 220 else 153
                 ivDownload.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
             }
 
@@ -253,6 +277,10 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         val iconSize = dpToPx(26)
         val iconMargin = (size - iconSize) / 2
         ivDownload.layout(
+            iconMargin, iconMargin,
+            iconMargin + iconSize, iconMargin + iconSize
+        )
+        spinner.layout(
             iconMargin, iconMargin,
             iconMargin + iconSize, iconMargin + iconSize
         )
@@ -328,10 +356,39 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     }
 
     override fun performClick(): Boolean {
+        // UI-G-03: Disable download action while actively resolving
+        if (currentState == BubbleState.RESOLVING) {
+            return false
+        }
         // Vibrate only on long press and drop — no vibrate on click
         onDownloadClickListener?.invoke()
         return super.performClick()
     }
+
+    /**
+     * UI-G-03: Show/hide the RESOLVING spinner state with an 8s safety timeout.
+     */
+    fun setResolving(resolving: Boolean, timeoutMs: Long = RESOLVING_TIMEOUT_MS) {
+        removeCallbacks(resolvingTimeoutRunnable)
+        isResolving = resolving
+        if (resolving && mediaCount == 0 && !isDragging) {
+            currentState = BubbleState.RESOLVING
+            spinner.visibility = VISIBLE
+            ivDownload.visibility = INVISIBLE
+            postDelayed(resolvingTimeoutRunnable, timeoutMs)
+        } else {
+            spinner.visibility = GONE
+            ivDownload.visibility = VISIBLE
+            if (!isDragging) {
+                currentState = if (mediaCount > 0) BubbleState.MEDIA_DETECTED else BubbleState.IDLE
+            }
+        }
+        invalidate()
+        requestLayout()
+        updateAccessibilityDescription()
+    }
+
+    fun getCurrentState(): BubbleState = currentState
 
     /**
      * Set the media count to display on the badge.
@@ -348,7 +405,9 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                 startBounceAnimation()
             }
         } else if (count == 0) {
-            currentState = BubbleState.IDLE
+            currentState = if (isResolving) BubbleState.RESOLVING else BubbleState.IDLE
+            spinner.visibility = if (isResolving) VISIBLE else GONE
+            ivDownload.visibility = if (isResolving) INVISIBLE else VISIBLE
             tvBadge.visibility = GONE
             stopBounceAnimation()
             startPulseAnimation()
@@ -381,11 +440,15 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     }
 
     private fun updateAccessibilityDescription() {
-        contentDescription = if (mediaCount > 0) {
-            context.getString(R.string.scan_finished_n, mediaCount)
-        } else {
-            context.getString(R.string.download)
+        contentDescription = when {
+            currentState == BubbleState.RESOLVING -> context.getString(R.string.resolving_media)
+            mediaCount > 0 -> context.getString(R.string.scan_finished_n, mediaCount)
+            else -> context.getString(R.string.download)
         }
+    }
+
+    companion object {
+        const val RESOLVING_TIMEOUT_MS = 8_000L
     }
 
     fun hide() {

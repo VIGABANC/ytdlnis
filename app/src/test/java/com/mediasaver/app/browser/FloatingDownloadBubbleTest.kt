@@ -14,6 +14,13 @@ import org.junit.Test
 class FloatingDownloadBubbleTest {
 
     @Test
+    fun `UI-G-03 bubble supports RESOLVING state with 8s timeout`() {
+        val states = com.mediasaver.app.browser.ui.FloatingDownloadBubble.BubbleState.values().toSet()
+        assertTrue(states.contains(com.mediasaver.app.browser.ui.FloatingDownloadBubble.BubbleState.RESOLVING))
+        assertEquals(8_000L, com.mediasaver.app.browser.ui.FloatingDownloadBubble.RESOLVING_TIMEOUT_MS)
+    }
+
+    @Test
     fun `snapToNearestEdge snaps to left edge when center is on left half`() {
         val parentWidth = 1080
         val bubbleWidth = 150
