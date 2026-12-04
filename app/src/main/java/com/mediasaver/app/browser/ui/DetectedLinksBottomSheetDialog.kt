@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Clicking a link copies its URL to the clipboard and shows a toast.
  */
 class DetectedLinksBottomSheetDialog(
-    private val detectedLinksFlow: StateFlow<List<DetectedLink>>
+    private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
+    private val onRescan: (() -> Unit)? = null
 ) : BottomSheetDialogFragment() {
 
     private var _binding: DialogBrowserDetectedLinksBinding? = null
@@ -51,13 +52,17 @@ class DetectedLinksBottomSheetDialog(
         adapter.submitList(links)
 
         val count = links.size
-        binding.tvHeaderTitle.text = "Found $count"
+        binding.tvHeaderTitle.text = getString(R.string.found_n_links, count)
 
         if (count == 0) {
-            binding.tvEmptyMessage.visibility = View.VISIBLE
+            binding.layoutEmptyLinks.visibility = View.VISIBLE
             binding.rvDetectedLinks.visibility = View.GONE
+            binding.btnEmptyRescanLinks.setOnClickListener {
+                onRescan?.invoke()
+                dismiss()
+            }
         } else {
-            binding.tvEmptyMessage.visibility = View.GONE
+            binding.layoutEmptyLinks.visibility = View.GONE
             binding.rvDetectedLinks.visibility = View.VISIBLE
         }
     }

@@ -792,4 +792,12 @@
     <string name="log_deleted">Log is deleted!</string>
     <string name="error_opening_file">Error opening file!</string>
     <string name="error_sharing_files">Error sharing files!</string>
+    <string name="no_links_detected">No links detected on this page</string>
+    <string name="found_n_links">Found %1$d</string>
+    <string name="no_open_tabs">No open tabs</string>
+    <string name="resolving_media">Resolving media…</string>
+    <string name="error_ssrf_blocked">Blocked for security (private network)</string>
+    <string name="error_drm_protected">DRM protected — cannot download</string>
+    <string name="error_retry_resolve">Could not resolve — tap to retry</string>
+    <string name="error_http_forbidden">The site blocked this request. Try again in a few minutes.</string>
 </resources>
