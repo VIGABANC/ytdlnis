@@ -264,4 +264,20 @@ class PornhubDetectionRegressionTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `UI-PH-08 maps 403, SSRF, and DRM errors to human-readable strings`() {
+        assertEquals(
+            "The site blocked this request. Try again in a few minutes.",
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.formatHumanError("HTTP Error 403: Forbidden")
+        )
+        assertEquals(
+            "Blocked for security.",
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.formatHumanError("SSRF blocked: private IP")
+        )
+        assertEquals(
+            "This video is DRM protected.",
+            com.mediasaver.app.browser.ui.DetectedMediaAdapter.formatHumanError("Protected (DRM)")
+        )
+    }
 }

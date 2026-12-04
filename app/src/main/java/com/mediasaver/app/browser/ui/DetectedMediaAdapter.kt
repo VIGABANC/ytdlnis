@@ -55,6 +55,15 @@ class DetectedMediaAdapter(
             }
         }
 
+        fun formatHumanError(errorMessage: String): String {
+            return when (classifyFailure(errorMessage)) {
+                FailureCategory.DRM -> "This video is DRM protected."
+                FailureCategory.SSRF -> "Blocked for security."
+                FailureCategory.FORBIDDEN -> "The site blocked this request. Try again in a few minutes."
+                FailureCategory.NETWORK -> "Could not resolve — tap to retry"
+            }
+        }
+
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<CandidateMediaResult>() {
             override fun areItemsTheSame(oldItem: CandidateMediaResult, newItem: CandidateMediaResult): Boolean =
                 oldItem.url == newItem.url
