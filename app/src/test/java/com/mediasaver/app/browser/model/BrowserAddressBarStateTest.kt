@@ -82,4 +82,18 @@ class BrowserAddressBarStateTest {
 
         assertEquals(BrowserAddressBarState.Mode.EDITING, state.mode)
     }
+
+    @Test
+    fun `UI-G-08 RTL query and URL submission preserve state cleanly`() {
+        val state = BrowserAddressBarState("")
+        state.startEditing()
+        val submitted = state.submit("بحث فيديو")
+        assertEquals("بحث فيديو", submitted)
+        assertEquals(BrowserAddressBarState.Mode.SUBMITTING, state.mode)
+
+        val url = "https://www.pornhub.com/view_video.php?viewkey=ph123"
+        state.onPageStarted(url)
+        assertEquals(BrowserAddressBarState.Mode.VIEWING, state.mode)
+        assertEquals(url, state.text)
+    }
 }

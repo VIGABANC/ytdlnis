@@ -50,6 +50,8 @@
                 android:inputType="textUri|textWebEditText"
                 android:maxLines="1"
                 android:paddingHorizontal="12dp"
+                android:textAlignment="viewStart"
+                android:textDirection="ltr"
                 android:textSize="14sp" />
 
             <ImageButton
