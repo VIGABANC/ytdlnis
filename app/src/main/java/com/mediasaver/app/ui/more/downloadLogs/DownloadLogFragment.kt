@@ -127,7 +127,7 @@ class DownloadLogFragment : Fragment() {
                 }
             }.onFailure {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), "Log is deleted!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), getString(R.string.log_deleted), Toast.LENGTH_SHORT).show()
                     mainActivity.onBackPressedDispatcher.onBackPressed()
                 }
             }

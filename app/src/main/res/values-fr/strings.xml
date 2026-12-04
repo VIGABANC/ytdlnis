@@ -639,4 +639,8 @@
     <string name="browser_back_unavailable">Retour indisponible</string>
     <string name="browser_forward_unavailable">Suivant indisponible</string>
     <string name="browser_overflow">Plus d’options du navigateur</string>
+    <string name="couldnt_read_file">Impossible de lire le fichier</string>
+    <string name="log_deleted">Le journal a été supprimé !</string>
+    <string name="error_opening_file">Erreur lors de l’ouverture du fichier !</string>
+    <string name="error_sharing_files">Erreur lors du partage des fichiers !</string>
 </resources>

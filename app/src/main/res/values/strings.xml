@@ -788,4 +788,8 @@
     <string name="browser_back_unavailable">Back unavailable</string>
     <string name="browser_forward_unavailable">Forward unavailable</string>
     <string name="browser_overflow">More browser options</string>
+    <string name="couldnt_read_file">Couldn\'t read file</string>
+    <string name="log_deleted">Log is deleted!</string>
+    <string name="error_opening_file">Error opening file!</string>
+    <string name="error_sharing_files">Error sharing files!</string>
 </resources>

@@ -440,7 +440,7 @@ class MainActivity : BaseActivity() {
                     bundle
                 )
             } catch (e: Exception) {
-                Toast.makeText(context, "Couldn't read file", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.couldnt_read_file), Toast.LENGTH_LONG).show()
                 e.printStackTrace()
             }
         }else if (action == Intent.ACTION_VIEW){
