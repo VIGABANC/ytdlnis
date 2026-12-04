@@ -1066,6 +1066,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 }
             }
         }
+        applyHlsDownloadOptions(ytDlRequest, downloadItem.url)
 
         request.addOption("--newline")
         request.addOption("--plugin-dirs", FileUtil.getBundledYTDLPPluginsPath(context))
@@ -1868,6 +1869,17 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     }
 
     companion object {
+        /**
+         * PH-DL-01: Ensure native HLS downloader is preferred for .m3u8 inputs (e.g. AES-128 streams).
+         */
+        fun applyHlsDownloadOptions(request: YTDLRequest, url: String) {
+            if (com.mediasaver.app.browser.detection.ManifestParser.isHlsUrl(url) &&
+                !request.hasOption("--hls-prefer-native")
+            ) {
+                request.addOption("--hls-prefer-native")
+            }
+        }
+
         /**
          * Writes a temporary Netscape cookies file scoped to the target domain.
          */

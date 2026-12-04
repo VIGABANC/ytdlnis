@@ -117,6 +117,20 @@ class ArgumentBuilderTest {
         assertFalse("aria2c args should not contain .mpd", aria2Args.contains(".mpd"))
     }
 
+    @Test
+    fun `PH-DL-01 m3u8 input adds --hls-prefer-native to buildCommand`() {
+        val m3u8Url = "https://ev.phncdn.com/hls/videos/123456/master.m3u8?ttl=1700000000"
+        val request = YTDLRequest(m3u8Url)
+        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
+        val cmd = request.buildCommand()
+        assertTrue("--hls-prefer-native must be present for m3u8 inputs", cmd.contains("--hls-prefer-native"))
+
+        val mp4Url = "https://ev.phncdn.com/videos/720p.mp4"
+        val mp4Request = YTDLRequest(mp4Url)
+        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(mp4Request, mp4Url)
+        assertFalse("--hls-prefer-native must not be added for mp4 inputs", mp4Request.buildCommand().contains("--hls-prefer-native"))
+    }
+
     // === Home argument list unchanged tests ===
 
     @Test
