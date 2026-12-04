@@ -143,6 +143,20 @@ class ArgumentBuilderTest {
         assertEquals(pageUrl, cmd[idx + 1])
     }
 
+    @Test
+    fun `PH-DL-03 remuxed HLS uses mp4 extension unless mpegts is requested`() {
+        assertEquals("mp4", com.mediasaver.app.util.FormatUtil.mimeToExt("application/x-mpegURL"))
+        assertEquals("ts", com.mediasaver.app.util.FormatUtil.mimeToExt("application/x-mpegURL", useMpegTs = true))
+
+        val m3u8Url = "https://ev.phncdn.com/hls/master.m3u8"
+        val request = YTDLRequest(m3u8Url)
+        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
+        val cmd = request.buildCommand()
+        val remuxIdx = cmd.indexOf("--remux-video")
+        assertTrue("--remux-video must be present for HLS", remuxIdx >= 0 && remuxIdx + 1 < cmd.size)
+        assertEquals("mp4", cmd[remuxIdx + 1])
+    }
+
     // === Home argument list unchanged tests ===
 
     @Test

@@ -409,4 +409,26 @@ class FormatUtil(private var context: Context) {
     }
     * */
 
+    companion object {
+        private val MIME_EXTENSION_MAP = mapOf(
+            "application/x-mpegurl" to "mp4",
+            "application/vnd.apple.mpegurl" to "mp4",
+            "video/mp2t" to "ts",
+            "video/mp4" to "mp4",
+            "video/webm" to "webm",
+            "audio/mp4" to "m4a",
+            "audio/mpeg" to "mp3"
+        )
+
+        /**
+         * PH-DL-03: Map MIME types (including HLS manifests) to the expected output extension after remuxing.
+         */
+        fun mimeToExt(mimeType: String?, useMpegTs: Boolean = false): String {
+            val normalized = mimeType?.substringBefore(";")?.trim()?.lowercase() ?: return "mp4"
+            if (useMpegTs && (normalized == "application/x-mpegurl" || normalized == "application/vnd.apple.mpegurl")) {
+                return "ts"
+            }
+            return MIME_EXTENSION_MAP[normalized] ?: "mp4"
+        }
+    }
 }

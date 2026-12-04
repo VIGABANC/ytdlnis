@@ -1871,13 +1871,17 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
     companion object {
         /**
-         * PH-DL-01: Ensure native HLS downloader is preferred for .m3u8 inputs (e.g. AES-128 streams).
+         * PH-DL-01 / PH-DL-03: Ensure native HLS downloader is preferred for .m3u8 inputs
+         * and remuxed output uses the expected .mp4 extension (unless --hls-use-mpegts is set).
          */
         fun applyHlsDownloadOptions(request: YTDLRequest, url: String) {
-            if (com.mediasaver.app.browser.detection.ManifestParser.isHlsUrl(url) &&
-                !request.hasOption("--hls-prefer-native")
-            ) {
-                request.addOption("--hls-prefer-native")
+            if (com.mediasaver.app.browser.detection.ManifestParser.isHlsUrl(url)) {
+                if (!request.hasOption("--hls-prefer-native")) {
+                    request.addOption("--hls-prefer-native")
+                }
+                if (!request.hasOption("--hls-use-mpegts") && !request.hasOption("--remux-video")) {
+                    request.addOption("--remux-video", "mp4")
+                }
             }
         }
 
