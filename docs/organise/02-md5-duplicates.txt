@@ -1,0 +1,18 @@
+﻿=== 2CC42E773D16A264CF00D2D0DF5FC102 (2) ===
+app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml
+=== B8D4904FAC590F9DA8A6454CE02D4B9D (2) ===
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_blue.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round_blue.xml
+=== A08ACA23B8DFD37C819C3CFEB3026069 (2) ===
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_dark.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round_dark.xml
+=== 5BD4AF43BCD10F09BF2F92157CA66ABD (2) ===
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_green.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round_green.xml
+=== 5DCA6F0236A4BFD74BF36C7E572B1DC4 (2) ===
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_light.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round_light.xml
+=== 5FBEC1E9B56A4113E31AD3BDB05302A6 (2) ===
+app\src\main\res\mipmap-anydpi-v26\terminal_icon.xml
+app\src\main\res\mipmap-anydpi-v26\terminal_icon_round.xml
