@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cross-Origin Iframe Video</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        video {
+            width: 100%;
+            max-width: 600px;
+            border: 2px solid #2196F3;
+            border-radius: 5px;
+        }
+        .note {
+            background-color: #fffde7;
+            padding: 10px;
+            border: 1px solid #ffd54f;
+            border-radius: 3px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h2>Cross-Origin Iframe Video Test</h2>
+    <div class="note">
+        <strong>Note:</strong> This iframe is served from a different origin (127.0.0.1:8001) than the main page (localhost:8000).
+        MediaSaver should NOT detect video candidates from this cross-origin iframe.
+    </div>
+    
+    <video controls poster="https://i.ytimg.com/vi/9bZkp7q19f0/maxresdefault.jpg">
+        <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+    
+    <p><strong>Video details:</strong></p>
+    <ul>
+        <li>Title: "Elephants Dream" (test video from different origin)</li>
+        <li>Source: Google's sample video bucket</li>
+        <li>This video should NOT appear in MediaSaver's detection list</li>
+    </ul>
+    
+    <div class="note">
+        <strong>Test Purpose:</strong> To verify that MediaSaver blocks media detection from cross-origin iframes
+        unless they're from supported embed providers (YouTube, Vimeo, etc.).
+    </div>
+</body>
+</html>

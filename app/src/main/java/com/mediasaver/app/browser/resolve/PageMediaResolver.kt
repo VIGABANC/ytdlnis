@@ -32,8 +32,8 @@ const val MAX_CANDIDATES_PER_PAGE = 20
  * and a StateFlow of resolved results.
  *
  * Supports two modes:
- * 1. `resolvePage(url)` — resolves an entire page URL (called on page load).
- * 2. `resolveCandidate(streamUrl, pageUrl, ...)` — resolves an individual detected media
+ * 1. `resolvePage(url)` â€” resolves an entire page URL (called on page load).
+ * 2. `resolveCandidate(streamUrl, pageUrl, ...)` â€” resolves an individual detected media
  *    candidate URL (called from DOM detection, network interception, manifest parsing).
  *
  * Threading: [resolveCandidate] launches work on [Dispatchers.IO] via [SupervisorJob].
@@ -96,7 +96,7 @@ class PageMediaResolver internal constructor(
     private var currentJob: Job? = null
     private var lastResolvedUrl: String? = null
 
-    // Candidate resolution tracking — capped at MAX_CANDIDATES_PER_PAGE
+    // Candidate resolution tracking â€” capped at MAX_CANDIDATES_PER_PAGE
     private val candidateLock = Any()
     private val candidateJobs = mutableMapOf<String, Job>()
     private val resolvedCandidateUrls = mutableSetOf<String>()
@@ -152,7 +152,7 @@ class PageMediaResolver internal constructor(
 
                 if (isActive) {
                     // When resetResults=false, ResultRepository sets playlistTitle to MediaSaver_SEARCH.
-                    // Keep all results — don't filter by playlistTitle since that would remove everything.
+                    // Keep all results â€” don't filter by playlistTitle since that would remove everything.
                     _resolvedResults.value =
                         results.map { com.mediasaver.app.browser.model.CandidateMediaResult.Success(it) }
                     logDebug("Resolved ${results.size} items for $url")
@@ -238,7 +238,7 @@ class PageMediaResolver internal constructor(
                 return
             }
 
-            // Block DRM-protected candidates — show as error immediately
+            // Block DRM-protected candidates â€” show as error immediately
             if (isProtected) {
                 addErrorCandidate(streamUrl, pageUrl, "Protected (DRM)")
                 resolvedCandidateUrls.add(dedupeKey)
@@ -326,7 +326,7 @@ class PageMediaResolver internal constructor(
                             return@mapNotNull null
                         }
                         val rawTitle = item.title.ifBlank { fallbackTitle ?: "" }
-                        val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(rawTitle)) {
+                        val cleanTitle = if (com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(rawTitle)) {
                             ""
                         } else {
                             rawTitle.trim()
@@ -526,7 +526,7 @@ class PageMediaResolver internal constructor(
             val isNumeric = host.toLongOrNull() != null
 
             if (!isIpv6 && !isIpv4 && !isNumeric) {
-                // Regular hostname (e.g. example.com, cdn.foo.bar) — allowed
+                // Regular hostname (e.g. example.com, cdn.foo.bar) â€” allowed
                 return false
             }
 

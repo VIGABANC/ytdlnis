@@ -1,5 +1,7 @@
 package com.mediasaver.app.browser
 
+import com.mediasaver.app.browser.detection.PageContextClassifier
+
 import com.google.gson.JsonParser
 import com.mediasaver.app.browser.detection.AdvertisingBlocklist
 import com.mediasaver.app.browser.detection.PlayerConfigParser
@@ -11,7 +13,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Tests for Pornhub-as-test-fixture requirements (Sections 1–12 of the scan page spec).
+ * Tests for Pornhub-as-test-fixture requirements (Sections 1â€“12 of the scan page spec).
  *
  * Pornhub and YouTube are both test fixtures. All detection passes through the same generic
  * architecture used for every other website. No hardcoded site names, hostnames, or
@@ -73,7 +75,7 @@ class PornhubDetectionTest {
     }
 
     // =========================================================================
-    // Section 2: Page-context rules — listing pages are not themselves videos
+    // Section 2: Page-context rules â€” listing pages are not themselves videos
     // =========================================================================
 
     @Test
@@ -125,7 +127,7 @@ class PornhubDetectionTest {
     fun `playlist viewChunked endpoint is classified as LISTING`() {
         val url = "https://www.pornhub.com/playlist/viewChunked?page=2"
         val type = PageContextClassifier.classify(url)
-        assertEquals("viewChunked endpoint must be LISTING — do not actively request chunks",
+        assertEquals("viewChunked endpoint must be LISTING â€” do not actively request chunks",
             PageContextClassifier.PageType.LISTING, type)
     }
 
@@ -632,7 +634,7 @@ class PornhubDetectionTest {
     fun `viewChunked pagination endpoint is a LISTING - do not request more chunks`() {
         val url = "https://www.pornhub.com/playlist/viewChunked"
         val type = PageContextClassifier.classify(url)
-        assertEquals("viewChunked must be LISTING — scanner must not follow it",
+        assertEquals("viewChunked must be LISTING â€” scanner must not follow it",
             PageContextClassifier.PageType.LISTING, type)
     }
 
@@ -756,7 +758,7 @@ class PornhubDetectionTest {
     fun `Fixture C - viewChunked pagination is not followed automatically`() {
         val chunkUrl = "https://www.pornhub.com/playlist/viewChunked?page=2"
         val type = PageContextClassifier.classify(chunkUrl)
-        assertEquals("viewChunked must be LISTING — not automatically followed",
+        assertEquals("viewChunked must be LISTING â€” not automatically followed",
             PageContextClassifier.PageType.LISTING, type)
     }
 
@@ -914,7 +916,7 @@ class PornhubDetectionTest {
     }
 
     // =========================================================================
-    // Section 10: Scan lifecycle — no background tasks remain after DONE
+    // Section 10: Scan lifecycle â€” no background tasks remain after DONE
     // =========================================================================
 
     @Test

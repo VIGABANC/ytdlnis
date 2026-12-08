@@ -11,7 +11,7 @@ package com.mediasaver.app.browser.detection
  * - Block advertising endpoint paths as well as advertising hosts.
  * - Never contact blocked hosts during media resolution.
  * - Never accidentally reject legitimate CDN media resources.
- * - Patterns are site-agnostic — this list covers broadly observed advertising infrastructure.
+ * - Patterns are site-agnostic â€” this list covers broadly observed advertising infrastructure.
  *
  * Usage: call [isAdvertisingResource] with a URL to check before passing it to PageMediaResolver.
  */
@@ -110,7 +110,7 @@ object AdvertisingBlocklist {
      * 2. Path starts with a [blockedPathPrefixes] pattern.
      * 3. Path ends with a [blockedPathSuffixes] pattern.
      *
-     * Never contacts the host — purely string-based classification.
+     * Never contacts the host â€” purely string-based classification.
      */
     fun isAdvertisingResource(url: String): Boolean {
         if (url.isBlank()) return false
@@ -159,11 +159,11 @@ object AdvertisingBlocklist {
      *
      * This is used to guard against false-positive rejection: a URL that looks like
      * CDN media content should not be blocked by the advertising blocklist.
-     * However, CDN origin alone does NOT mean the URL is a valid playable video —
+     * However, CDN origin alone does NOT mean the URL is a valid playable video â€”
      * it still must pass [PageMediaResolver.isExtractableUrl] and all other checks.
      */
     fun looksLikeMediaCdnUrl(url: String): Boolean =
-        com.mediasaver.app.browser.PageContextClassifier.isDirectMediaUrl(url)
+        com.mediasaver.app.browser.detection.PageContextClassifier.isDirectMediaUrl(url)
 
     /**
      * Classify a URL as an advertising resource considering the CDN guard.

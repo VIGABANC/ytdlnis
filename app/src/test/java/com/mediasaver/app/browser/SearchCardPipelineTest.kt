@@ -1,5 +1,7 @@
 package com.mediasaver.app.browser
 
+import com.mediasaver.app.browser.detection.PageContextClassifier
+
 import com.mediasaver.app.browser.detection.AdvertisingBlocklist
 import com.mediasaver.app.browser.lifecycle.ScanConfig
 import com.mediasaver.app.browser.lifecycle.ScanDiagnostics

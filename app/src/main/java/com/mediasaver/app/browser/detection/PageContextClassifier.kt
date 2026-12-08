@@ -1,11 +1,11 @@
-package com.mediasaver.app.browser
+package com.mediasaver.app.browser.detection
 
 import java.net.URI
 
 /**
  * Generic page-context classifier that determines whether a URL represents:
  * - An individual playable video (VIDEO)
- * - A listing/collection page (LISTING) — search results, playlists, channels, profiles, catalogues
+ * - A listing/collection page (LISTING) â€” search results, playlists, channels, profiles, catalogues
  * - An embedded player page (EMBED)
  * - A GIF/animation page (GIF)
  * - A home page (HOME)
@@ -26,16 +26,16 @@ import java.net.URI
 object PageContextClassifier {
 
     enum class PageType {
-        /** An individually playable video — the URL itself represents a video. */
+        /** An individually playable video â€” the URL itself represents a video. */
         VIDEO,
 
-        /** A listing page — the URL represents a collection of videos, not a video itself. */
+        /** A listing page â€” the URL represents a collection of videos, not a video itself. */
         LISTING,
 
         /** An embedded player page. */
         EMBED,
 
-        /** A GIF/animation page — may contain playable media but is not a plain video. */
+        /** A GIF/animation page â€” may contain playable media but is not a plain video. */
         GIF,
 
         /** A homepage. */
@@ -56,7 +56,7 @@ object PageContextClassifier {
         /** Category or tag feed. */
         CATEGORY,
 
-        /** Unknown page type — cannot be classified from URL structure alone. */
+        /** Unknown page type â€” cannot be classified from URL structure alone. */
         UNKNOWN
     }
 

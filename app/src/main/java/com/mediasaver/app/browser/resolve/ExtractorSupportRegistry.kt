@@ -2,7 +2,7 @@ package com.mediasaver.app.browser.resolve
 
 import android.content.Context
 import com.google.gson.JsonParser
-import com.mediasaver.app.browser.PageContextClassifier
+import com.mediasaver.app.browser.detection.PageContextClassifier
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.StreamingService
 import java.io.File

@@ -1,6 +1,6 @@
 package com.mediasaver.app.browser.model
 
-import com.mediasaver.app.browser.PageContextClassifier
+import com.mediasaver.app.browser.detection.PageContextClassifier
 import com.mediasaver.app.browser.detection.AdvertisingBlocklist
 import com.mediasaver.app.browser.resolve.ExtractorSupportRegistry
 import com.mediasaver.app.browser.resolve.PageMediaResolver

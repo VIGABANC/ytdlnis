@@ -50,7 +50,7 @@ class WebViewEngineImpl(
 
     private val scanDiagnostics = com.mediasaver.app.browser.lifecycle.ScanDiagnostics()
 
-    // Media detection — feeds detectedMediaFlow and routes candidates through ResultRepository
+    // Media detection â€” feeds detectedMediaFlow and routes candidates through ResultRepository
     private val mediaDetector = MediaDetector(diagnostics = scanDiagnostics) { item ->
         addDetectedMedia(item)
     }
@@ -559,8 +559,8 @@ class WebViewEngineImpl(
                 if (existingIndex >= 0) {
                     val existing = current[existingIndex]
                     if ((existing.thumbnailUrl.isNullOrBlank() && !cardLink.thumbnailUrl.isNullOrBlank()) ||
-                        (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(existing.title) &&
-                                !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(cardLink.title))
+                        (com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(existing.title) &&
+                                !com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(cardLink.title))
                     ) {
                         current.toMutableList().apply { set(existingIndex, cardLink) }
                     } else {
@@ -573,9 +573,9 @@ class WebViewEngineImpl(
             return
         }
         // Route the detected candidate through ResultRepository for extraction.
-        // If pageMediaResolver is null (DB unavailable), log the candidate — never drop silently.
+        // If pageMediaResolver is null (DB unavailable), log the candidate â€” never drop silently.
         if (pageMediaResolver == null) {
-            Log.w("WebViewEngineImpl", "pageMediaResolver is null — cannot resolve candidate: ${media.streamUrl}")
+            Log.w("WebViewEngineImpl", "pageMediaResolver is null â€” cannot resolve candidate: ${media.streamUrl}")
             return
         }
         scanDiagnostics.submittedToResolver.incrementAndGet()
@@ -603,8 +603,8 @@ class WebViewEngineImpl(
     }
 
     private fun resolvePageForUrl(url: String, headers: Map<String, String>?) {
-        val pageType = com.mediasaver.app.browser.PageContextClassifier.classify(url)
-        if (pageType != com.mediasaver.app.browser.PageContextClassifier.PageType.LISTING) {
+        val pageType = com.mediasaver.app.browser.detection.PageContextClassifier.classify(url)
+        if (pageType != com.mediasaver.app.browser.detection.PageContextClassifier.PageType.LISTING) {
             // If caller didn't provide headers, extract from WebView (unless incognito)
             val resolvedHeaders = headers ?: if (isIncognito) null else extractWebViewCookies(url)
             pageMediaResolver?.resolvePage(url, resolvedHeaders)
@@ -657,7 +657,7 @@ class WebViewEngineImpl(
      * scoped to the page's registrable domain so yt-dlp sends them only to matching hosts.
      *
      * Returns a map with "Cookie", "User-Agent", and "X-Page-Url" headers.
-     * The "X-Page-Url" key is internal — YTDLPUtil uses it to scope cookies to the correct domain.
+     * The "X-Page-Url" key is internal â€” YTDLPUtil uses it to scope cookies to the correct domain.
      */
     private fun extractWebViewCookies(url: String): Map<String, String>? {
         val cookieManager = CookieManager.getInstance()

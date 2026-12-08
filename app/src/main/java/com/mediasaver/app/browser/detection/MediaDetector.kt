@@ -1,7 +1,7 @@
 package com.mediasaver.app.browser.detection
 
 import android.webkit.JavascriptInterface
-import com.mediasaver.app.browser.PageContextClassifier
+import com.mediasaver.app.browser.detection.PageContextClassifier
 import com.mediasaver.app.browser.lifecycle.ScanDiagnostics
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource

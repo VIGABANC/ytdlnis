@@ -55,7 +55,7 @@ object PlayerConfigParser {
                 parsePlayerConfig(element.asJsonObject, onMediaDetected)
             }
         } catch (e: Exception) {
-            // Malformed JSON — silently ignore
+            // Malformed JSON â€” silently ignore
         }
     }
 
@@ -75,7 +75,7 @@ object PlayerConfigParser {
             ?: optString(config, "title")
 
         // Reject if title looks like a raw URL
-        val cleanTitle = if (com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(pageTitle)) {
+        val cleanTitle = if (com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(pageTitle)) {
             null
         } else {
             pageTitle?.trim()
@@ -86,10 +86,10 @@ object PlayerConfigParser {
         for (def in definitions) {
             val videoUrl = extractVideoUrl(def) ?: continue
 
-            // Apply SSRF filter — reject any non-public URL
+            // Apply SSRF filter â€” reject any non-public URL
             if (!PageMediaResolver.isExtractableUrl(videoUrl)) continue
 
-            // Reject blob URLs — cannot be fetched directly
+            // Reject blob URLs â€” cannot be fetched directly
             if (videoUrl.startsWith("blob:", ignoreCase = true)) continue
 
             // Reject advertising resources
@@ -122,7 +122,7 @@ object PlayerConfigParser {
         val candidates = listOf("author", "uploader", "channel", "owner", "user", "creator")
         for (key in candidates) {
             val v = optString(config, key)?.trim()
-            if (!v.isNullOrEmpty() && !com.mediasaver.app.browser.PageContextClassifier.isUrlLikeTitle(v)) {
+            if (!v.isNullOrEmpty() && !com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(v)) {
                 return v
             }
         }
@@ -185,7 +185,7 @@ object PlayerConfigParser {
                     parsePlayerConfig(obj, onMediaDetected)
                 }
             } catch (_: Exception) {
-                // Malformed or non-JSON JS object literal — ignore
+                // Malformed or non-JSON JS object literal â€” ignore
             }
         }
     }
