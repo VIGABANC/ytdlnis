@@ -1,4 +1,4 @@
-package com.mediasaver.app.util.extractors.newpipe
+package com.mediasaver.app.engine.extractors.newpipe
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -11,7 +11,7 @@ import com.mediasaver.app.database.viewmodel.ResultViewModel
 import com.mediasaver.app.util.LocaleUtil
 import com.mediasaver.app.util.Extensions.getIDFromYoutubeURL
 import com.mediasaver.app.util.Extensions.toStringDuration
-import com.mediasaver.app.util.extractors.newpipe.potoken.NewPipePoTokenGenerator
+import com.mediasaver.app.engine.extractors.newpipe.potoken.NewPipePoTokenGenerator
 import com.google.gson.Gson
 import okhttp3.OkHttpClient
 import org.json.JSONException

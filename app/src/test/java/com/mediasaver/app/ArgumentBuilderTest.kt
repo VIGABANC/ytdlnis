@@ -121,13 +121,13 @@ class ArgumentBuilderTest {
     fun `PH-DL-01 m3u8 input adds --hls-prefer-native to buildCommand`() {
         val m3u8Url = "https://ev.phncdn.com/hls/videos/123456/master.m3u8?ttl=1700000000"
         val request = YTDLRequest(m3u8Url)
-        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
+        com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
         val cmd = request.buildCommand()
         assertTrue("--hls-prefer-native must be present for m3u8 inputs", cmd.contains("--hls-prefer-native"))
 
         val mp4Url = "https://ev.phncdn.com/videos/720p.mp4"
         val mp4Request = YTDLRequest(mp4Url)
-        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(mp4Request, mp4Url)
+        com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(mp4Request, mp4Url)
         assertFalse("--hls-prefer-native must not be added for mp4 inputs", mp4Request.buildCommand().contains("--hls-prefer-native"))
     }
 
@@ -136,7 +136,7 @@ class ArgumentBuilderTest {
         val cdnUrl = "https://ev.phncdn.com/videos/720p.mp4"
         val pageUrl = "https://www.pornhub.com/view_video.php?viewkey=ph12345"
         val request = YTDLRequest(cdnUrl)
-        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyRefererOption(request, pageUrl)
+        com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.applyRefererOption(request, pageUrl)
         val cmd = request.buildCommand()
         val idx = cmd.indexOf("--referer")
         assertTrue("--referer must be present in command", idx >= 0 && idx + 1 < cmd.size)
@@ -150,7 +150,7 @@ class ArgumentBuilderTest {
 
         val m3u8Url = "https://ev.phncdn.com/hls/master.m3u8"
         val request = YTDLRequest(m3u8Url)
-        com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
+        com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.applyHlsDownloadOptions(request, m3u8Url)
         val cmd = request.buildCommand()
         val remuxIdx = cmd.indexOf("--remux-video")
         assertTrue("--remux-video must be present for HLS", remuxIdx >= 0 && remuxIdx + 1 < cmd.size)
@@ -161,21 +161,21 @@ class ArgumentBuilderTest {
     fun `PH-DL-04 caps concurrent fragments to 4 for phncdn while keeping 8 for other hosts`() {
         assertEquals(
             4,
-            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+            com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
                 "https://ev.phncdn.com/hls/master.m3u8",
                 8
             )
         )
         assertEquals(
             2,
-            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+            com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
                 "https://ev.phncdn.com/hls/master.m3u8",
                 2
             )
         )
         assertEquals(
             8,
-            com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
+            com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.resolveConcurrentFragments(
                 "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 8
             )

@@ -37,8 +37,8 @@ import com.mediasaver.app.util.Extensions.toStringDuration
 import com.mediasaver.app.util.FileUtil
 import com.mediasaver.app.util.NotificationUtil
 import com.mediasaver.app.util.WorkerEventBus
-import com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil
-import com.mediasaver.app.util.extractors.ytdlp.AdaptiveConcurrencyManager
+import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
+import com.mediasaver.app.engine.extractors.ytdlp.AdaptiveConcurrencyManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

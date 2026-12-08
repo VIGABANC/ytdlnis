@@ -13,7 +13,7 @@ import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel.AlreadyExistsIDs
 import com.mediasaver.app.database.viewmodel.DownloadViewModel.QueueDownloadsResult
 import com.mediasaver.app.util.Extensions.needsDataUpdating
-import com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil
+import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

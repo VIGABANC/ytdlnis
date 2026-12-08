@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.mediasaver.app.database.DBManager
 import com.mediasaver.app.database.dao.CommandTemplateDao
 import com.mediasaver.app.database.models.DownloadItem
-import com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil
+import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 
 
 class YTDLPViewModel(private val application: Application) : AndroidViewModel(application) {

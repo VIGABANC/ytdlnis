@@ -33,7 +33,7 @@ import com.mediasaver.app.database.models.DownloadItem
 import com.mediasaver.app.database.viewmodel.ResultViewModel
 import com.mediasaver.app.util.Extensions.convertToTimestamp
 import com.mediasaver.app.util.Extensions.toStringTimeStamp
-import com.mediasaver.app.util.extractors.LrcLibUtil
+import com.mediasaver.app.engine.extractors.LrcLibUtil
 import com.mediasaver.app.util.VideoPlayerUtil
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -347,7 +347,7 @@ class LyricsBottomSheetDialog(
         offsetSection.isVisible = found.isSynced
         saveLrcSwitch.isEnabled = found.isSynced
         if (found.isSynced) {
-            adapter.submit(found.synced.map { it.text.ifBlank { "♪" } }, true)
+            adapter.submit(found.synced.map { it.text.ifBlank { "â™ª" } }, true)
         } else {
             adapter.submit(found.plain.lines(), false)
             Toast.makeText(requireContext(), R.string.lyrics_unsynced, Toast.LENGTH_SHORT).show()
@@ -446,7 +446,7 @@ class LyricsBottomSheetDialog(
                 val r = getItem(position)!!
                 row.findViewById<TextView>(R.id.result_title).text = r.trackName
                 row.findViewById<TextView>(R.id.result_subtitle).text =
-                    listOf(r.artistName, r.albumName).filter { it.isNotBlank() }.joinToString(" • ")
+                    listOf(r.artistName, r.albumName).filter { it.isNotBlank() }.joinToString(" â€¢ ")
 
                 val info = mutableListOf(getString(if (r.isSynced) R.string.lyrics_synced else R.string.lyrics_plain))
                 if (r.durationSec > 0) {
@@ -457,7 +457,7 @@ class LyricsBottomSheetDialog(
                     }
                     info.add(runtime)
                 }
-                row.findViewById<TextView>(R.id.result_info).text = info.joinToString(" • ")
+                row.findViewById<TextView>(R.id.result_info).text = info.joinToString(" â€¢ ")
 
                 row.findViewById<TextView>(R.id.result_preview).apply {
                     val preview = (if (r.isSynced) r.synced.map { it.text } else r.plain.lines())

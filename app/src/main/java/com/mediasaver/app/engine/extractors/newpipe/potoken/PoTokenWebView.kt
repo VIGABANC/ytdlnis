@@ -1,4 +1,4 @@
-package com.mediasaver.app.util.extractors.newpipe.potoken
+package com.mediasaver.app.engine.extractors.newpipe.potoken
 
 import android.content.Context
 import android.os.Build
@@ -9,10 +9,10 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.annotation.MainThread
 import com.mediasaver.app.BuildConfig
-import com.mediasaver.app.util.extractors.newpipe.potoken.JavascriptUtil.parseChallengeData
-import com.mediasaver.app.util.extractors.newpipe.potoken.JavascriptUtil.parseIntegrityTokenData
-import com.mediasaver.app.util.extractors.newpipe.potoken.JavascriptUtil.stringToU8
-import com.mediasaver.app.util.extractors.newpipe.potoken.JavascriptUtil.u8ToBase64
+import com.mediasaver.app.engine.extractors.newpipe.potoken.JavascriptUtil.parseChallengeData
+import com.mediasaver.app.engine.extractors.newpipe.potoken.JavascriptUtil.parseIntegrityTokenData
+import com.mediasaver.app.engine.extractors.newpipe.potoken.JavascriptUtil.stringToU8
+import com.mediasaver.app.engine.extractors.newpipe.potoken.JavascriptUtil.u8ToBase64
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope

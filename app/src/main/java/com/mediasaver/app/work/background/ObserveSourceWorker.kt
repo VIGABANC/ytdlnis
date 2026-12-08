@@ -28,7 +28,7 @@ import com.mediasaver.app.util.Extensions.hasReachedEnd
 import com.mediasaver.app.util.FileUtil
 import com.mediasaver.app.util.NotificationUtil
 import com.mediasaver.app.util.ObserveAlarmScheduler
-import com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil
+import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 import com.mediasaver.app.work.YTDLPCoroutineWorker
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -104,7 +104,7 @@ class ObserveSourceWorker(
                 val hasHistory = history.isNotEmpty()
                 val hasExistingFile = history.any { h -> h.downloadPath.any { path -> FileUtil.exists(path) }}
 
-                // First-run "only new uploads" — ONLY if truly new (no history exists)
+                // First-run "only new uploads" â€” ONLY if truly new (no history exists)
                 if (item.getOnlyNewUploads && item.runCount == 0 && !hasHistory) {
                     item.ignoredLinks.add(result.url)
                     continue

@@ -1,4 +1,4 @@
-package com.mediasaver.app.util.extractors.ytdlp
+package com.mediasaver.app.engine.extractors.ytdlp
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -176,7 +176,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             headers?.forEach { (name, value) ->
                 when {
                     name.equals("Cookie", ignoreCase = true) -> {
-                        // Skip Cookie header — handled via --cookies file above
+                        // Skip Cookie header â€” handled via --cookies file above
                         tempCookiesFile?.let { request.addOption("--cookies", it.absolutePath) }
                     }
                     name == "X-Page-Url" -> {
@@ -1241,7 +1241,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 }
 
                 if (sections.size > 1){
-                    filenameTemplate = "%(autonumber)d. $filenameTemplate [%(section_start>%H∶%M∶%S)s]"
+                    filenameTemplate = "%(autonumber)d. $filenameTemplate [%(section_start>%Hâˆ¶%Mâˆ¶%S)s]"
                     if (downloadItem.mergeCuts) {
                         request.addOption("--use-postprocessor", "SectionMerge:when=post_process;count=${sections.size}")
                     }

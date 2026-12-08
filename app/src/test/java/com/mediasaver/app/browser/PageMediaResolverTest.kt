@@ -351,7 +351,7 @@ class PageMediaResolverTest {
 
             var threwException = false
             try {
-                com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil.getFromYTDL(
+                com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil.getFromYTDL(
                     query,
                     headers,
                     tempDir

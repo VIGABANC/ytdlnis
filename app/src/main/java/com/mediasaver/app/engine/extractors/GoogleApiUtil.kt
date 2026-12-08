@@ -1,4 +1,4 @@
-package com.mediasaver.app.util.extractors
+package com.mediasaver.app.engine.extractors
 
 object GoogleApiUtil {
     fun getSearchSuggestions(query: String): ArrayList<String> {

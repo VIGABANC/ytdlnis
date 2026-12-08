@@ -20,10 +20,10 @@ import com.mediasaver.app.util.Extensions.isYoutubeURL
 import com.mediasaver.app.util.Extensions.isYoutubeWatchVideosURL
 import com.mediasaver.app.util.Extensions.needsDataUpdating
 import com.mediasaver.app.util.FileUtil
-import com.mediasaver.app.util.extractors.GoogleApiUtil
-import com.mediasaver.app.util.extractors.YoutubeApiUtil
-import com.mediasaver.app.util.extractors.newpipe.NewPipeUtil
-import com.mediasaver.app.util.extractors.ytdlp.YTDLPUtil
+import com.mediasaver.app.engine.extractors.GoogleApiUtil
+import com.mediasaver.app.engine.extractors.YoutubeApiUtil
+import com.mediasaver.app.engine.extractors.newpipe.NewPipeUtil
+import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow

@@ -30,7 +30,7 @@ import com.mediasaver.app.database.models.CookieItem
 import com.mediasaver.app.database.viewmodel.CookieViewModel
 import com.mediasaver.app.ui.BaseActivity
 import com.mediasaver.app.util.UiUtil
-import com.mediasaver.app.util.extractors.newpipe.potoken.NewPipePoTokenGenerator
+import com.mediasaver.app.engine.extractors.newpipe.potoken.NewPipePoTokenGenerator
 import com.google.accompanist.web.AccompanistWebChromeClient
 import com.google.accompanist.web.AccompanistWebViewClient
 import com.google.accompanist.web.rememberWebViewState
