@@ -79,6 +79,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 |---|---|---|---|---|---|---|
 | B8 | Bind download subprocess observation to worker cancellation (`BE-01`) | M | Medium | `work/DownloadWorker.kt`, worker tests | DS-03, DS-04, DS-07 | Revert worker-scoping change |
 | B9 | Verify package integrity and update failure handling (`BE-05`) | M | Medium | `core/RuntimeManager.kt`, `core/packages/PackageBase.kt`, update tests | DS-02, DS-05 | Restore prior package version and installer path |
+| B10 | Establish private-mode isolation on WebViews without `MULTI_PROFILE` (`BE-12`) | M | Medium | `browser/engine/WebViewEngineImpl.kt`, browser isolation tests | DS-01 with private/normal cookie separation | Disable private-mode entry on unsupported WebViews if isolation cannot be verified |
 
 ### C. Medium — UX gaps and inconsistencies
 
@@ -91,6 +92,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 | ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
 |---|---|---|---|---|---|---|
 | D4 | Align privacy identity and permission explanation with code (`BE-10`) | S | Low | `SECURITY.md`, fastlane metadata | DS-01 privacy review | Restore previous copy if legally required |
+| D5 | Warn that JSON backups may include cookies (`BE-11`) | S | Low | `util/BackupSettingsUtil.kt`, backup UI strings, privacy text | DS-01 export/restore with cookie section | Revert warning copy while retaining the backup format |
 
 ### E. Upgrade — candidate improvements
 
