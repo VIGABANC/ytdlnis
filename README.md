@@ -83,7 +83,7 @@ The [manifest](app/src/main/AndroidManifest.xml) does not declare `ACTION_OPEN_D
 
 ## Known problems
 
-Device scenarios are unverified. Queue blocking calls, detached coroutines and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
+Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png). Queue blocking calls, detached coroutines and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
 
 ## Roadmap
 
