@@ -88,6 +88,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 | C7 | Validate empty/error feedback and overlays before changing UI (`UI-01`–`UI-06`) | M | Low | `ui/home/`, `ui/downloads/`, `browser/ui/`, layouts | DS-01, DS-02 and four-state capture matrix | Revert only screens that regress |
 | C8 | Localize the browser start-page search prompt (`UI-11`) | S | Low | `app/src/main/assets/browser_start_page.html`, browser start-page loader, strings | DS-01 in French and Arabic | Restore original start-page asset and loader |
 | C9 | Correct browser dark address-bar text/background contrast (`UI-12`) | S | Low | `browser/ui/BrowserFragment.kt`, browser toolbar layout/theme | DS-01 in dark mode with measured contrast | Restore prior color attributes |
+| C10 | Refresh status-bar icon appearance after theme changes (`UI-14`) | S | Low | `MainActivity.kt`, theme resources, other activities if affected | DS-01, switch dark to light while Settings is open and confirm visible icons | Restore previous system-bar handling |
 
 ### D. Low — polish
 

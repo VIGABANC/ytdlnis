@@ -31,7 +31,7 @@ The [main graph](app/src/main/res/navigation/nav_graph.xml), [settings graph](ap
 - Download dialogs: single/multiple configuration, trim, existing-item warning, playlist selection and source observation.
 - Welcome: separate [activity](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt).
 
-These are code-defined destinations. Current API 34 emulator captures include [Home light](docs/readme/ui/home-light-emulator.png), [dark](docs/readme/ui/home-dark-emulator.png), [font 1.3](docs/readme/ui/home-font13-emulator.png) and [French](docs/readme/ui/home-fr-emulator.png); see [UI findings](docs/readme/UI_FINDINGS.md) for incomplete coverage. A physical phone was not available.
+These are code-defined destinations. Current API 34 emulator captures include [Home light](docs/readme/ui/home-light-emulator.png), [dark](docs/readme/ui/home-dark-emulator.png), [font 1.3](docs/readme/ui/home-font13-emulator.png) and [French](docs/readme/ui/home-fr-emulator.png), plus the [Settings state set](docs/readme/ui/settings-light-emulator.png); see [UI findings](docs/readme/UI_FINDINGS.md) for incomplete coverage. A physical phone was not available.
 
 ## Supported sources
 
@@ -80,7 +80,7 @@ The [manifest](app/src/main/AndroidManifest.xml) also declares `READ_MEDIA_VIDEO
 
 ## Known problems
 
-Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png). Queue blocking calls, detached coroutines and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
+Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png) and a [status-bar contrast issue after a theme switch](docs/readme/ui/settings-theme-switch-emulator.png). Queue blocking calls, detached coroutines and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
 
 ## Roadmap
 
