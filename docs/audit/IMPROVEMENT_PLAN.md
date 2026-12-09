@@ -86,6 +86,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 | ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
 |---|---|---|---|---|---|---|
 | C7 | Validate empty/error feedback and overlays before changing UI (`UI-01`–`UI-06`) | M | Low | `ui/home/`, `ui/downloads/`, `browser/ui/`, layouts | DS-01, DS-02 and four-state capture matrix | Revert only screens that regress |
+| C8 | Localize the browser start-page search prompt (`UI-11`) | S | Low | `app/src/main/assets/browser_start_page.html`, browser start-page loader, strings | DS-01 in French and Arabic | Restore original start-page asset and loader |
 
 ### D. Low — polish
 

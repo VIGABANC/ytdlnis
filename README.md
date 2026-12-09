@@ -4,7 +4,7 @@ MediaSaver is an Android audio and video downloader using [yt-dlp and NewPipe](a
 
 ## Features
 
-Status reflects evidence in this checkout; none is verified on a device in this run.
+Status reflects feature evidence in this checkout; emulator installation and screen captures do not verify a download end to end.
 
 | Feature | Status | Evidence |
 |---|---|---|
@@ -31,7 +31,7 @@ The [main graph](app/src/main/res/navigation/nav_graph.xml), [settings graph](ap
 - Download dialogs: single/multiple configuration, trim, existing-item warning, playlist selection and source observation.
 - Welcome: separate [activity](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt).
 
-These are code-defined destinations, not verified visible screens. Fresh device screenshots could not be taken; see [UI findings](docs/readme/UI_FINDINGS.md).
+These are code-defined destinations. Current API 34 emulator captures include [Home light](docs/readme/ui/home-light-emulator.png), [dark](docs/readme/ui/home-dark-emulator.png), [font 1.3](docs/readme/ui/home-font13-emulator.png) and [French](docs/readme/ui/home-fr-emulator.png); see [UI findings](docs/readme/UI_FINDINGS.md) for incomplete coverage. A physical phone was not available.
 
 ## Supported sources
 
@@ -43,7 +43,7 @@ The [bundled extractor list](app/src/main/assets/ytdlp_extractors.json) and [tes
 
 ## Build, install, test and lint
 
-The checked Gradle task inventory, build, test and lint commands are in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md). Installation needs a connected device, which was absent during this run; no successful install is claimed.
+The checked Gradle task inventory, build, test, lint and emulator install/launch commands are in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md). Physical-phone validation remains pending.
 
 ## Architecture
 
