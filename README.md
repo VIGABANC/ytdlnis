@@ -80,7 +80,7 @@ The [manifest](app/src/main/AndroidManifest.xml) also declares `READ_MEDIA_VIDEO
 
 ## Known problems
 
-Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png), a [status-bar contrast issue after a theme switch](docs/readme/ui/settings-theme-switch-emulator.png), and a [dark empty-queue contrast issue](docs/readme/ui/queue-dark-emulator.png). Queue blocking calls, detached coroutines, subprocess cancellation and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
+Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png), a [status-bar contrast issue after a theme switch](docs/readme/ui/settings-theme-switch-emulator.png), a [dark empty-queue contrast issue](docs/readme/ui/queue-dark-emulator.png), and a [Cookies toolbar overlap at font scale 1.3](docs/readme/ui/cookies-font13-emulator.png). Queue blocking calls, detached coroutines, subprocess cancellation and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
 
 ## Roadmap
 

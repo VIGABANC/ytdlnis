@@ -92,6 +92,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 | C10 | Refresh status-bar icon appearance after theme changes (`UI-14`) | S | Low | `MainActivity.kt`, theme resources, other activities if affected | DS-01, switch dark to light while Settings is open and confirm visible icons | Restore previous system-bar handling |
 | C11 | Localize the terminal welcome instructions (`UI-15`) | S | Low | `ui/more/terminal/MkSession.kt`, strings | DS-01, open a fresh terminal in French and Arabic | Restore previous banner text |
 | C12 | Repair shared dark empty-state colors (`UI-16`) | S | Low | `res/layout/no_results.xml`, `res/drawable/ic_no_results.xml`, themes | DS-01, open an empty queue in light, dark, 1.3 and French/Arabic states | Restore previous empty-state attributes |
+| C13 | Fix Cookies toolbar in large-font mode (`UI-17`) | S | Medium | `res/layout/fragment_cookies.xml`, inset handling | DS-01, open Cookies at font scale 1.3 and confirm title and back icon stay within the toolbar | Restore prior toolbar sizing and inset behavior |
 
 ### D. Low — polish
 
