@@ -79,7 +79,7 @@ The [manifest](app/src/main/AndroidManifest.xml) does not declare `ACTION_OPEN_D
 
 ## Privacy and storage
 
-[Room](app/src/main/java/com/mediasaver/app/database/DBManager.kt) uses `MediaSaverDatabase` version 30. [Default preferences](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) store paths; [backup code](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) serializes preferences and selected records as JSON. [DocumentFile](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles SAF URIs. [SECURITY.md](SECURITY.md) still names YTDLnis; see [backend findings](docs/readme/BACKEND_FINDINGS.md).
+[Room](app/src/main/java/com/mediasaver/app/database/DBManager.kt) uses `MediaSaverDatabase` version 30. [Default preferences](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) store paths; [backup code](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) serializes preferences and selected records as JSON, including an optional cookies section. Treat exported backups as sensitive. [DocumentFile](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles SAF URIs. [SECURITY.md](SECURITY.md) still names YTDLnis; see [backend findings](docs/readme/BACKEND_FINDINGS.md).
 
 ## Known problems
 
