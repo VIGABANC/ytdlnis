@@ -59,3 +59,41 @@
 |---|---|---|---|---|---|---|
 | **E1** | **Accessibility fixes** (`UI-06`) | S | Low | `fragment_more.xml`, `no_results.xml`, `layout_*_snackbar.xml`, `active_download_card.xml`, `download_card.xml`, `FloatingDownloadBubble.kt` | Add `contentDescription` / `importantForAccessibility`, ensure `>= 48dp` touch targets, announce bubble count/state in TalkBack. | Revert commit. |
 | **E2** | **Design system tokens & edge-to-edge** (`UI-08`) | M | Low | `values/dimens.xml`, `values/colors.xml`, `values/themes.xml`, `FloatingDownloadBubble.kt` | Define spacing/radius tokens, replace hardcoded `#E53935` with theme attr, plan Android 15 edge-to-edge opt-in. | Revert commit. |
+
+---
+
+## Documentation audit additions (pending device evidence)
+
+These IDs supplement the older plan. `DS-01` through `DS-07` are defined in [backend findings](../readme/BACKEND_FINDINGS.md); UI captures are specified in [UI findings](../readme/UI_FINDINGS.md). Items based only on missing device evidence remain proposals, not confirmed app defects.
+
+### A. Critical — broken or unsafe
+
+| ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
+|---|---|---|---|---|---|---|
+| A8 | Prove upgrade preserves the old database before release (`BE-04`) | M | Medium | `database/DBManager.kt`, migration tests | DS-04 plus upgrade fixture | Restore prior database-open path and test fixture |
+
+### B. High — broken features
+
+| ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
+|---|---|---|---|---|---|---|
+| B8 | Bind download subprocess observation to worker cancellation (`BE-01`) | M | Medium | `work/DownloadWorker.kt`, worker tests | DS-03, DS-04, DS-07 | Revert worker-scoping change |
+| B9 | Verify package integrity and update failure handling (`BE-05`) | M | Medium | `core/RuntimeManager.kt`, `core/packages/PackageBase.kt`, update tests | DS-02, DS-05 | Restore prior package version and installer path |
+
+### C. Medium — UX gaps and inconsistencies
+
+| ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
+|---|---|---|---|---|---|---|
+| C7 | Validate empty/error feedback and overlays before changing UI (`UI-01`–`UI-06`) | M | Low | `ui/home/`, `ui/downloads/`, `browser/ui/`, layouts | DS-01, DS-02 and four-state capture matrix | Revert only screens that regress |
+
+### D. Low — polish
+
+| ID | Item | Effort | Risk | Files touched | Proof scenario | Rollback |
+|---|---|---|---|---|---|---|
+| D4 | Align privacy identity and permission explanation with code (`BE-10`) | S | Low | `SECURITY.md`, fastlane metadata | DS-01 privacy review | Restore previous copy if legally required |
+
+### E. Upgrade — candidate improvements
+
+| ID | Candidate and decision | Cost | Risk | Files touched | Proof scenario | Rollback |
+|---|---|---|---|---|---|---|
+| E3 | Evaluate predictive back and edge-to-edge after current-device observation; defer until evidence (`UI-07`) | M | Insets and back-stack regressions | `app/src/main/java/com/mediasaver/app/MainActivity.kt`, themes, fragments | DS-01 plus four-state capture matrix | Revert window/back integration |
+| E4 | Evaluate dynamic color only if it improves contrast across themes; defer until measured (`UI-07`) | S | Theme inconsistency | `res/values/themes.xml`, theme helper | DS-01 plus contrast capture | Restore fixed palette |
