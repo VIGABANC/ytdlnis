@@ -13,6 +13,7 @@ npx skills use "https://github.com/github/awesome-copilot" --skill "create-readm
 
 ## Status: `BLOCKED-SKILL`
 The `npx skills use` invocation stalled while running `git clone --depth 1 -- https://github.com/github/awesome-copilot.git` because `github.com` is unreachable in this environment.
+The redirected `npx` output file remained empty (0 bytes); no skill instructions or supporting-files directory were produced. The error text below comes from the direct connectivity diagnostic, not from the empty `npx` output.
 
 Diagnostic verification (`git ls-remote https://github.com/github/awesome-copilot.git HEAD`):
 ```text
@@ -23,4 +24,4 @@ fatal: unable to access 'https://github.com/github/awesome-copilot.git/': Could 
 None — the skill file could not be fetched or read due to `BLOCKED-SKILL`.
 
 ## Fallback Decision (Step 1.6)
-Per Step 1.6, `README.md` will be written directly from the template in Step 3, and this `BLOCKED-SKILL` fallback choice will be noted in `README.md` process notes.
+Per Step 1.6, `README.md` was written directly from the template in Step 3, and this `BLOCKED-SKILL` fallback choice is noted in its process notes.

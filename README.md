@@ -1,102 +1,77 @@
 # MediaSaver
 
-MediaSaver (`com.mediasaver.app`) is an Android video and audio downloader (fork of YTDLnis) built around **yt-dlp**, **NewPipeExtractor**, **FFmpeg**, and an integrated **WebView** browser with media/manifest sniffing and ad/popup blocking.
+MediaSaver is an Android audio and video downloader using [yt-dlp and NewPipe](app/build.gradle), with an [in-app browser](app/src/main/res/navigation/nav_graph.xml).
 
----
+## Features
 
-## Features & Supported Sources
+Status reflects evidence in this checkout; none is verified on a device in this run.
 
-- **Home & Search Extraction** ([`ResultRepository.kt`](app/src/main/java/com/mediasaver/app/database/repository/ResultRepository.kt), [`YTDLPUtil.kt`](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt)): Resolves single videos, playlists, and search queries using yt-dlp extractors and NewPipe services (see [`AllSitesSupportCorpusTest.kt`](app/src/test/java/com/mediasaver/app/browser/AllSitesSupportCorpusTest.kt) for the extractor corpus).
-- **In-App Browser & Sniffer** ([`BrowserFragment.kt`](app/src/main/java/com/mediasaver/app/browser/ui/BrowserFragment.kt), [`WebViewEngineImpl.kt`](app/src/main/java/com/mediasaver/app/browser/engine/WebViewEngineImpl.kt)):
-  - DOM `<video>`/`<audio>`, OpenGraph, JSON-LD, `flashvars_*`/`playerConfig` ([`PlayerConfigParser.kt`](app/src/main/java/com/mediasaver/app/browser/detection/PlayerConfigParser.kt)), and HLS/DASH manifest parsing ([`ManifestParser.kt`](app/src/main/java/com/mediasaver/app/browser/detection/ManifestParser.kt)).
-  - Floating download bubble ([`FloatingDownloadBubble.kt`](app/src/main/java/com/mediasaver/app/browser/ui/FloatingDownloadBubble.kt)) with `IDLE`, `RESOLVING`, `MEDIA_DETECTED`, and `DRAG_HOVER` states.
-  - Ad, tracker, popup, and fake-download blocking ([`AdvertisingBlocklist.kt`](app/src/main/java/com/mediasaver/app/browser/detection/AdvertisingBlocklist.kt), [`BrowserBlockingPolicy.kt`](app/src/main/java/com/mediasaver/app/browser/detection/BrowserBlockingPolicy.kt)).
-  - Incognito tabs via `WebViewCompat.setProfile` ([`IncognitoProfileUtil.kt`](app/src/main/java/com/mediasaver/app/browser/engine/IncognitoProfileUtil.kt)).
-- **Background Downloads & Terminal** ([`DownloadWorker.kt`](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt), [`TerminalSessionService.kt`](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt)): WorkManager download queue, scheduled downloads, custom yt-dlp commands, and an interactive terminal.
+| Feature | Status | Evidence |
+|---|---|---|
+| URL and search extraction | Code only | [Home](app/src/main/java/com/mediasaver/app/ui/home/HomeFragment.kt), [extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) |
+| Browser detection, blocking and private mode | Unit tested | [Browser](app/src/main/java/com/mediasaver/app/browser/ui/BrowserFragment.kt), [tests](app/src/test/java/com/mediasaver/app/browser/) |
+| Download queue and scheduling | Code only | [Worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt), [scheduler](app/src/main/java/com/mediasaver/app/util/AlarmScheduler.kt) |
+| History, preferences and backup | Code only | [Database](app/src/main/java/com/mediasaver/app/database/DBManager.kt), [backup](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) |
+| Terminal and runtime packages | Code only | [Service](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt), [runtime](app/src/main/java/com/mediasaver/app/core/RuntimeManager.kt) |
 
----
+## Screens
+
+The [navigation graphs](app/src/main/res/navigation/) define Home, Browser, History, More, queue, logs, cookies, command templates, settings and terminal destinations. [Welcome](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt) is a separate activity. Device screenshots could not be taken; see [UI findings](docs/readme/UI_FINDINGS.md).
+
+## Supported sources
+
+The [bundled extractor list](app/src/main/assets/ytdlp_extractors.json) and [test corpus](app/src/test/resources/ytdlp_test_corpus.json) provide source data. Regenerate a report from those files after extractor updates; corpus entries are test inputs, not a guarantee that a live site works. See [source audit](docs/fix/browser-all-sites.md).
 
 ## Requirements
 
-- **minSdk**: `24` (`app/build.gradle`)
-- **targetSdk / compileSdk**: `36` (`app/build.gradle`)
-- **JDK**: `17` (`sourceCompatibility` / `targetCompatibility` / `jvmTarget = '17'`)
-- **Gradle**: `8.13` (`gradle/wrapper/gradle-wrapper.properties`)
-- **Package / applicationId**: `com.mediasaver.app`
+[Build settings](app/build.gradle) specify API 24 minimum, API 36 target/compile, Java/Kotlin 17, version 1.0.0 and `github`, `foss`, `izzy` flavors. The [wrapper](gradle/wrapper/gradle-wrapper.properties) uses Gradle 8.13. Building requires Java 17 and an Android SDK.
 
----
+## Build, install, test and lint
 
-## Build, Test, Lint, and Install Commands
+The checked Gradle task inventory, build, test and lint commands are in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md). Installation needs a connected device, which was absent during this run; no successful install is claimed.
 
-```bash
-# Compile Kotlin
-./gradlew :app:compileGithubDebugKotlin --no-daemon
+## Architecture
 
-# Run JVM unit tests (5,440 tests across 22 suites)
-./gradlew :app:testGithubDebugUnitTest --no-daemon
+[Home](app/src/main/java/com/mediasaver/app/ui/home/HomeFragment.kt) accepts input; the [result repository](app/src/main/java/com/mediasaver/app/database/repository/ResultRepository.kt) and [extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) resolve it; the [Room database](app/src/main/java/com/mediasaver/app/database/DBManager.kt) holds queue state; [DownloadWorker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt) runs the download; [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles output paths. This is a code trace, not a device-verified end-to-end path.
 
-# Run Android lint
-./gradlew :app:lintGithubRelease --no-daemon
+## Project structure
 
-# Build debug / release APKs (flavors: github, foss, izzy)
-./gradlew :app:assembleGithubDebug --no-daemon
-./gradlew :app:assembleGithubRelease --no-daemon
+The current [source tree](app/src/main/java/com/mediasaver/app/) contains `browser/` (WebView), `core/` (runtimes), `database/` (Room), `engine/` (extractors), `receiver/` (system actions), `services/` (long-running work), `ui/` (screens), `util/` (helpers), and `work/` (workers). See [resources](app/src/main/res/) and [tests](app/src/test/).
 
-# Install on a connected device
-adb install -r app/build/outputs/apk/github/debug/MediaSaver-*-github-debug.apk
-```
+## Permissions
 
----
+The [manifest](app/src/main/AndroidManifest.xml) declares the following groups; the code references below establish intended use, while device behavior remains unverified.
 
-## Project Structure
+| Permission | Intended use | Evidence |
+|---|---|---|
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Fetch and connectivity | [Extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) |
+| Storage and media read, `MANAGE_EXTERNAL_STORAGE` | Access files and output | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
+| `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS` | Download alerts | [NotificationUtil](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) |
+| Foreground service permissions | Downloads and terminal | [Worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt), [service](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt) |
+| `SCHEDULE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Scheduled work | [AlarmScheduler](app/src/main/java/com/mediasaver/app/util/AlarmScheduler.kt) |
 
-See [`docs/organise/ARCHITECTURE.md`](docs/organise/ARCHITECTURE.md) for layer rules and dependency boundaries:
+The manifest also has an `ACTION_OPEN_DOCUMENT` permission-shaped entry; its need is unverified and [planned for review](docs/audit/IMPROVEMENT_PLAN.md).
 
-```
-app/src/main/java/com/mediasaver/app/
-├── browser/      # WebView engine, media/link/config/manifest detection, ad blocking, resolver, browser UI
-├── core/         # Process execution (RuntimeManager), bundled binary wrappers (FFmpeg, Python, Deno, NodeJS, Aria2c)
-├── database/     # Room v30 database (DBManager, DAOs, migrations, repositories, ViewModels)
-├── engine/       # yt-dlp, NewPipe, and PO-token extractors (engine/extractors/)
-├── receiver/     # Share intents, download notification actions, alarm receivers
-├── services/     # TerminalSessionService, BgUtilsPoTokenGeneratorService
-├── ui/           # Home, Downloads, DownloadCard sheets, More/Settings, Welcome
-├── util/         # FileUtil, FormatUtil, NotificationUtil, ThemeUtil, LocaleUtil, UiUtil
-└── work/         # WorkManager workers (DownloadWorker, MoveCacheFilesWorker, background/)
-```
+## Privacy and storage
 
----
+[Room](app/src/main/java/com/mediasaver/app/database/DBManager.kt) uses `MediaSaverDatabase` version 30. [Default preferences](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) store paths; [backup code](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) serializes preferences and selected records as JSON. [DocumentFile](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles SAF URIs. [SECURITY.md](SECURITY.md) still names YTDLnis; see [backend findings](docs/readme/BACKEND_FINDINGS.md).
 
-## Permissions (`app/src/main/AndroidManifest.xml`)
+## Known problems
 
-| Permission | Purpose |
-|---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Fetch video metadata, streams, and browser pages |
-| `WRITE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`), `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `MANAGE_EXTERNAL_STORAGE` | Save and manage downloaded media files across Android versions |
-| `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS` | Download progress, completion, and error notifications |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_SPECIAL_USE` | Run active downloads and terminal sessions in the background |
-| `SCHEDULE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Execute scheduled downloads reliably |
+Device scenarios are unverified. Queue blocking calls, detached coroutines and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
 
----
+## Roadmap
 
-## Privacy & Storage
+See the [improvement plan](docs/audit/IMPROVEMENT_PLAN.md).
 
-- **Local Room DB** (`MediaSaverDatabase`, v30) and **Browser DB** (`browser/data/`): stores download queue, history, templates, cookies (`cookies` table), and non-incognito browser history/bookmarks.
-- **Temporary cookies**: WebView cookies for exact-host matches (`DECISIONS.md` Item 13) are written to a temporary Netscape file in `context.cacheDir` during yt-dlp execution and deleted in a `finally` block ([`YTDLPUtil.kt`](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt)).
-- **Thumbnails & Lock Screen**: [`FileUtil.ensureNoMediaInDirectory`](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) creates `.nomedia` markers to exclude cache directories from gallery indexing; [`NotificationUtil`](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) uses `VISIBILITY_PRIVATE` with a generic `"Video download"` public title on the lock screen.
+## Contributing
 
----
+Use the [issue templates](.github/ISSUE_TEMPLATE/) with reproduction steps and non-sensitive logs. Consult the [evidence](docs/readme/BUILD_EVIDENCE.md) and findings first.
 
-## Known Limitations
+## Credits and license
 
-- **Exact-host cookie scoping** (`DECISIONS.md` Item 13 — `BLOCKED`): Cookies from a page host are not forwarded to third-party CDN hosts.
-- **Direct-file HEAD size probes** (`DECISIONS.md` Item 14 — `BLOCKED`): File sizes come from extractors only.
-- **Signing secret rotation** (`docs/organise/FEATURE_DECISIONS.md`): `keystore.properties` appeared in earlier git history (now untracked and ignored) and must be rotated.
-- **On-device verification** (`docs/audit/VERIFICATION.md`): `S01–S20` phone/emulator runs are `BLOCKED` in this environment (`adb devices` has no attached device/emulator).
+Derived from [YTDLnis](reference/ytdlnis/). The repository [LICENSE](LICENSE) is GNU General Public License version 3.
 
----
+## Process notes
 
-## Credits & License
-
-Forked from **YTDLnis** ([`reference/ytdlnis`](reference/ytdlnis)).  
-Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [`LICENSE`](LICENSE).
+The requested `create-readme` skill could not be fetched. [SKILL_STEPS.md](docs/readme/SKILL_STEPS.md) records `BLOCKED-SKILL` and the requested fallback.
