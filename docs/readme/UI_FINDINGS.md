@@ -36,6 +36,12 @@ No physical-phone run was available. Current API 34 emulator captures are cited 
 | Terminal and runtime packages | UI-05, UI-15 |
 | Cross-screen platform behavior | UI-06, UI-07, UI-08, UI-09, UI-10 |
 
+## Accessibility and platform check record
+
+- API 34 UIAutomator output for Logs exposed a `Back` content description and text labels for the bottom navigation; the log card itself is a focusable, clickable row. This is evidence of basic semantics only, not a TalkBack pass.
+- The same dump measured the back target at 147×147 px and the log card at 1,069×172 px on the emulator. Other targets, 48dp equivalence across densities, focus order, and contrast ratios remain unmeasured.
+- TalkBack was not enabled in the available run, Arabic RTL was not captured, and API 36 edge-to-edge, predictive-back, dynamic-colour transition, and notification-promotion behavior remain `UNVERIFIED` under UI-06–UI-10.
+
 Android platform references: [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16) explain the disabled edge-to-edge opt-out and default predictive-back behavior for API 36 targets; [Views edge-to-edge guidance](https://developer.android.com/develop/ui/views/layout/edge-to-edge) describes inset handling; [notification permission guidance](https://developer.android.com/develop/ui/compose/notifications/notification-permission) and [live update guidance](https://developer.android.com/develop/ui/compose/notifications/live-update) define the relevant checks. These sources describe platform requirements, not observed app behavior.
 
 ## Capture matrix
