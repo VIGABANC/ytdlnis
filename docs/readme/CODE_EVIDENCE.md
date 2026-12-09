@@ -25,3 +25,7 @@ Local JVM tests reside under [app/src/test](../../app/src/test/); [corpus fixtur
 ## Privacy and metadata mismatches
 
 `SECURITY.md:13-21,27` names YTDLnis and says only media access is required; the [manifest](../../app/src/main/AndroidManifest.xml) declares network, notifications, alarms, foreground-service and battery permissions as well. [Store metadata](../../fastlane/metadata/android/en-US/full_description.txt) mentions cookies and backup. [BackupSettingsUtil:74,210-221](../../app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) confirms cookies can appear in backup JSON. Actual user grants and data transfer remain unverified on device.
+
+## Permission use audit
+
+`rg -n 'READ_MEDIA_VIDEO|READ_MEDIA_AUDIO|READ_MEDIA_VISUAL_USER_SELECTED' app/src/main` found these names only in the source manifest. No explicit request or check for those permissions was found in app source; the README omits them from its table of permissions with code uses. This search does not establish whether the `MediaStore` queries in `FileUtil.kt:54-80` depend on a platform grant at runtime. `ACCESS_NETWORK_STATE` is used by `DownloadRepository.kt:306` and `AdaptiveConcurrencyManager.kt:158-170`; `POST_PROMOTED_NOTIFICATIONS` is checked by `NotificationUtil.kt:48,529-565`; battery exemption intents appear in `WelcomePermissionsFragment.kt:278` and `GeneralSettingsModule.kt:310`.

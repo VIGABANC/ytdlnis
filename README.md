@@ -60,22 +60,19 @@ The [manifest](app/src/main/AndroidManifest.xml) declares the following groups; 
 | Permission | Intended use | Evidence |
 |---|---|---|
 | `INTERNET` | Fetch media and pages | [Extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) |
-| `ACCESS_NETWORK_STATE` | Network availability | [Manifest](app/src/main/AndroidManifest.xml); call-site audit pending |
+| `ACCESS_NETWORK_STATE` | Network type and metered state | [Concurrency manager](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/AdaptiveConcurrencyManager.kt), [repository](app/src/main/java/com/mediasaver/app/database/repository/DownloadRepository.kt) |
 | `WRITE_EXTERNAL_STORAGE` | Legacy direct storage | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt); current necessity pending |
 | `READ_EXTERNAL_STORAGE` (through API 32) | Read existing media | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
-| `READ_MEDIA_VIDEO` | Read video library | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
-| `READ_MEDIA_AUDIO` | Read audio library | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
-| `READ_MEDIA_VISUAL_USER_SELECTED` | Selected visual media | [Manifest](app/src/main/AndroidManifest.xml); call-site audit pending |
 | `MANAGE_EXTERNAL_STORAGE` | Broad file access | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt); necessity pending |
 | `POST_NOTIFICATIONS` | Download alerts | [NotificationUtil](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) |
-| `POST_PROMOTED_NOTIFICATIONS` | Promoted alerts | [Manifest](app/src/main/AndroidManifest.xml); use pending verification |
+| `POST_PROMOTED_NOTIFICATIONS` | Promoted download alerts on API 36 | [NotificationUtil](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) |
 | `FOREGROUND_SERVICE` | Long-running work | [Worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt) |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Active download service type | [Manifest](app/src/main/AndroidManifest.xml), [worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt) |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Terminal service type | [Manifest](app/src/main/AndroidManifest.xml), [service](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt) |
 | `SCHEDULE_EXACT_ALARM` | Timed downloads | [AlarmScheduler](app/src/main/java/com/mediasaver/app/util/AlarmScheduler.kt) |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Battery exemption request | [Manifest](app/src/main/AndroidManifest.xml); necessity pending |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Battery exemption request from settings or welcome | [Welcome](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomePermissionsFragment.kt), [settings](app/src/main/java/com/mediasaver/app/ui/more/settings/general/GeneralSettingsModule.kt) |
 
-The [manifest](app/src/main/AndroidManifest.xml) does not declare `ACTION_OPEN_DOCUMENT` as a permission; the older [plan](docs/audit/IMPROVEMENT_PLAN.md) has a stale claim about it. Permissions without a verified call site remain candidates for removal after code and device review.
+The [manifest](app/src/main/AndroidManifest.xml) also declares `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` and `READ_MEDIA_VISUAL_USER_SELECTED`; a [source search](docs/readme/CODE_EVIDENCE.md) found no request or check for these permissions, so they are omitted from the use table. The manifest does not declare `ACTION_OPEN_DOCUMENT` as a permission; the older [plan](docs/audit/IMPROVEMENT_PLAN.md) has a stale claim about it. The remaining storage permissions need API-specific necessity checks.
 
 ## Privacy and storage
 
