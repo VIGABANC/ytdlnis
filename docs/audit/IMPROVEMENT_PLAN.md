@@ -65,6 +65,7 @@
 ## Documentation audit additions (pending device evidence)
 
 These IDs supplement the older plan. `DS-01` through `DS-07` are defined in [backend findings](../readme/BACKEND_FINDINGS.md); UI captures are specified in [UI findings](../readme/UI_FINDINGS.md). Items based only on missing device evidence remain proposals, not confirmed app defects.
+Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **not** contain an `ACTION_OPEN_DOCUMENT` `<uses-permission>` declaration. Recheck the other A5 claims independently before acting on them.
 
 ### A. Critical — broken or unsafe
 

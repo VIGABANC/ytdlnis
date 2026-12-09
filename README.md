@@ -16,7 +16,22 @@ Status reflects evidence in this checkout; none is verified on a device in this 
 
 ## Screens
 
-The [navigation graphs](app/src/main/res/navigation/) define Home, Browser, History, More, queue, logs, cookies, command templates, settings and terminal destinations. [Welcome](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt) is a separate activity. Device screenshots could not be taken; see [UI findings](docs/readme/UI_FINDINGS.md).
+The [main graph](app/src/main/res/navigation/nav_graph.xml), [settings graph](app/src/main/res/navigation/settings_nav.xml), [share graph](app/src/main/res/navigation/share_nav_graph.xml), and [terminal graph](app/src/main/res/navigation/terminal_graph.xml) define these destinations:
+
+- Home: URL/search entry and extracted results.
+- Browser: browsing and media detection.
+- History: prior downloads.
+- More: entry to secondary tools.
+- Download queue: active and scheduled items.
+- Download logs: list and individual log.
+- Cookies and command templates: saved browser and command data.
+- Observed sources: monitored source entries.
+- Settings: main, appearance, processing, folders, temporary files, downloads, updates, yt-dlp updates, app updates, packages, advanced options, YouTube client and PO-token generation.
+- Terminal: session list and session view.
+- Download dialogs: single/multiple configuration, trim, existing-item warning, playlist selection and source observation.
+- Welcome: separate [activity](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt).
+
+These are code-defined destinations, not verified visible screens. Fresh device screenshots could not be taken; see [UI findings](docs/readme/UI_FINDINGS.md).
 
 ## Supported sources
 
@@ -44,13 +59,23 @@ The [manifest](app/src/main/AndroidManifest.xml) declares the following groups; 
 
 | Permission | Intended use | Evidence |
 |---|---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Fetch and connectivity | [Extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) |
-| Storage and media read, `MANAGE_EXTERNAL_STORAGE` | Access files and output | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
-| `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS` | Download alerts | [NotificationUtil](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) |
-| Foreground service permissions | Downloads and terminal | [Worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt), [service](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt) |
-| `SCHEDULE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Scheduled work | [AlarmScheduler](app/src/main/java/com/mediasaver/app/util/AlarmScheduler.kt) |
+| `INTERNET` | Fetch media and pages | [Extractor](app/src/main/java/com/mediasaver/app/engine/extractors/ytdlp/YTDLPUtil.kt) |
+| `ACCESS_NETWORK_STATE` | Network availability | [Manifest](app/src/main/AndroidManifest.xml); call-site audit pending |
+| `WRITE_EXTERNAL_STORAGE` | Legacy direct storage | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt); current necessity pending |
+| `READ_EXTERNAL_STORAGE` (through API 32) | Read existing media | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
+| `READ_MEDIA_VIDEO` | Read video library | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
+| `READ_MEDIA_AUDIO` | Read audio library | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) |
+| `READ_MEDIA_VISUAL_USER_SELECTED` | Selected visual media | [Manifest](app/src/main/AndroidManifest.xml); call-site audit pending |
+| `MANAGE_EXTERNAL_STORAGE` | Broad file access | [FileUtil](app/src/main/java/com/mediasaver/app/util/FileUtil.kt); necessity pending |
+| `POST_NOTIFICATIONS` | Download alerts | [NotificationUtil](app/src/main/java/com/mediasaver/app/util/NotificationUtil.kt) |
+| `POST_PROMOTED_NOTIFICATIONS` | Promoted alerts | [Manifest](app/src/main/AndroidManifest.xml); use pending verification |
+| `FOREGROUND_SERVICE` | Long-running work | [Worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt) |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Active download service type | [Manifest](app/src/main/AndroidManifest.xml), [worker](app/src/main/java/com/mediasaver/app/work/DownloadWorker.kt) |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | Terminal service type | [Manifest](app/src/main/AndroidManifest.xml), [service](app/src/main/java/com/mediasaver/app/services/TerminalSessionService.kt) |
+| `SCHEDULE_EXACT_ALARM` | Timed downloads | [AlarmScheduler](app/src/main/java/com/mediasaver/app/util/AlarmScheduler.kt) |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Battery exemption request | [Manifest](app/src/main/AndroidManifest.xml); necessity pending |
 
-The manifest also has an `ACTION_OPEN_DOCUMENT` permission-shaped entry; its need is unverified and [planned for review](docs/audit/IMPROVEMENT_PLAN.md).
+The [manifest](app/src/main/AndroidManifest.xml) does not declare `ACTION_OPEN_DOCUMENT` as a permission; the older [plan](docs/audit/IMPROVEMENT_PLAN.md) has a stale claim about it. Permissions without a verified call site remain candidates for removal after code and device review.
 
 ## Privacy and storage
 
