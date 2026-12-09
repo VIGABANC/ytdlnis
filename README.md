@@ -39,7 +39,7 @@ The [bundled extractor list](app/src/main/assets/ytdlp_extractors.json) and [tes
 
 ## Requirements
 
-[Build settings](app/build.gradle) specify API 24 minimum, API 36 target/compile, Java/Kotlin 17, version 1.0.0 and `github`, `foss`, `izzy` flavors. The [wrapper](gradle/wrapper/gradle-wrapper.properties) uses Gradle 8.13. Building requires Java 17 and an Android SDK.
+[Build settings](app/build.gradle) specify API 24 minimum, API 36 target/compile, Java/Kotlin 17, version 1.0.0 and `github`, `foss`, `izzy` flavors. Default version code is 1000000 before ABI overrides. The [wrapper](gradle/wrapper/gradle-wrapper.properties) uses Gradle 8.13. Building requires Java 17 and an Android SDK; see the [code evidence inventory](docs/readme/CODE_EVIDENCE.md).
 
 ## Build, install, test and lint
 
@@ -91,7 +91,7 @@ See the [improvement plan](docs/audit/IMPROVEMENT_PLAN.md).
 
 ## Contributing
 
-Use the [issue templates](.github/ISSUE_TEMPLATE/) with reproduction steps and non-sensitive logs. Consult the [evidence](docs/readme/BUILD_EVIDENCE.md) and findings first.
+Use the [issue templates](.github/ISSUE_TEMPLATE/) with reproduction steps and non-sensitive logs. Consult the [build evidence](docs/readme/BUILD_EVIDENCE.md), [code inventory](docs/readme/CODE_EVIDENCE.md) and findings first.
 
 ## Credits and license
 
