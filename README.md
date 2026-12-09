@@ -48,8 +48,8 @@ The following repository-relative commands were run and their output was checked
 ```text
 node -v                                      # v26.12.1
 npx -v                                       # 11.20.0
-.\gradlew :app:tasks --no-daemon             # passed
-.\gradlew :app:assembleGithubDebug :app:testGithubDebugUnitTest :app:lintGithubDebug --no-daemon
+./gradlew :app:tasks --no-daemon              # passed
+./gradlew :app:assembleGithubDebug :app:testGithubDebugUnitTest :app:lintGithubDebug --no-daemon
                                              # BUILD SUCCESSFUL; 60 tasks
 python docs/readme/generate_supported_sources.py
                                              # 1,523 extractor keys generated
