@@ -23,12 +23,34 @@ The [main graph](app/src/main/res/navigation/nav_graph.xml), [settings graph](ap
 - History: prior downloads.
 - More: entry to secondary tools.
 - Download queue: active and scheduled items.
-- Download logs: list and individual log.
-- Cookies and command templates: saved browser and command data.
+- Download log list: download log entries.
+- Download log detail: one log record.
+- Cookies: saved browser cookies.
+- Command templates: saved command data.
 - Observed sources: monitored source entries.
-- Settings: main, appearance, processing, folders, temporary files, downloads, updates, yt-dlp updates, app updates, packages, advanced options, YouTube client and PO-token generation.
-- Terminal: session list and session view.
-- Download dialogs: single/multiple configuration, trim, existing-item warning, playlist selection and source observation.
+- Main settings: settings category entry point.
+- Appearance settings: theme and appearance preferences.
+- Processing settings: processing preferences.
+- Folder settings: download-folder preferences.
+- Temporary files: temporary-file management.
+- Download settings: download preferences.
+- Update settings: update category entry point.
+- yt-dlp update settings: yt-dlp update controls.
+- App update settings: app update controls.
+- Packages: runtime package management.
+- Advanced settings: advanced options.
+- YouTube player clients: saved YouTube clients.
+- Generate YouTube PO tokens: token-generation flow.
+- Terminal session list: terminal sessions.
+- Terminal session: interactive terminal.
+- Result details: extracted-result details dialog.
+- Download configuration: single-item download configuration.
+- Multiple-download configuration: multi-item download configuration.
+- Trim video: trim configuration dialog.
+- Configure download: download option configuration.
+- Observe-source configuration: source observation setup dialog.
+- Existing-download warning: duplicate destination warning.
+- Playlist selection: playlist item selection from share flow.
 - Welcome: separate [activity](app/src/main/java/com/mediasaver/app/ui/welcome/WelcomeActivity.kt).
 
 These are code-defined destinations. Current API 34 emulator captures include [Home light](docs/readme/ui/home-light-emulator.png), [dark](docs/readme/ui/home-dark-emulator.png), [font 1.3](docs/readme/ui/home-font13-emulator.png) and [French](docs/readme/ui/home-fr-emulator.png), plus the [Settings](docs/readme/ui/settings-light-emulator.png) and [Terminal](docs/readme/ui/terminal-light-emulator.png) state sets; see [UI findings](docs/readme/UI_FINDINGS.md) for incomplete coverage. A physical phone was not available.
