@@ -43,7 +43,22 @@ The [generated corpus index](docs/readme/SUPPORTED_SOURCES.md) lists 1,523 uniqu
 
 ## Build, install, test and lint
 
-The checked Gradle task inventory, build, test, lint and emulator install/launch commands are in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md). Physical-phone validation remains pending.
+The following repository-relative commands were run and their output was checked; the full record is in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md).
+
+```text
+node -v                                      # v26.12.1
+npx -v                                       # 11.20.0
+.\gradlew :app:tasks --no-daemon             # passed
+.\gradlew :app:assembleGithubDebug :app:testGithubDebugUnitTest :app:lintGithubDebug --no-daemon
+                                             # BUILD SUCCESSFUL; 60 tasks
+python docs/readme/generate_supported_sources.py
+                                             # 1,523 extractor keys generated
+adb install -r app/build/outputs/apk/github/debug/MediaSaver-1.0.0-x86_64-debug-github.apk
+                                             # Success on the API 34 emulator
+adb shell monkey -p com.mediasaver.app 1    # launch event sent
+```
+
+Physical-phone and API 36 validation remain pending.
 
 ## Architecture
 
