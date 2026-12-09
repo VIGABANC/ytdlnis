@@ -1,6 +1,6 @@
 # UI and UX findings
 
-No current phone run was available. Screenshot path `—` means no fresh capture exists; local historical images are not validation.
+No physical-phone run was available. Current API 34 emulator captures are cited where available; screenshot path `—` means no fresh capture exists, and local historical images are not validation.
 
 | ID | Severity | Feature / screen | File:line and evidence | Impact | Suggested fix | Status | Screenshot |
 |---|---|---|---|---|---|---|---|
