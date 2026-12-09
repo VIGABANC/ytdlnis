@@ -66,7 +66,39 @@ Physical-phone and API 36 validation remain pending.
 
 ## Project structure
 
-The current [source tree](app/src/main/java/com/mediasaver/app/) contains `browser/` (WebView), `core/` (runtimes), `database/` (Room), `engine/` (extractors), `receiver/` (system actions), `services/` (long-running work), `ui/` (screens), `util/` (helpers), and `work/` (workers). See [resources](app/src/main/res/) and [tests](app/src/test/).
+The following tree is derived from the current checkout; generated build/cache directories are omitted.
+
+```text
+.
+├── app/
+│   ├── src/main/java/com/mediasaver/app/
+│   │   ├── browser/       WebView, detection and private tabs
+│   │   ├── core/          runtime packages and subprocess execution
+│   │   ├── database/      Room database, repositories and view models
+│   │   ├── engine/        yt-dlp, NewPipe and network extractors
+│   │   ├── receiver/      alarms, shares and notification actions
+│   │   ├── services/      terminal and background services
+│   │   ├── ui/            activities, fragments, sheets and adapters
+│   │   ├── util/          storage, backup, theme and notification helpers
+│   │   └── work/          WorkManager workers
+│   ├── src/main/res/      layouts, navigation, strings and themes
+│   ├── src/test/          JVM tests and extractor corpus
+│   └── build.gradle       Android variants and dependencies
+├── demo/                  separate sample build
+├── docs/                  architecture, audit and evidence records
+├── fastlane/              store metadata and release assets
+├── gradle/wrapper/        Gradle wrapper configuration
+├── scripts/               repository maintenance scripts
+├── .github/               CI workflows and issue templates
+├── build.gradle           root build configuration
+├── settings.gradle        root module inclusion
+├── gradlew, gradlew.bat   build launchers
+├── README.md              this overview
+├── SECURITY.md            security-reporting policy
+└── LICENSE                GPL-3.0 license text
+```
+
+The full source tree is under [app/src/main/java/com/mediasaver/app/](app/src/main/java/com/mediasaver/app/); resources are under [app/src/main/res/](app/src/main/res/) and tests under [app/src/test/](app/src/test/).
 
 ## Permissions
 
