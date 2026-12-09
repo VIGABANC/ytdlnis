@@ -24,6 +24,17 @@ No physical-phone run was available. Current API 34 emulator captures are cited 
 | UI-18 | Medium | Command templates / large font layout | `app/src/main/res/layout/fragment_command_templates.xml:12-74` uses the same `match_parent` toolbar and a horizontally scrolling chip row; at font scale 1.3 the API 34 capture clips the title/back area and the sort chip is cut at the viewport edge | Users who enlarge text cannot see the full heading and must discover horizontal scrolling for the actions | Apply toolbar insets and make the chip row’s scroll affordance explicit; verify 1.3 and larger | CONFIRMED | `ui/templates-font13-emulator.png` |
 | UI-19 | Medium | Observe sources / large font layout | `app/src/main/res/layout/fragment_observe_sources.xml:11-27` sets a `match_parent` toolbar inside a wrapping `AppBarLayout`; at font scale 1.3 the API 34 capture loses the navigation icon and clips the toolbar against the status area | Users who enlarge text cannot reliably navigate back from Observe sources | Use an inset-aware, content-sized toolbar and verify at 1.3 and larger | CONFIRMED | `ui/observe-font13-emulator.png` |
 
+## README feature coverage
+
+| README feature or screen group | UI findings |
+|---|---|
+| URL and search extraction | UI-01, UI-13 |
+| Browser detection, blocking and private mode | UI-02, UI-11, UI-12 |
+| Download queue and scheduling | UI-03, UI-16 |
+| History, preferences and backup | UI-04, UI-14, UI-17, UI-18, UI-19 |
+| Terminal and runtime packages | UI-05, UI-15 |
+| Cross-screen platform behavior | UI-06, UI-07, UI-08, UI-09, UI-10 |
+
 Android platform references: [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16) explain the disabled edge-to-edge opt-out and default predictive-back behavior for API 36 targets; [Views edge-to-edge guidance](https://developer.android.com/develop/ui/views/layout/edge-to-edge) describes inset handling; [notification permission guidance](https://developer.android.com/develop/ui/compose/notifications/notification-permission) and [live update guidance](https://developer.android.com/develop/ui/compose/notifications/live-update) define the relevant checks. These sources describe platform requirements, not observed app behavior.
 
 ## Capture matrix

@@ -20,6 +20,16 @@ Statuses distinguish code evidence from device behavior. `CONFIRMED` means the c
 | BE-14 | Medium | Download subprocess blocking | `RuntimeManager.kt:579-605` starts a process, joins both stream processors, and calls `waitFor()` synchronously; `DownloadWorker.kt:297-305` invokes `RuntimeManager.execute` from `runWork()` without an explicit dispatcher boundary | A worker thread can remain blocked for the full subprocess lifetime and cancellation depends on the separate process-destroy path | Make the execution API suspend/cancellation-aware or isolate it on a bounded IO dispatcher and test cancellation | CONFIRMED |
 | BE-15 | Medium | Crash logging / diagnostics | `CrashListener.kt:14-35` stores only `Throwable.message` followed by stack frames; the emulator database query of `logs` found `null` followed by `BrowserFragment.getBinding(BrowserFragment.kt:35)` → `updateForwardButtonVisibility(BrowserFragment.kt:260)` → `setupControls$lambda$9(BrowserFragment.kt:344)`, also visible in [the crash-detail capture](ui/logs-crash-detail-emulator.png) | The crash record omits the exception class and cause, making triage harder; the observed entry confirms a BrowserFragment binding crash occurred during this run | Persist the exception class, cause chain and structured stack trace, then reproduce and classify the BrowserFragment failure | CONFIRMED |
 
+## README feature coverage
+
+| README feature | Backend findings |
+|---|---|
+| URL and search extraction | BE-02, BE-06, BE-13, BE-14 |
+| Browser detection, blocking and private mode | BE-07, BE-12 |
+| Download queue and scheduling | BE-01, BE-02, BE-03, BE-04, BE-08, BE-14 |
+| History, preferences and backup | BE-04, BE-09, BE-10, BE-11 |
+| Terminal and runtime packages | BE-05, BE-14, BE-15 |
+
 ## Device scenario matrix
 
 An API 34 emulator later booted and the debug APK installed. `DS-02` has a partial extraction-failure observation for an unsupported URL (BE-13), but the full scenario matrix remains `UNVERIFIED` across features. The scenarios are normal path, extraction or network failure, cancel, process kill during download, no network, low storage, and two concurrent downloads. Scenario IDs `DS-01` through `DS-07` correspond to those conditions in that order. For features without a download action, use the analogous feature action and mark non-applicable cases explicitly during the device run. No pass or fail is inferred from installation or screenshots alone.
