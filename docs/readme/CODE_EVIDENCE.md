@@ -4,7 +4,7 @@ This is a source inventory, not a runtime verification. Paths are repository-rel
 
 ## Build
 
-`app/build.gradle:28-29,62-65,84-112,142-147` defines namespace `com.mediasaver.app`, API 36 compile/target, API 24 minimum, version variables producing `1.0.0` and default version code `1000000`, Java/Kotlin 17, debug/release build types and `github`/`foss`/`izzy` flavors. Output code is overridden in `app/build.gradle:116-129` by ABI. `gradle/wrapper/gradle-wrapper.properties:3` selects Gradle 8.13. `./gradlew :app:tasks --no-daemon` passed; [BUILD_EVIDENCE.md](BUILD_EVIDENCE.md) records the task run.
+`app/build.gradle:28-29,62-65,84-112,142-147` defines namespace `com.mediasaver.app`, API 36 compile/target, API 24 minimum, version variables producing `1.0.0` and default version code `1000000`, Java/Kotlin 17, debug/release build types and `github`/`foss`/`izzy` flavors. Output code is overridden in `app/build.gradle:116-129` by ABI. `gradle/wrapper/gradle-wrapper.properties:3` selects Gradle 8.13. `./gradlew :app:tasks --no-daemon` passed; the complete sanitized output is [gradle-tasks.txt](gradle-tasks.txt).
 
 ## Manifest
 

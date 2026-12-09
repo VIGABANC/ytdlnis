@@ -1,0 +1,140 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+Build file 'app\build.gradle': line 86
+Properties should be assigned using the 'propName = value' syntax. Setting a property via the Gradle-generated 'propName value' or 'propName(value)' syntax in Groovy DSL has been deprecated. This is scheduled to be removed in Gradle 10.0. Use assignment ('signingConfig = <value>') instead. Consult the upgrading guide for further information: https://docs.gradle.org/8.13/userguide/upgrading_version_8.html#groovy_space_assignment_syntax
+	at build_d1a6oqba3qdsfdmsg4josyf0m$_run_closure1$_closure7$_closure24.doCall$original(app\build.gradle:86)
+	(Run with --stacktrace to get the full stack trace of this deprecation warning.)
+	at build_d1a6oqba3qdsfdmsg4josyf0m$_run_closure1$_closure7.doCall$original(app\build.gradle:85)
+	(Run with --stacktrace to get the full stack trace of this deprecation warning.)
+
+> Task :app:tasks
+
+------------------------------------------------------------
+Tasks runnable from project ':app'
+------------------------------------------------------------
+
+Android tasks
+-------------
+androidDependencies - Displays the Android dependencies of the project.
+signingReport - Displays the signing info for the base and test modules
+sourceSets - Prints out all the source sets defined in this project.
+
+Build tasks
+-----------
+assemble - Assemble main outputs for all the variants.
+assembleAndroidTest - Assembles all the Test applications.
+assembleDebug - Assembles main outputs for all Debug variants.
+assembleFoss - Assembles main outputs for all Foss variants.
+assembleGithub - Assembles main outputs for all Github variants.
+assembleIzzy - Assembles main outputs for all Izzy variants.
+assembleRelease - Assembles main outputs for all Release variants.
+assembleUnitTest - Assembles all the unit test applications.
+build - Assembles and tests this project.
+buildDependents - Assembles and tests this project and all projects that depend on it.
+buildKotlinToolingMetadata - Build metadata json file containing information about the used Kotlin tooling
+buildNeeded - Assembles and tests this project and all projects it depends on.
+bundle - Assemble bundles for all the variants.
+bundleDebug - Assembles bundles for all Debug variants.
+bundleFoss - Assembles bundles for all Foss variants.
+bundleGithub - Assembles bundles for all Github variants.
+bundleIzzy - Assembles bundles for all Izzy variants.
+bundleRelease - Assembles bundles for all Release variants.
+clean - Deletes the build directory.
+compileFossDebugAndroidTestSources
+compileFossDebugSources
+compileFossDebugUnitTestSources
+compileFossReleaseSources
+compileFossReleaseUnitTestSources
+compileGithubDebugAndroidTestSources
+compileGithubDebugSources
+compileGithubDebugUnitTestSources
+compileGithubReleaseSources
+compileGithubReleaseUnitTestSources
+compileIzzyDebugAndroidTestSources
+compileIzzyDebugSources
+compileIzzyDebugUnitTestSources
+compileIzzyReleaseSources
+compileIzzyReleaseUnitTestSources
+
+Help tasks
+----------
+artifactTransforms - Displays the Artifact Transforms that can be executed in project ':app'.
+buildEnvironment - Displays all buildscript dependencies declared in project ':app'.
+dependencies - Displays all dependencies declared in project ':app'.
+dependencyInsight - Displays the insight into a specific dependency in project ':app'.
+help - Displays a help message.
+javaToolchains - Displays the detected java toolchains.
+outgoingVariants - Displays the outgoing variants of project ':app'.
+projects - Displays the sub-projects of project ':app'.
+properties - Displays the properties of project ':app'.
+resolvableConfigurations - Displays the configurations that can be resolved in project ':app'.
+tasks - Displays the tasks runnable from project ':app'.
+
+Install tasks
+-------------
+installFossDebug - Installs the Debug build for flavor Foss.
+installFossDebugAndroidTest - Installs the android (on device) tests for the FossDebug build.
+installGithubDebug - Installs the Debug build for flavor Github.
+installGithubDebugAndroidTest - Installs the android (on device) tests for the GithubDebug build.
+installIzzyDebug - Installs the Debug build for flavor Izzy.
+installIzzyDebugAndroidTest - Installs the android (on device) tests for the IzzyDebug build.
+uninstallAll - Uninstall all applications.
+uninstallFossDebug - Uninstalls the Debug build for flavor Foss.
+uninstallFossDebugAndroidTest - Uninstalls the android (on device) tests for the FossDebug build.
+uninstallFossRelease - Uninstalls the Release build for flavor Foss.
+uninstallGithubDebug - Uninstalls the Debug build for flavor Github.
+uninstallGithubDebugAndroidTest - Uninstalls the android (on device) tests for the GithubDebug build.
+uninstallGithubRelease - Uninstalls the Release build for flavor Github.
+uninstallIzzyDebug - Uninstalls the Debug build for flavor Izzy.
+uninstallIzzyDebugAndroidTest - Uninstalls the android (on device) tests for the IzzyDebug build.
+uninstallIzzyRelease - Uninstalls the Release build for flavor Izzy.
+
+Verification tasks
+------------------
+check - Runs all checks.
+checkJetifier - Checks whether Jetifier is needed for the current project
+checkKotlinGradlePluginConfigurationErrors - Checks that Kotlin Gradle Plugin hasn't reported project configuration errors, failing otherwise. This task always runs before compileKotlin* or similar tasks.
+checkLegacyAbi - Checks that the public Application Binary Interface (ABI) of the current project code matchesthe reference dump file for the 'main' variant.
+connectedAndroidTest - Installs and runs instrumentation tests for all flavors on connected devices.
+connectedCheck - Runs all device checks on currently connected devices.
+connectedFossDebugAndroidTest - Installs and runs the tests for fossDebug on connected devices.
+connectedGithubDebugAndroidTest - Installs and runs the tests for githubDebug on connected devices.
+connectedIzzyDebugAndroidTest - Installs and runs the tests for izzyDebug on connected devices.
+deviceAndroidTest - Installs and runs instrumentation tests using all Device Providers.
+deviceCheck - Runs all device checks using Device Providers and Test Servers.
+lint - Runs lint on the default variant.
+lintFix - Runs lint on the default variant and applies any safe suggestions to the source code.
+lintFossDebug - Print text output from the corresponding lint report task
+lintFossRelease - Print text output from the corresponding lint report task
+lintGithubDebug - Print text output from the corresponding lint report task
+lintGithubRelease - Print text output from the corresponding lint report task
+lintIzzyDebug - Print text output from the corresponding lint report task
+lintIzzyRelease - Print text output from the corresponding lint report task
+lintVitalFossRelease - Print text output from the corresponding lint report task
+lintVitalGithubRelease - Print text output from the corresponding lint report task
+lintVitalIzzyRelease - Print text output from the corresponding lint report task
+test - Run unit tests for all variants.
+testFossDebugUnitTest - Run unit tests for the fossDebug build.
+testFossReleaseUnitTest - Run unit tests for the fossRelease build.
+testGithubDebugUnitTest - Run unit tests for the githubDebug build.
+testGithubReleaseUnitTest - Run unit tests for the githubRelease build.
+testIzzyDebugUnitTest - Run unit tests for the izzyDebug build.
+testIzzyReleaseUnitTest - Run unit tests for the izzyRelease build.
+updateLegacyAbi - Writes the public Application Binary Interface (ABI) of the current code to the reference dump file for the 'main' variant.
+updateLintBaseline - Updates the lint baseline using the default variant.
+
+Rules
+-----
+Pattern: clean<TaskName>: Cleans the output files of a task.
+Pattern: build<ConfigurationName>: Assembles the artifacts of a configuration.
+
+To see all tasks and more detail, run gradlew tasks --all
+
+To see more detail about a task, run gradlew help --task <task>
+
+[Incubating] Problems report is available at: file:///C:/Users/ossam/Desktop/ytdlnis-1/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 25s
+1 actionable task: 1 executed

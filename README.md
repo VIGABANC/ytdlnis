@@ -43,7 +43,7 @@ The [generated corpus index](docs/readme/SUPPORTED_SOURCES.md) lists 1,523 uniqu
 
 ## Build, install, test and lint
 
-The following repository-relative commands were run and their output was checked; the full record is in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md).
+The following repository-relative commands were run and their output was checked; the full record is in [BUILD_EVIDENCE.md](docs/readme/BUILD_EVIDENCE.md), including the [saved Gradle task output](docs/readme/gradle-tasks.txt).
 
 ```text
 node -v                                      # v26.12.1
