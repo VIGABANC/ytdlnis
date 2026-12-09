@@ -35,7 +35,7 @@ These are code-defined destinations. Current API 34 emulator captures include [H
 
 ## Supported sources
 
-The [bundled extractor list](app/src/main/assets/ytdlp_extractors.json) and [test corpus](app/src/test/resources/ytdlp_test_corpus.json) provide source data. Regenerate a report from those files after extractor updates; corpus entries are test inputs, not a guarantee that a live site works. See [source audit](docs/fix/browser-all-sites.md).
+The [generated corpus index](docs/readme/SUPPORTED_SOURCES.md) lists 1,523 unique extractor keys from the checked-in [test corpus](app/src/test/resources/ytdlp_test_corpus.json). Regenerate it after corpus updates with `python docs/readme/generate_supported_sources.py` (run for this README). The [bundled pattern set](app/src/main/assets/ytdlp_extractors.json) can differ from the fixture list; neither proves that a live site works. See the [source audit](docs/fix/browser-all-sites.md).
 
 ## Requirements
 
