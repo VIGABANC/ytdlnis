@@ -81,6 +81,7 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 | B9 | Verify package integrity and update failure handling (`BE-05`) | M | Medium | `core/RuntimeManager.kt`, `core/packages/PackageBase.kt`, update tests | DS-02, DS-05 | Restore prior package version and installer path |
 | B10 | Establish private-mode isolation on WebViews without `MULTI_PROFILE` (`BE-12`) | M | Medium | `browser/engine/WebViewEngineImpl.kt`, browser isolation tests | DS-01 with private/normal cookie separation | Disable private-mode entry on unsupported WebViews if isolation cannot be verified |
 | B11 | Make runtime subprocess execution cancellation-aware (`BE-14`) | M | Medium | `core/RuntimeManager.kt`, `work/DownloadWorker.kt`, process tests | DS-03, DS-04 and DS-07; cancel or kill a running subprocess and verify process exit plus queue state | Restore the synchronous execution path while retaining existing process cleanup |
+| B12 | Preserve exception type and cause in crash logs (`BE-15`) | S | Low | `util/CrashListener.kt`, log detail UI, crash test | DS-01, trigger a controlled BrowserFragment crash and verify class, cause and frames are readable | Revert crash-log serialization while retaining existing log rows |
 
 ### C. Medium — UX gaps and inconsistencies
 
