@@ -98,5 +98,6 @@ Correction to older A5: the current `app/src/main/AndroidManifest.xml` does **no
 
 | ID | Candidate and decision | Cost | Risk | Files touched | Proof scenario | Rollback |
 |---|---|---|---|---|---|---|
-| E3 | Evaluate predictive back and edge-to-edge after current-device observation; defer until evidence (`UI-07`) | M | Insets and back-stack regressions | `app/src/main/java/com/mediasaver/app/MainActivity.kt`, themes, fragments | DS-01 plus four-state capture matrix | Revert window/back integration |
-| E4 | Evaluate dynamic color only if it improves contrast across themes; defer until measured (`UI-07`) | S | Theme inconsistency | `res/values/themes.xml`, theme helper | DS-01 plus contrast capture | Restore fixed palette |
+| E3 | Audit Android 16 edge-to-edge insets because the API 36 opt-out is disabled (`UI-07`); fix observed overlap | M | Insets and sheet regressions | `app/src/main/java/com/mediasaver/app/MainActivity.kt`, themes, fragments, sheets | DS-01 plus four-state capture matrix | Revert per-screen inset changes while keeping platform compatibility |
+| E4 | Retain existing optional dynamic color, change only if contrast testing finds a problem (`UI-09`) | S | Theme inconsistency | `util/ThemeUtil.kt`, themes | DS-01 plus contrast capture | Restore prior accent behavior |
+| E5 | Verify predictive back and notification states on API 36 (`UI-08`, `UI-10`); reject redesign if current behavior passes | M | Navigation or alert regressions | `browser/ui/BrowserFragment.kt`, `ui/welcome/WelcomeActivity.kt`, `util/NotificationUtil.kt` | DS-01, DS-03 and four-state capture | Revert only failing integration changes |
