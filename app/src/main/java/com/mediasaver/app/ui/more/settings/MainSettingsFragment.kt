@@ -45,6 +45,7 @@ import com.mediasaver.app.util.ThemeUtil
 import com.mediasaver.app.util.UiUtil
 import com.mediasaver.app.util.UpdateUtil
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -84,6 +85,25 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
             )
 
             insets
+        }
+
+        // Keep the preference engine and its state intact while giving the settings board
+        // the same spacious, readable surface as the redesigned reference.
+        listView.apply {
+            setBackgroundColor(
+                MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorSurface,
+                    requireContext().getColor(R.color.blue_md_theme_light_background)
+                )
+            )
+            clipToPadding = false
+            setPadding(
+                resources.getDimensionPixelSize(R.dimen.spacing_s),
+                resources.getDimensionPixelSize(R.dimen.spacing_s),
+                resources.getDimensionPixelSize(R.dimen.spacing_s),
+                paddingBottom
+            )
         }
     }
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
