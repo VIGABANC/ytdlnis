@@ -57,9 +57,7 @@ class PageMediaResolver internal constructor(
         com.mediasaver.app.browser.detection.ManifestParser.defaultFetch(url, headers)
     },
     private val enforceDnsResolution: Boolean = false,
-    private val probeDirectMedia: (String, Map<String, String>) -> DirectMediaProbe.Metadata? = { url, headers ->
-        DirectMediaProbe(com.mediasaver.app.core.packages.PackageBase.sharedClient).probe(url, headers)
-    }
+    private val probeDirectMedia: ((String, Map<String, String>) -> DirectMediaProbe.Metadata?)? = null
 ) {
 
     constructor(
@@ -76,7 +74,10 @@ class PageMediaResolver internal constructor(
             )
         },
         fetchFormats = { url -> resultRepository.getFormats(url) },
-        enforceDnsResolution = true
+        enforceDnsResolution = true,
+        probeDirectMedia = { url, headers ->
+            DirectMediaProbe(com.mediasaver.app.core.packages.PackageBase.sharedClient).probe(url, headers)
+        }
     )
 
     private val _resolvedResults =
@@ -264,10 +265,10 @@ class PageMediaResolver internal constructor(
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
                 if (enforceDnsResolution && !isResolvedHostSafe(streamUrl)) return@launch
-                val directMetadata = if (DirectMediaProbe.isDirectFileUrl(streamUrl)) {
+                val directMetadata = if (DirectMediaProbe.isDirectFileUrl(streamUrl) && probeDirectMedia != null) {
                     // Reject HTML error pages and resolve a trustworthy total before presenting
                     // a detected direct file. The probe enforces the same host policy on redirects.
-                    probeDirectMedia(streamUrl, requestHeaders) ?: return@launch
+                    probeDirectMedia.invoke(streamUrl, requestHeaders) ?: return@launch
                 } else null
                 // PH-02: Expand master.m3u8 into quality variants via ManifestParser off the main thread
                 var hlsManifest: com.mediasaver.app.browser.detection.ManifestParser.ManifestResult? = null
