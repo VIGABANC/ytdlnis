@@ -88,7 +88,7 @@ class LinkDetector(
     });
 
     if (results.length > 0 && window.AndroidLinkDetector) {
-        window.AndroidLinkDetector.onLinkBatch(JSON.stringify(results));
+        window.AndroidLinkDetector.postMessage(JSON.stringify(results));
     }
 })();
 """

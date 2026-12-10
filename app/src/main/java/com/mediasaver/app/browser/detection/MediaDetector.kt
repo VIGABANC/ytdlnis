@@ -95,11 +95,6 @@ class MediaDetector(
     }
 
     @JavascriptInterface
-    fun onDebug(msg: String) {
-        android.util.Log.d("MediaDetector", msg)
-    }
-
-    @JavascriptInterface
     fun onPlayerConfigBatch(json: String) {
         PlayerConfigParser.parsePlayerConfigBatch(json) { item ->
             if (PageContextClassifier.isCandidateEligible(item.streamUrl) &&
@@ -145,11 +140,6 @@ class MediaDetector(
     window.__MediaSaver_detector_installed = true;
 
     function detectMedia() {
-        try {
-            if (window.AndroidMediaDetector && window.AndroidMediaDetector.onDebug) {
-                window.AndroidMediaDetector.onDebug('detectMedia start url=' + window.location.href);
-            }
-        } catch(e) {}
         try {
         const candidatesByUrl = new Map();
 
@@ -278,11 +268,8 @@ class MediaDetector(
         // 4. Scan video card links inside listing, search, feed and channel pages (including Shadow DOM)
         const allAnchors = [];
         collectDeep(document, 'a[href]', allAnchors);
-        let matchedLinks = 0;
-        const sampleHrefs = [];
         allAnchors.forEach(a => {
             const href = a.getAttribute('href') || '';
-            if (sampleHrefs.length < 15) sampleHrefs.push(href);
             const lowerHref = href.toLowerCase();
             const pathOnly = lowerHref.split('?')[0].split('#')[0];
             const isVideoLink = lowerHref.includes('/watch?v=') ||
@@ -297,7 +284,6 @@ class MediaDetector(
                 /\.(mp4|m3u8|mpd|webm)$/.test(pathOnly);
 
             if (isVideoLink) {
-                matchedLinks++;
                 try {
                     const absUrl = new URL(href, document.baseURI).href;
                     const card = findCardContainer(a);
@@ -314,17 +300,10 @@ class MediaDetector(
         });
 
         const results = Array.from(candidatesByUrl.values());
-        if (window.AndroidMediaDetector && window.AndroidMediaDetector.onDebug) {
-            window.AndroidMediaDetector.onDebug('url=' + window.location.href + ' anchors=' + allAnchors.length + ' matched=' + matchedLinks + ' results=' + results.length + ' sample=' + sampleHrefs.join(','));
-        }
         if (results.length > 0 && window.AndroidMediaDetector) {
-            window.AndroidMediaDetector.onMediaBatch(JSON.stringify(results));
+            window.AndroidMediaDetector.postMessage(JSON.stringify(results));
         }
-        } catch(err) {
-            if (window.AndroidMediaDetector && window.AndroidMediaDetector.onDebug) {
-                window.AndroidMediaDetector.onDebug('detectMedia ERROR: ' + err);
-            }
-        }
+        } catch(err) {}
     }
 
     // Run immediately, then observe DOM mutations with a short debounce inside the 1500ms quiet window

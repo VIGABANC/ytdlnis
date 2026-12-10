@@ -17,6 +17,12 @@ import org.junit.Test
  * - Special characters are URL-encoded
  */
 class BrowserStartPageTest {
+    @org.junit.Test fun startPageOriginIsIsolatedFromRemoteSites() {
+        org.junit.Assert.assertTrue(BrowserStartPage.isStartPageOrigin(BrowserStartPage.START_PAGE_ORIGIN))
+        org.junit.Assert.assertFalse(BrowserStartPage.isStartPageOrigin("https://www.google.com"))
+        org.junit.Assert.assertFalse(BrowserStartPage.isStartPageOrigin("http://appassets.androidplatform.net"))
+        org.junit.Assert.assertFalse(BrowserStartPage.isStartPageOrigin("https://appassets.androidplatform.net.evil.example"))
+    }
 
     // --- Google Search Tests ---
 

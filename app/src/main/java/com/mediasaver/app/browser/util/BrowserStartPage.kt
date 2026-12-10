@@ -17,6 +17,9 @@ object BrowserStartPage {
     /** Custom URL scheme for the internal Start Page. */
     const val START_PAGE_URL = "mediastart://newtab"
 
+    /** Reserved WebView origin for the inline start page, separate from remote websites. */
+    const val START_PAGE_ORIGIN = "https://appassets.androidplatform.net"
+
     /** Google search URL prefix. Append URL-encoded query after this. */
     const val GOOGLE_SEARCH_URL = "https://www.google.com/search?q="
 
@@ -26,6 +29,11 @@ object BrowserStartPage {
     fun isStartPageUrl(url: String): Boolean {
         return url == START_PAGE_URL
     }
+
+    fun isStartPageOrigin(origin: String): Boolean = runCatching {
+        val uri = java.net.URI(origin)
+        uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && uri.port == -1
+    }.getOrDefault(false)
 
     /**
      * Load the start page HTML from assets.
@@ -47,7 +55,7 @@ object BrowserStartPage {
             input:focus{box-shadow:0 2px 8px rgba(0,0,0,0.15)}
             </style></head><body><div class="c">
             <h1 style="font-size:48px;font-weight:400"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC05">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></h1>
-            <input type="text" placeholder="Search Google or enter address" autofocus onkeydown="if(event.key==='Enter'&&this.value.trim())window.AndroidBridge.navigate(this.value.trim())">
+            <input type="text" placeholder="Search Google or enter address" autofocus onkeydown="if(event.key==='Enter'&&this.value.trim())window.AndroidBridge.postMessage(JSON.stringify({input:this.value.trim()}))">
             </div></body></html>
             """.trimIndent()
         }

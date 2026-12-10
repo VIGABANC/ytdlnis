@@ -5,6 +5,7 @@ import android.annotation.TargetApi
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.net.Uri
 import android.util.Log
 import android.os.Build
 import android.view.View
@@ -52,7 +53,16 @@ class WebViewEngineImpl(
 
     // Media detection â€” feeds detectedMediaFlow and routes candidates through ResultRepository
     private val mediaDetector = MediaDetector(diagnostics = scanDiagnostics) { item ->
-        addDetectedMedia(item)
+        // JavaScript bridge arguments are controlled by the loaded page. Never use
+        // its claimed page URL to select cookies from the shared CookieManager.
+        val pageUrl = navigationState.value.currentUrl
+        if (pageUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(pageUrl)) {
+            addDetectedMedia(item.copy(
+                id = DetectedMedia.generateId(pageUrl, item.streamUrl),
+                pageUrl = pageUrl,
+                headers = emptyMap()
+            ))
+        }
     }
 
     private val _detectedMediaFlow = MutableStateFlow<List<DetectedMedia>>(emptyList())
@@ -183,10 +193,7 @@ class WebViewEngineImpl(
             settings.cacheMode = WebSettings.LOAD_DEFAULT
         }
 
-        webView.addJavascriptInterface(mediaDetector, "AndroidMediaDetector")
-        webView.addJavascriptInterface(mediaDetector, "AndroidPlayerConfigDetector")
-        webView.addJavascriptInterface(linkDetector, "AndroidLinkDetector")
-        webView.addJavascriptInterface(StartPageBridge(), "AndroidBridge")
+        installWebMessageBridges()
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -407,7 +414,7 @@ class WebViewEngineImpl(
         val html = BrowserStartPage.loadHtml(context.applicationContext)
         webView.post {
             webView.loadDataWithBaseURL(
-                "https://www.google.com",
+                BrowserStartPage.START_PAGE_ORIGIN,
                 html,
                 "text/html",
                 "UTF-8",
@@ -674,16 +681,56 @@ class WebViewEngineImpl(
         return headers
     }
 
-    /**
-     * JavaScript bridge for the start page to communicate with Android.
-     */
-    inner class StartPageBridge {
-        @android.webkit.JavascriptInterface
-        fun navigate(input: String) {
-            // Only honor start-page navigation when the tab is actually displaying the local start page.
-            if (!BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) return
-            val url = BrowserStartPage.resolveSearchOrUrl(input)
-            webView.post { webView.loadUrl(url) }
+    private fun isTrustedWebMessage(sourceOrigin: Uri, isMainFrame: Boolean): Boolean {
+        if (!isMainFrame) return false
+        val current = navigationState.value.currentUrl
+        if (BrowserStartPage.isStartPageUrl(current)) {
+            return BrowserStartPage.isStartPageOrigin(sourceOrigin.toString())
+        }
+        val page = runCatching { Uri.parse(current) }.getOrNull() ?: return false
+        return page.scheme.equals(sourceOrigin.scheme, true) &&
+            page.host.equals(sourceOrigin.host, true) && page.port == sourceOrigin.port
+    }
+
+    /** Install origin-checked WebMessage bridges, with a narrow legacy fallback for old providers. */
+    private fun installWebMessageBridges() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            // Old WebView providers (notably some API 24 devices) lack WebMessageListener.
+            // Keep a deliberately narrow compatibility bridge: it accepts only detector payloads,
+            // never reads cookies, and MediaDetector still derives page identity from navigation state.
+            webView.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface fun postMessage(data: String) = mediaDetector.onMediaBatch(data)
+            }, "AndroidMediaDetector")
+            webView.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface fun postMessage(data: String) = mediaDetector.onPlayerConfigBatch(data)
+            }, "AndroidPlayerConfigDetector")
+            webView.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface fun postMessage(data: String) = linkDetector.onLinkBatch(data)
+            }, "AndroidLinkDetector")
+            webView.addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface fun postMessage(data: String) {
+                    if (!BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) return
+                    val input = runCatching { org.json.JSONObject(data).optString("input") }.getOrNull().orEmpty()
+                    if (input.isNotBlank()) webView.post { webView.loadUrl(BrowserStartPage.resolveSearchOrUrl(input)) }
+                }
+            }, "AndroidBridge")
+            return
+        }
+        val anyOrigin = setOf("*")
+        WebViewCompat.addWebMessageListener(webView, "AndroidMediaDetector", anyOrigin) { _, message, origin, mainFrame, _ ->
+            if (isTrustedWebMessage(origin, mainFrame)) mediaDetector.onMediaBatch(message.data.orEmpty())
+        }
+        WebViewCompat.addWebMessageListener(webView, "AndroidPlayerConfigDetector", anyOrigin) { _, message, origin, mainFrame, _ ->
+            if (isTrustedWebMessage(origin, mainFrame)) mediaDetector.onPlayerConfigBatch(message.data.orEmpty())
+        }
+        WebViewCompat.addWebMessageListener(webView, "AndroidLinkDetector", anyOrigin) { _, message, origin, mainFrame, _ ->
+            if (isTrustedWebMessage(origin, mainFrame)) linkDetector.onLinkBatch(message.data.orEmpty())
+        }
+        WebViewCompat.addWebMessageListener(webView, "AndroidBridge", setOf(BrowserStartPage.START_PAGE_ORIGIN)) { _, message, origin, mainFrame, _ ->
+            if (!mainFrame || !BrowserStartPage.isStartPageOrigin(origin.toString()) ||
+                !BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) return@addWebMessageListener
+            val input = runCatching { org.json.JSONObject(message.data.orEmpty()).optString("input") }.getOrNull().orEmpty()
+            if (input.isNotBlank()) webView.post { webView.loadUrl(BrowserStartPage.resolveSearchOrUrl(input)) }
         }
     }
 

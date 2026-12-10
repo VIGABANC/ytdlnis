@@ -532,7 +532,7 @@ object PlayerConfigParser {
 
         if (results.length > 0 && window.AndroidPlayerConfigDetector) {
             try {
-                window.AndroidPlayerConfigDetector.onPlayerConfigBatch(JSON.stringify(results));
+                window.AndroidPlayerConfigDetector.postMessage(JSON.stringify(results));
             } catch(e) {}
         }
     }
