@@ -55,6 +55,10 @@ class PageMediaResolver internal constructor(
         headers: Map<String, String>
     ) -> Pair<String?, String?> = { url, headers ->
         com.mediasaver.app.browser.detection.ManifestParser.defaultFetch(url, headers)
+    },
+    private val enforceDnsResolution: Boolean = false,
+    private val probeDirectMedia: (String, Map<String, String>) -> DirectMediaProbe.Metadata? = { url, headers ->
+        DirectMediaProbe(com.mediasaver.app.core.packages.PackageBase.sharedClient).probe(url, headers)
     }
 ) {
 
@@ -71,7 +75,8 @@ class PageMediaResolver internal constructor(
                 headers = headers
             )
         },
-        fetchFormats = { url -> resultRepository.getFormats(url) }
+        fetchFormats = { url -> resultRepository.getFormats(url) },
+        enforceDnsResolution = true
     )
 
     private val _resolvedResults =
@@ -138,6 +143,10 @@ class PageMediaResolver internal constructor(
 
         currentJob = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
+                if (enforceDnsResolution && !isResolvedHostSafe(url)) {
+                    _lastError.value = "Media host resolves to a private or unavailable address"
+                    return@launch
+                }
                 // Use the same extraction pipeline as Home.
                 // resetResults = false: don't delete Home's results
                 // addToResults = false: don't pollute the shared results table
@@ -254,6 +263,12 @@ class PageMediaResolver internal constructor(
 
         val job = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             try {
+                if (enforceDnsResolution && !isResolvedHostSafe(streamUrl)) return@launch
+                val directMetadata = if (DirectMediaProbe.isDirectFileUrl(streamUrl)) {
+                    // Reject HTML error pages and resolve a trustworthy total before presenting
+                    // a detected direct file. The probe enforces the same host policy on redirects.
+                    probeDirectMedia(streamUrl, requestHeaders) ?: return@launch
+                } else null
                 // PH-02: Expand master.m3u8 into quality variants via ManifestParser off the main thread
                 var hlsManifest: com.mediasaver.app.browser.detection.ManifestParser.ManifestResult? = null
                 if (com.mediasaver.app.browser.detection.ManifestParser.isHlsUrl(streamUrl)) {
@@ -276,6 +291,11 @@ class PageMediaResolver internal constructor(
                         false,
                         if (requestHeaders.isEmpty()) null else requestHeaders
                     )
+                }.map { item ->
+                    if (directMetadata == null) item else item.copy(formats = item.formats.map { format ->
+                        if (format.filesize > 0 || directMetadata.byteSize == null) format
+                        else format.copy(filesize = directMetadata.byteSize)
+                    })
                 }
 
                 val hlsFormats = hlsManifest?.variants?.mapIndexed { idx, v ->
@@ -440,6 +460,19 @@ class PageMediaResolver internal constructor(
             resolvedCandidateUrls.clear()
         }
         _isResolving.value = false
+    }
+
+    /** Resolve every address before opening a candidate, preventing DNS rebinding to local networks. */
+    private suspend fun isResolvedHostSafe(url: String): Boolean = withContext(Dispatchers.IO) {
+        val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return@withContext false
+        if (isExtractableUrl(url).not()) return@withContext false
+        runCatching {
+            java.net.InetAddress.getAllByName(host).all { address ->
+                !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+                    !address.isSiteLocalAddress && !address.isAnyLocalAddress &&
+                    !address.isMulticastAddress
+            }
+        }.getOrDefault(false)
     }
 
     companion object {
