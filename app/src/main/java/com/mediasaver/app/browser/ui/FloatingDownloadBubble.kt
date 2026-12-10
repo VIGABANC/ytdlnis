@@ -269,7 +269,7 @@ class FloatingDownloadBubble @JvmOverloads constructor(
             BubbleState.MEDIA_DETECTED -> {
                 bubblePaint.color = MaterialColors.getColor(
                     context,
-                    com.google.android.material.R.attr.colorPrimary,
+                    androidx.appcompat.R.attr.colorPrimary,
                     Color.YELLOW
                 )
                 bubblePaint.alpha = 255 // 100% opacity
