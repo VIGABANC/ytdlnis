@@ -26,7 +26,6 @@ import com.mediasaver.app.R
 import com.mediasaver.app.core.models.YTDLRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.internal.closeQuietly
 import java.io.File
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -205,7 +204,7 @@ object FileUtil {
                 throw e
             }
 
-            f.delete()
+            if (!keepCache) f.delete()
             results.add(target.uri.toString())
         }
 
@@ -377,14 +376,18 @@ object FileUtil {
             it.name
         ) ?: return null
 
-        val inputStream = it.inputStream()
-        val outputStream =
-            context.contentResolver.openOutputStream(destUri) ?: return null
-        inputStream.copyTo(outputStream)
-        inputStream.closeQuietly()
-        outputStream.closeQuietly()
-
-        return destUri
+        try {
+            it.inputStream().use { input ->
+                val output = context.contentResolver.openOutputStream(destUri, "w")
+                    ?: throw java.io.IOException("Cannot write destination document")
+                output.use { input.copyTo(it) }
+            }
+            return destUri
+        } catch (error: Exception) {
+            // A provider can fail after creating the row. Never keep a partial output.
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, destUri) }
+            throw error
+        }
     }
 
     fun scanMedia(files: List<String>, context: Context) : List<String> {
