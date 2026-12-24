@@ -19,4 +19,12 @@ class MediaMetadataRulesTest {
         assertNull(MediaMetadataRules.validThumbnail("https://cdn.test/avatar/channel.jpg"))
         assertEquals("https://cdn.test/thumb.jpg", MediaMetadataRules.validThumbnail("https://cdn.test/thumb.jpg"))
     }
+
+    @Test
+    fun `resolved title replaces generated site and number placeholder`() {
+        assertEquals(
+            "A real video title",
+            MediaMetadataRules.resolvedTitle("m.youtube.com 6", "A real video title", "m.youtube.com")
+        )
+    }
 }

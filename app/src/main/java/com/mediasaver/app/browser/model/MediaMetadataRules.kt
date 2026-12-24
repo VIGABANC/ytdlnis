@@ -25,6 +25,12 @@ object MediaMetadataRules {
     fun isFallbackTitle(raw: String?, siteName: String): Boolean =
         cleanTitle(raw)?.startsWith(siteName, ignoreCase = true) == true
 
+    fun resolvedTitle(currentTitle: String?, incomingTitle: String?, siteName: String): String? {
+        val current = cleanTitle(currentTitle)
+        val incoming = cleanTitle(incomingTitle)
+        return if (current == null || isFallbackTitle(current, siteName)) incoming ?: current else current
+    }
+
     fun fallbackTitle(siteName: String, index: Int): String =
         "${siteName.ifBlank { "Media" }} ${index.coerceAtLeast(1)}"
 

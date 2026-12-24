@@ -382,8 +382,11 @@ class PageMediaResolver internal constructor(
                                         val existingItem = existing.item
                                         updated[index] = com.mediasaver.app.browser.model.CandidateMediaResult.Success(
                                             existingItem.copy(
-                                                title = com.mediasaver.app.browser.model.MediaMetadataRules.cleanTitle(existingItem.title)
-                                                    ?: com.mediasaver.app.browser.model.MediaMetadataRules.cleanTitle(item.title).orEmpty(),
+                                                title = com.mediasaver.app.browser.model.MediaMetadataRules.resolvedTitle(
+                                                    existingItem.title,
+                                                    item.title,
+                                                    existingItem.website.ifBlank { item.website }
+                                                ).orEmpty(),
                                                 thumb = com.mediasaver.app.browser.model.MediaMetadataRules.validThumbnail(existingItem.thumb)
                                                     ?: com.mediasaver.app.browser.model.MediaMetadataRules.validThumbnail(item.thumb).orEmpty(),
                                                 author = existingItem.author.ifBlank { item.author },

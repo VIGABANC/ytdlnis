@@ -577,7 +577,10 @@ class WebViewEngineImpl(
                     (current + cardLink).takeLast(200)
                 }
             }
-            if ((MediaMetadataRules.cleanTitle(media.title) == null || MediaMetadataRules.validThumbnail(media.thumbnailUrl) == null) && pageMediaResolver != null) {
+            val siteName = runCatching { java.net.URI(media.pageUrl).host?.removePrefix("www.").orEmpty() }.getOrDefault("")
+            val needsResolvedTitle = MediaMetadataRules.cleanTitle(media.title) == null ||
+                MediaMetadataRules.isFallbackTitle(media.title, siteName)
+            if ((needsResolvedTitle || MediaMetadataRules.validThumbnail(media.thumbnailUrl) == null) && pageMediaResolver != null) {
                 val headers = if (isIncognito) null else extractWebViewCookies(media.streamUrl)
                 pageMediaResolver?.resolveCandidate(
                     streamUrl = media.streamUrl,
@@ -586,6 +589,7 @@ class WebViewEngineImpl(
                     headers = headers,
                     fallbackThumbnailUrl = media.thumbnailUrl,
                     fallbackTitle = MediaMetadataRules.cleanTitle(media.title)
+                        ?.takeUnless { MediaMetadataRules.isFallbackTitle(it, siteName) }
                 )
             }
             return
