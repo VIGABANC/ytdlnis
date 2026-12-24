@@ -171,6 +171,7 @@ class UnifiedDownloadAdapter(
     inner class ActiveItemViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val ivThumbnail: ImageView = itemView.findViewById(R.id.ivThumbnail)
         private val tvTitle: TextView = itemView.findViewById(R.id.tvTitle)
+        private val tvSubtitle: TextView = itemView.findViewById(R.id.tvSubtitle)
         private val progressBar: LinearProgressIndicator = itemView.findViewById(R.id.progressBar)
         private val tvStatus: TextView = itemView.findViewById(R.id.tvStatus)
         private val tvProgress: TextView = itemView.findViewById(R.id.tvProgress)
@@ -180,6 +181,14 @@ class UnifiedDownloadAdapter(
         fun bind(downloadItem: DownloadItem) {
             val context = itemView.context
             tvTitle.text = downloadItem.title.ifBlank { downloadItem.url }
+            val site = downloadItem.website.ifBlank {
+                runCatching { java.net.URI(downloadItem.url).host.orEmpty() }.getOrDefault("")
+            }
+            val quality = downloadItem.format.format_note.ifBlank {
+                downloadItem.format.height?.takeIf { it > 0 }?.let { "${it}p" }
+                    ?: downloadItem.format.container.uppercase().takeIf(String::isNotBlank).orEmpty()
+            }
+            tvSubtitle.text = listOf(site, quality).filter(String::isNotBlank).joinToString(" · ")
             val progressPercent = if (downloadItem.totalBytes > 0) {
                 (downloadItem.downloadedBytes * 100 / downloadItem.totalBytes).toInt().coerceIn(0, 100)
             } else 0

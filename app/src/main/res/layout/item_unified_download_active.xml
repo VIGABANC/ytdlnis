@@ -15,7 +15,7 @@
     <!-- Video thumbnail with rounded corners -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="76dp"
-        android:layout_height="56dp"
+        android:layout_height="43dp"
         android:layout_marginEnd="12dp"
         app:cardCornerRadius="8dp"
         app:cardElevation="0dp"
@@ -49,6 +49,16 @@
             android:textSize="14sp"
             android:textStyle="bold"
             tools:text="Tes deux index vont se rater(720P_HD)" />
+
+        <TextView
+            android:id="@+id/tvSubtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp"
+            tools:text="youtube.com · 720p MP4" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/progressBar"
