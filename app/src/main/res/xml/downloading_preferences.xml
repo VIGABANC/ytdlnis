@@ -114,9 +114,9 @@
             app:title="@string/concurrent_fragments" />
 
         <SeekBarPreference
-            android:defaultValue="1"
+            android:defaultValue="3"
             android:icon="@drawable/ic_concurrent_downloads"
-            android:max="10"
+            android:max="5"
             app:key="concurrent_downloads"
             app:min="1"
             app:showSeekBarValue="true"

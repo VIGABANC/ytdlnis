@@ -37,8 +37,8 @@ import com.mediasaver.app.util.Extensions.toStringDuration
 import com.mediasaver.app.util.FileUtil
 import com.mediasaver.app.util.NotificationUtil
 import com.mediasaver.app.util.WorkerEventBus
+import com.mediasaver.app.util.DownloadQueueConcurrency
 import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
-import com.mediasaver.app.engine.extractors.ytdlp.AdaptiveConcurrencyManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -110,7 +111,6 @@ class DownloadWorker(
         val ytdlpUtil = YTDLPUtil(context, commandTemplateDao)
         val handler = Handler(Looper.getMainLooper())
         val alarmScheduler = AlarmScheduler(context)
-        val concurrencyManager = AdaptiveConcurrencyManager(context)
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
         val time = System.currentTimeMillis() + 6000
         val priorityItemIDs = (inputData.getLongArray("priority_item_ids") ?: longArrayOf()).toMutableList()
@@ -144,7 +144,9 @@ class DownloadWorker(
         val (minDelay, maxDelay) = com.mediasaver.app.util.PreferenceParsing.delayRange(downloadDelay)
         val hasDownloadDelay = minDelay > 0 || maxDelay > 0
 
-        queuedItems.collectLatest { items ->
+        combine(queuedItems, DownloadQueueConcurrency.observe(sharedPreferences)) { items, configuredLimit ->
+            items to configuredLimit
+        }.collectLatest { (items, configuredLimit) ->
             if (this@DownloadWorker.isStopped) return@collectLatest
 
             runningYTDLInstances.clear()
@@ -178,11 +180,10 @@ class DownloadWorker(
                 return@collectLatest
             }
 
-            val concurrencyConfig = concurrencyManager.getCurrentConfig()
             val rawSlots = if (hasDownloadDelay) {
                 1 - running.size
             } else {
-                concurrencyConfig.maxConcurrentDownloads - running.size
+                configuredLimit - running.size
             }
             val availableSlots = rawSlots.coerceAtLeast(0)
             if (availableSlots == 0) {
