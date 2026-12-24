@@ -76,6 +76,13 @@ object Migrations {
         //add description to cookies
         Migration(25, 26) { database ->
             database.execSQL("ALTER TABLE cookies ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        },
+        Migration(30, 31) { database ->
+            database.execSQL("ALTER TABLE downloads ADD COLUMN downloadedBytes INTEGER NOT NULL DEFAULT 0")
+            database.execSQL("ALTER TABLE downloads ADD COLUMN totalBytes INTEGER NOT NULL DEFAULT 0")
+            database.execSQL("ALTER TABLE downloads ADD COLUMN bytesPerSecond INTEGER NOT NULL DEFAULT 0")
+            database.execSQL("ALTER TABLE downloads ADD COLUMN etaSeconds INTEGER NOT NULL DEFAULT -1")
+            database.execSQL("ALTER TABLE downloads ADD COLUMN errorMessage TEXT NOT NULL DEFAULT ''")
         }
     )
 

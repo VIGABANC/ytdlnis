@@ -53,5 +53,15 @@ data class DownloadItem(
     @ColumnInfo(defaultValue = "0")
     var mergeCuts: Boolean = false,
     @ColumnInfo(defaultValue = "")
-    var referer: String = ""
+    var referer: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var downloadedBytes: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    var totalBytes: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    var bytesPerSecond: Long = 0,
+    @ColumnInfo(defaultValue = "-1")
+    var etaSeconds: Long = -1,
+    @ColumnInfo(defaultValue = "")
+    var errorMessage: String = ""
 ) : Parcelable

@@ -300,6 +300,7 @@ class DownloadWorker(
                             dao.update(downloadItem)
                         }
 
+                        var lastProgressPersistAt = 0L
                         runCatchingSuspend {
                             RuntimeManager.getInstance().destroyProcessById(downloadItem.id.toString())
                             RuntimeManager.getInstance().runKillable(downloadItem.id.toString()) { processId ->
@@ -309,6 +310,21 @@ class DownloadWorker(
                                     redirectErrorStream = true,
                                     usingCacheDir = true
                                 ) { progress, _, line ->
+                                    DownloadProgressParser.parse(line)?.let { parsed ->
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastProgressPersistAt >= 500L || parsed.percent >= 100) {
+                                            lastProgressPersistAt = now
+                                            workerScope.launch {
+                                                dao.updateProgress(
+                                                    downloadItem.id,
+                                                    parsed.downloadedBytes,
+                                                    parsed.totalBytes,
+                                                    parsed.bytesPerSecond,
+                                                    parsed.etaSeconds
+                                                )
+                                            }
+                                        }
+                                    }
                                     WorkerEventBus.post(
                                         WorkerProgress(
                                             progress.toInt(),

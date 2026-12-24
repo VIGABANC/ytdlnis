@@ -166,6 +166,27 @@ class UnifiedDownloadAdapter(
         fun bind(downloadItem: DownloadItem) {
             val context = itemView.context
             tvTitle.text = downloadItem.title.ifBlank { downloadItem.url }
+            val progressPercent = if (downloadItem.totalBytes > 0) {
+                (downloadItem.downloadedBytes * 100 / downloadItem.totalBytes).toInt().coerceIn(0, 100)
+            } else 0
+            progressBar.setProgressCompat(progressPercent, false)
+            tvProgress.text = buildString {
+                if (downloadItem.totalBytes > 0) {
+                    append("$progressPercent% · ")
+                    append(FileUtil.convertFileSize(downloadItem.downloadedBytes))
+                    append(" / ")
+                    append(FileUtil.convertFileSize(downloadItem.totalBytes))
+                }
+                if (downloadItem.bytesPerSecond > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append(FileUtil.convertFileSize(downloadItem.bytesPerSecond))
+                    append("/s")
+                }
+                if (downloadItem.etaSeconds >= 0 && downloadItem.totalBytes > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append("${downloadItem.etaSeconds}s")
+                }
+            }.ifEmpty { "0 %" }
 
             // Assign tags so live events from WorkerEventBus can update smoothly
             progressBar.tag = "${downloadItem.id}##progress"
