@@ -35,7 +35,6 @@ import com.mediasaver.app.util.Extensions.isYoutubeWatchVideosURL
 import com.mediasaver.app.util.Extensions.readJsonValue
 import com.mediasaver.app.util.Extensions.toStringDuration
 import com.mediasaver.app.util.FileUtil
-import com.mediasaver.app.util.DownloadQueueConcurrency
 import com.mediasaver.app.util.FormatUtil
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -1128,10 +1127,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
         val configuredFragments = sharedPreferences.getInt("concurrent_fragments", 8)
         val domainCappedFragments = resolveConcurrentFragments(downloadItem.url, configuredFragments)
-        val concurrentTasks = DownloadQueueConcurrency.coerceConfiguredLimit(
-            sharedPreferences.getInt(DownloadQueueConcurrency.PREFERENCE_KEY, DownloadQueueConcurrency.DEFAULT_LIMIT)
-        )
-        val concurrentFragments = DownloadConnectionPolicy.fragmentsPerTask(concurrentTasks, domainCappedFragments)
+        val concurrentFragments = DownloadConnectionPolicy.fragmentsPerTask(domainCappedFragments)
         if (concurrentFragments > 1) request.addOption("-N", concurrentFragments)
 
         val retries = sharedPreferences.getString("retries", "5").orEmpty().ifBlank { "5" }
