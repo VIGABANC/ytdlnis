@@ -9,22 +9,20 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.fragment.findNavController
+import androidx.core.os.bundleOf
 import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.databinding.DialogBrowserDetectedLinksBinding
 import com.mediasaver.app.R
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Bottom sheet showing links detected on the current browser page.
  *
  * Clicking a link copies its URL to the clipboard and shows a toast.
  */
-class DetectedLinksBottomSheetDialog(
-    private val detectedLinksFlow: StateFlow<List<DetectedLink>>,
-    private val onRescan: (() -> Unit)? = null,
-    private val onDownloadSelectedLinks: ((List<DetectedLink>) -> Unit)? = null
-) : BottomSheetDialogFragment() {
+class DetectedLinksBottomSheetDialog : BottomSheetDialogFragment() {
 
     private var _binding: DialogBrowserDetectedLinksBinding? = null
     private val binding get() = _binding!!
@@ -49,7 +47,9 @@ class DetectedLinksBottomSheetDialog(
         binding.rvDetectedLinks.layoutManager = LinearLayoutManager(requireContext())
         binding.rvDetectedLinks.adapter = adapter
 
-        val links = detectedLinksFlow.value
+        val browser = ViewModelProvider(requireActivity(), BrowserViewModel.Factory(requireContext()))[BrowserViewModel::class.java]
+        val engine = browser.tabManager.getActiveEngine()
+        val links = engine?.detectedLinksFlow?.value.orEmpty()
         adapter.submitList(links)
 
         val count = links.size
@@ -60,7 +60,7 @@ class DetectedLinksBottomSheetDialog(
             binding.layoutLinkActions.visibility = View.GONE
             binding.rvDetectedLinks.visibility = View.GONE
             binding.btnEmptyRescanLinks.setOnClickListener {
-                onRescan?.invoke()
+                engine?.rescan()
                 dismiss()
             }
         } else {
@@ -68,7 +68,7 @@ class DetectedLinksBottomSheetDialog(
             binding.layoutLinkActions.visibility = View.VISIBLE
             binding.rvDetectedLinks.visibility = View.VISIBLE
             adapter.onSelectionChanged = { selectedCount ->
-                if (selectedCount > 0 && onDownloadSelectedLinks != null) {
+                if (selectedCount > 0) {
                     binding.btnDownloadSelectedLinks.visibility = View.VISIBLE
                     binding.btnDownloadSelectedLinks.text = getString(R.string.download_selected_links, selectedCount)
                 } else {
@@ -90,7 +90,34 @@ class DetectedLinksBottomSheetDialog(
             binding.btnDownloadSelectedLinks.setOnClickListener {
                 val selected = adapter.getSelectedLinks()
                 if (selected.isNotEmpty()) {
-                    onDownloadSelectedLinks?.invoke(selected)
+                    val downloads = ViewModelProvider(requireActivity())[com.mediasaver.app.database.viewmodel.DownloadViewModel::class.java]
+                    val card = ViewModelProvider(requireActivity())[com.mediasaver.app.database.viewmodel.DownloadCardViewModel::class.java]
+                    val pageUrl = engine?.navigationState?.value?.currentUrl.orEmpty()
+                    val results = selected.map { link ->
+                        downloads.createEmptyResultItem(link.url).copy(
+                            title = link.title.ifBlank { link.url },
+                            thumb = link.thumbnailUrl ?: ""
+                        )
+                    }
+                    val items = results.map { result ->
+                        downloads.createDownloadItemFromResult(
+                            result = result,
+                            givenType = com.mediasaver.app.database.enums.DownloadType.video
+                        ).apply { referer = pageUrl }
+                    }
+                    if (items.size == 1) {
+                        card.setResultItem(results.first())
+                        card.setDownloadItem(items.first())
+                        requireParentFragment().findNavController().navigate(
+                            R.id.downloadBottomSheetDialog,
+                            bundleOf("type" to items.first().type)
+                        )
+                    } else {
+                        downloads.insertToProcessing(items)
+                        requireParentFragment().findNavController().navigate(
+                            R.id.action_browserFragment_to_downloadMultipleBottomSheetDialog2
+                        )
+                    }
                     dismiss()
                 }
             }

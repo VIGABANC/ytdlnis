@@ -170,8 +170,13 @@ class ShareActivity : BaseActivity() {
 
             quickDownload = intent.getBooleanExtra("quick_download", sharedPreferences.getBoolean("quick_download", false) || sharedPreferences.getString("preferred_download_type", "video") == "command")
             val data = when(action){
-                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)!!
-                else -> intent.dataString!!
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+                else -> intent.dataString
+            }?.takeIf { it.isNotBlank() } ?: run {
+                intent.setClass(this, MainActivity::class.java)
+                startActivity(intent)
+                finishAffinity()
+                return
             }
 
             val inputQuery = data.extractURL()
@@ -193,7 +198,9 @@ class ShareActivity : BaseActivity() {
                     result = existingResults.first()
                 }
 
-                val downloadType = DownloadType.valueOf(type ?: downloadViewModel.getDownloadType(url = result.url).toString())
+                val downloadType = runCatching {
+                    DownloadType.valueOf(type ?: downloadViewModel.getDownloadType(url = result.url).toString())
+                }.getOrDefault(downloadViewModel.getDownloadType(url = result.url))
                 if (sharedPreferences.getBoolean("download_card", true) && !background){
 
                     downloadCardViewModel.setResultItem(result)

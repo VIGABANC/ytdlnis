@@ -27,5 +27,7 @@ data class GithubReleaseAsset(
     @SerializedName(value = "browser_download_url")
     var browser_download_url: String,
     @SerializedName(value = "size")
-    var size: Long
+    var size: Long,
+    @SerializedName(value = "digest")
+    var digest: String? = null
 )

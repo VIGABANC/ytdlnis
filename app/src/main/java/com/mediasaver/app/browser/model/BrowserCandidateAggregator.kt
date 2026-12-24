@@ -21,18 +21,20 @@ object BrowserCandidateAggregator {
         resolvedResults: List<CandidateMediaResult>,
         detectedLinks: List<DetectedLink>
     ): List<CandidateMediaResult> {
-        val merged = mutableListOf<CandidateMediaResult>()
-        val seenUrls = mutableSetOf<String>()
+        val merged = linkedMapOf<String, CandidateMediaResult>()
 
         for (candidate in resolvedResults) {
-            if (seenUrls.add(candidate.url)) {
-                merged.add(candidate)
-            }
+            val canonical = if (candidate is CandidateMediaResult.Success) {
+                candidate.item.playlistURL?.takeIf(String::isNotBlank) ?: candidate.item.url
+            } else candidate.url
+            merged.putIfAbsent(CanonicalMediaUrl.of(canonical), candidate)
         }
 
+        var fallbackIndex = 0
         for (link in detectedLinks) {
             if (merged.size >= MAX_DISPLAY_CANDIDATES) break
-            if (link.url in seenUrls) continue
+            val key = CanonicalMediaUrl.of(link.url)
+            if (key in merged) continue
             if (!PageMediaResolver.isExtractableUrl(link.url)) continue
             if (AdvertisingBlocklist.isAdvertisingResource(link.url)) continue
 
@@ -41,12 +43,9 @@ object BrowserCandidateAggregator {
             val isEligible = isDirect || isSupportedSingle || PageContextClassifier.isCandidateEligible(link.url)
             if (!isEligible) continue
 
-            seenUrls.add(link.url)
-            val cleanTitle = if (PageContextClassifier.isUrlLikeTitle(link.title)) {
-                link.url
-            } else {
-                java.text.Normalizer.normalize(link.title.trim(), java.text.Normalizer.Form.NFC)
-            }
+            fallbackIndex += 1
+            val cleanTitle = MediaMetadataRules.cleanTitle(link.title)
+                ?: "${runCatching { java.net.URI(link.url).host?.removePrefix("www.") }.getOrNull() ?: "Media"} $fallbackIndex"
             val durationStr = link.durationSeconds?.takeIf { it > 0 }?.let { secs ->
                 val h = secs / 3600
                 val m = (secs % 3600) / 60
@@ -61,16 +60,16 @@ object BrowserCandidateAggregator {
                 title = cleanTitle,
                 author = "",
                 duration = durationStr,
-                thumb = link.thumbnailUrl ?: "",
+                thumb = MediaMetadataRules.validThumbnail(link.thumbnailUrl).orEmpty(),
                 website = "",
                 playlistTitle = "",
                 formats = emptyList(),
                 urls = "",
                 chapters = null
             )
-            merged.add(CandidateMediaResult.Success(item))
+            merged[key] = CandidateMediaResult.Success(item)
         }
 
-        return merged
+        return merged.values.toList()
     }
 }

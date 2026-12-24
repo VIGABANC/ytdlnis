@@ -36,11 +36,12 @@ class AlarmScheduler(private val context: Context) {
         cancel()
 
         //schedule starting alarm
-        val startingTime = preferences.getString("schedule_start", "00:00")!!
+        val (startingHour, startingMinute) = readTime("schedule_start", 0 to 0)
         val sTime = Calendar.getInstance()
-        sTime.set(Calendar.HOUR_OF_DAY, startingTime.split(":")[0].toInt())
-        sTime.set(Calendar.MINUTE, startingTime.split(":")[1].toInt())
+        sTime.set(Calendar.HOUR_OF_DAY, startingHour)
+        sTime.set(Calendar.MINUTE, startingMinute)
         sTime.set(Calendar.SECOND, 0)
+        sTime.set(Calendar.MILLISECOND, 0)
         val time = calculateNextTime(sTime)
 
         //schedule starting work
@@ -56,11 +57,12 @@ class AlarmScheduler(private val context: Context) {
         )
 
         //schedule closing work
-        val endingTime = preferences.getString("schedule_end", "05:00")!!
+        val (endingHour, endingMinute) = readTime("schedule_end", 5 to 0)
         val eTime = Calendar.getInstance()
-        eTime.set(Calendar.HOUR_OF_DAY, endingTime.split(":")[0].toInt())
-        eTime.set(Calendar.MINUTE, endingTime.split(":")[1].toInt())
-        sTime.set(Calendar.SECOND, 0)
+        eTime.set(Calendar.HOUR_OF_DAY, endingHour)
+        eTime.set(Calendar.MINUTE, endingMinute)
+        eTime.set(Calendar.SECOND, 0)
+        eTime.set(Calendar.MILLISECOND, 0)
         val calendar = calculateNextTime(eTime)
 
         alarmManager?.setExactAndAllowWhileIdle(
@@ -77,18 +79,16 @@ class AlarmScheduler(private val context: Context) {
 
     fun cancel() {
         val intent = Intent(context, ScheduleAlarmReceiver::class.java)
-        val pendingIntent = PendingIntent.getService(context, 0, intent,
+        val pendingIntent = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
 
 
         val cancelIntent = Intent(context, CancelScheduleAlarmReceiver::class.java)
-        val cancelPendingIntent = PendingIntent.getService(context, 0, cancelIntent,
+        val cancelPendingIntent = PendingIntent.getBroadcast(context, 0, cancelIntent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
 
-        runCatching {
-            alarmManager?.cancel(pendingIntent)
-            alarmManager?.cancel(cancelPendingIntent)
-        }
+        pendingIntent?.let { alarmManager?.cancel(it) }
+        cancelPendingIntent?.let { alarmManager?.cancel(it) }
     }
 
     private fun calculateNextTime(c: Calendar) : Calendar {
@@ -109,32 +109,15 @@ class AlarmScheduler(private val context: Context) {
         val currentHour = now.get(Calendar.HOUR_OF_DAY)
         val currentMinute = now.get(Calendar.MINUTE)
 
-        val startingTime = preferences.getString("schedule_start", "00:00")!!
-        val startingHour = startingTime.split(":")[0].toInt()
-        val startingMinute = startingTime.split(":")[1].toInt()
-
-        val endingTime = preferences.getString("schedule_end", "05:00")!!
-        var endingHour = endingTime.split(":")[0].toInt()
-        if (endingHour < 12 && endingHour < startingHour){
-            endingHour += 24
-        }
-        val endingMinute = endingTime.split(":")[1].toInt()
-
-        if (currentHour in startingHour..endingHour){
-            if (currentHour == endingHour){
-                if (currentMinute > endingMinute) {
-                    return false
-                }
-            }else if(currentHour == startingHour){
-                if (currentMinute < startingMinute){
-                    return false
-                }
-            }
-            return true
-        }
-
-        return false
+        return PreferenceParsing.isWithinSchedule(
+            currentHour to currentMinute,
+            readTime("schedule_start", 0 to 0),
+            readTime("schedule_end", 5 to 0)
+        )
     }
+
+    private fun readTime(key: String, fallback: Pair<Int, Int>): Pair<Int, Int> =
+        PreferenceParsing.clockTime(runCatching { preferences.getString(key, null) }.getOrNull(), fallback)
 
     fun canSchedule() : Boolean {
         return if (Build.VERSION.SDK_INT >= 31){

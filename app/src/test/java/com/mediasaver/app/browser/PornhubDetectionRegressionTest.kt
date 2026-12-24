@@ -295,6 +295,7 @@ class PornhubDetectionRegressionTest {
                     thumb = "https://ei.phncdn.com/thumb.jpg",
                     website = "pornhub.com",
                     playlistTitle = "",
+                    playlistURL = "https://www.pornhub.com/view_video.php?viewkey=sample-video",
                     formats = listOf(
                         com.mediasaver.app.database.models.Format(
                             format_id = "hls_${q}p",

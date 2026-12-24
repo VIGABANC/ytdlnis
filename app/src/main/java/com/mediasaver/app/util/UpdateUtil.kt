@@ -179,46 +179,13 @@ class UpdateUtil(var context: Context) {
         return withContext(Dispatchers.IO) {
             try {
                 val releaseVersion = release.assets.firstOrNull {
-                    it.name.contains(Build.SUPPORTED_ABIS[0])
+                    it.name.endsWith(".apk", ignoreCase = true) && it.name.contains(Build.SUPPORTED_ABIS[0])
                     && !it.name.contains("foss")
                     && !it.name.contains("izzy")
-                }!!
-                File(FileUtil.getDefaultApksPath()).mkdirs()
-                val tempApk = File(FileUtil.getDefaultApksPath(), "${releaseVersion.browser_download_url.split("/").last()}")
-
-                //download
-                val request = Request.Builder()
-                    .url(releaseVersion.browser_download_url)
-                    .build()
-
-                val response = sharedClient.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    return@withContext Result.failure(Throwable(response.body.string()))
-                }
-
-                val body = response.body
-                val totalBytes = body.contentLength()
-                var bytesDownloaded = 0L
-
-                body.byteStream().use { inputStream ->
-                    tempApk.outputStream().use { outputStream ->
-                        val buffer = ByteArray(8192) // 8KB buffer
-                        var bytesRead: Int
-
-                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                            if (!isActive) throw CancellationException("Download cancelled by user")
-
-                            outputStream.write(buffer, 0, bytesRead)
-                            bytesDownloaded += bytesRead
-
-                            // Calculate percentage
-                            val progress = ((bytesDownloaded * 100) / totalBytes)
-                            onProgress(progress)
-                        }
-                    }
-                }
-
-                Result.success(tempApk)
+                } ?: throw IllegalStateException("No compatible APK in release")
+                Result.success(VerifiedApkDownload.download(context, releaseVersion, onProgress))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -226,7 +193,7 @@ class UpdateUtil(var context: Context) {
     }
 
     companion object {
-        const val RELEASES_URL = "https://api.github.com/repos/deniscerri/MediaSaver/releases"
+        const val RELEASES_URL = "https://api.github.com/repos/deniscerri/ytdlnis/releases"
         const val APP_LAST_CHECK_KEY = "app_last_update_check"
         const val YTDLP_LAST_CHECK_KEY = "ytdlp_last_update_check"
         var updatingYTDL = false

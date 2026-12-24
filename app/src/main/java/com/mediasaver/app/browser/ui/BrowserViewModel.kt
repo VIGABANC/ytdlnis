@@ -19,6 +19,24 @@ class BrowserViewModel(context: Context) : ViewModel() {
     // Bubble position StateFlow persisted across configuration changes / rotation
     val bubblePosition = kotlinx.coroutines.flow.MutableStateFlow<Pair<Float, Float>?>(null)
 
+    private val prefs = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** Whether the floating download bubble is enabled. Persisted; default true. */
+    val bubbleEnabled = kotlinx.coroutines.flow.MutableStateFlow(
+        prefs.getBoolean(KEY_BUBBLE_ENABLED, true)
+    )
+
+    fun setBubbleEnabled(enabled: Boolean) {
+        bubbleEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_BUBBLE_ENABLED, enabled).apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "browser_prefs"
+        private const val KEY_BUBBLE_ENABLED = "browser_download_bubble"
+    }
+
     override fun onCleared() {
         super.onCleared()
         tabManager.destroy()

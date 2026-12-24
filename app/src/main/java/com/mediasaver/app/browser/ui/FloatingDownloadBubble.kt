@@ -45,8 +45,20 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
     enum class BubbleState {
         IDLE,
+        /** DOM scan session in progress (ScanLifecycleCoordinator SCANNING/SETTLING). */
+        SCANNING,
+        /** Extractor is resolving detected candidates to full metadata. */
         RESOLVING,
+        /** At least one media item detected but not all metadata resolved. */
         MEDIA_DETECTED,
+        /** More than one downloadable item on the page. */
+        MULTIPLE_MEDIA,
+        /** Scan finished and the single detected item is fully resolved. */
+        READY,
+        /** A download is currently in progress. */
+        DOWNLOADING,
+        /** Last scan/resolution failed with no media to show. */
+        ERROR,
         DRAG_HOVER
     }
 
@@ -182,7 +194,8 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.systemBars() or
-                    androidx.core.view.WindowInsetsCompat.Type.systemGestures()
+                    androidx.core.view.WindowInsetsCompat.Type.systemGestures() or
+                    androidx.core.view.WindowInsetsCompat.Type.ime()
             )
             insetLeft = bars.left
             insetTop = bars.top
@@ -256,17 +269,28 @@ class FloatingDownloadBubble @JvmOverloads constructor(
         val centerY = size / 2f
 
         when (currentState) {
-            BubbleState.IDLE, BubbleState.RESOLVING -> {
+            BubbleState.IDLE -> {
                 bubblePaint.color = MaterialColors.getColor(
                     context,
                     com.google.android.material.R.attr.colorSurfaceVariant,
                     Color.DKGRAY
                 )
-                bubblePaint.alpha = if (currentState == BubbleState.RESOLVING) 220 else 153
+                bubblePaint.alpha = 153
                 ivDownload.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
             }
 
-            BubbleState.MEDIA_DETECTED -> {
+            BubbleState.SCANNING, BubbleState.RESOLVING -> {
+                bubblePaint.color = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurfaceVariant,
+                    Color.DKGRAY
+                )
+                bubblePaint.alpha = 220
+                ivDownload.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            }
+
+            BubbleState.MEDIA_DETECTED, BubbleState.MULTIPLE_MEDIA,
+            BubbleState.READY, BubbleState.DOWNLOADING -> {
                 bubblePaint.color = MaterialColors.getColor(
                     context,
                     androidx.appcompat.R.attr.colorPrimary,
@@ -277,6 +301,21 @@ class FloatingDownloadBubble @JvmOverloads constructor(
                     context,
                     com.google.android.material.R.attr.colorOnPrimary,
                     Color.BLACK
+                )
+                ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
+            }
+
+            BubbleState.ERROR -> {
+                bubblePaint.color = MaterialColors.getColor(
+                    context,
+                    androidx.appcompat.R.attr.colorError,
+                    Color.RED
+                )
+                bubblePaint.alpha = 255
+                val iconColor = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnError,
+                    Color.WHITE
                 )
                 ivDownload.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
             }
@@ -387,10 +426,6 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     }
 
     override fun performClick(): Boolean {
-        // UI-G-03: Disable download action while actively resolving
-        if (currentState == BubbleState.RESOLVING) {
-            return false
-        }
         // Vibrate only on long press and drop — no vibrate on click
         onDownloadClickListener?.invoke()
         return super.performClick()
@@ -449,14 +484,23 @@ class FloatingDownloadBubble @JvmOverloads constructor(
     }
 
     /**
-     * Explicitly set the bubble state (IDLE, MEDIA_DETECTED, DRAG_HOVER).
+     * Explicitly set the bubble state and badge count.
+     * SCANNING and RESOLVING show the indeterminate spinner; all other states show
+     * the download icon. DRAG_HOVER remains owned by the view's drag handling.
      */
     fun setBubbleState(state: BubbleState, count: Int = 0) {
         currentState = state
         mediaCount = count
-        if (state == BubbleState.MEDIA_DETECTED) {
+        val showSpinner = state == BubbleState.SCANNING || state == BubbleState.RESOLVING
+        spinner.visibility = if (showSpinner) VISIBLE else GONE
+        ivDownload.visibility = if (showSpinner) INVISIBLE else VISIBLE
+        val hasMedia = state == BubbleState.MEDIA_DETECTED ||
+            state == BubbleState.MULTIPLE_MEDIA ||
+            state == BubbleState.READY ||
+            state == BubbleState.DOWNLOADING
+        if (hasMedia && count > 0) {
             tvBadge.text = if (count > 99) "99+" else count.toString()
-            tvBadge.visibility = if (count > 0) VISIBLE else GONE
+            tvBadge.visibility = VISIBLE
             startBounceAnimation()
         } else {
             tvBadge.visibility = GONE
@@ -472,7 +516,10 @@ class FloatingDownloadBubble @JvmOverloads constructor(
 
     private fun updateAccessibilityDescription() {
         contentDescription = when {
-            currentState == BubbleState.RESOLVING -> context.getString(R.string.resolving_media)
+            currentState == BubbleState.RESOLVING || currentState == BubbleState.SCANNING ->
+                context.getString(R.string.resolving_media)
+            currentState == BubbleState.ERROR -> context.getString(R.string.scan_failed)
+            currentState == BubbleState.DOWNLOADING -> context.getString(R.string.downloading)
             mediaCount > 0 -> context.getString(R.string.scan_finished_n, mediaCount)
             else -> context.getString(R.string.download)
         }

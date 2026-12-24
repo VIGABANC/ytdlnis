@@ -26,8 +26,8 @@ class UpdateMultipleDownloadsFormatsWorker(
         val resultRepo = ResultRepository(resDao, commandTemplateDao, context)
         val vm = DownloadViewModel(App.Companion.instance)
         val notificationUtil = NotificationUtil(context)
-        val ids = inputData.getLongArray("ids")!!.toMutableList()
-        val otherIdsInBundle = inputData.getLongArray("other_ids_in_bundle")!!.toMutableList()
+        val ids = inputData.getLongArray("ids")?.toMutableList() ?: return Result.failure()
+        val otherIdsInBundle = inputData.getLongArray("other_ids_in_bundle")?.toMutableList() ?: mutableListOf()
         val workID = inputData.getInt("id", 0)
         if (workID == 0) return Result.failure()
 

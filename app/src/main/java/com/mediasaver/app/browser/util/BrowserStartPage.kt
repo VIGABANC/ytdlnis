@@ -1,6 +1,8 @@
 package com.mediasaver.app.browser.util
 
 import android.content.Context
+import android.text.TextUtils
+import com.mediasaver.app.R
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.URLEncoder
@@ -30,6 +32,11 @@ object BrowserStartPage {
         return url == START_PAGE_URL
     }
 
+    fun isStartPageNavigationUrl(url: String): Boolean = runCatching {
+        val uri = java.net.URI(url)
+        uri.scheme.equals("mediastart", true) && uri.host.equals("navigate", true)
+    }.getOrDefault(false)
+
     fun isStartPageOrigin(origin: String): Boolean = runCatching {
         val uri = java.net.URI(origin)
         uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && uri.port == -1
@@ -39,10 +46,11 @@ object BrowserStartPage {
      * Load the start page HTML from assets.
      */
     fun loadHtml(context: Context): String {
+        val searchPlaceholder = TextUtils.htmlEncode(context.getString(R.string.search))
         return try {
             context.assets.open("browser_start_page.html").use { stream ->
                 BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { reader ->
-                    reader.readText()
+                    reader.readText().replace("Search Google or enter address", searchPlaceholder)
                 }
             }
         } catch (e: Exception) {
@@ -55,7 +63,7 @@ object BrowserStartPage {
             input:focus{box-shadow:0 2px 8px rgba(0,0,0,0.15)}
             </style></head><body><div class="c">
             <h1 style="font-size:48px;font-weight:400"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC05">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></h1>
-            <input type="text" placeholder="Search Google or enter address" autofocus onkeydown="if(event.key==='Enter'&&this.value.trim())window.AndroidBridge.postMessage(JSON.stringify({input:this.value.trim()}))">
+            <input type="text" placeholder="$searchPlaceholder" autofocus onkeydown="if(event.key==='Enter'&&this.value.trim()){var v=this.value.trim();if(window.AndroidBridge&&window.AndroidBridge.postMessage)window.AndroidBridge.postMessage(JSON.stringify({input:v}));else window.location.href='mediastart://navigate?input='+encodeURIComponent(v)}">
             </div></body></html>
             """.trimIndent()
         }

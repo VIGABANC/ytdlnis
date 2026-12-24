@@ -283,12 +283,28 @@ class DownloadQueueMainFragment : Fragment() {
                 WorkerEventBus.events.collectLatest { event ->
                     val progressBar = recyclerView.findViewWithTag<LinearProgressIndicator>("${event.downloadItemID}##progress")
                     val tvProgress = recyclerView.findViewWithTag<TextView>("${event.downloadItemID}##progressText")
+                    val tvStatus = recyclerView.findViewWithTag<TextView>("${event.downloadItemID}##statusText")
+
+                    // Phase label comes from the real engine output line
+                    // (merging/converting/saving), never from a timer.
+                    val phaseLabel = when (com.mediasaver.app.work.DownloadPhaseResolver.phaseFromOutputLine(event.output)) {
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.MERGING -> getString(R.string.phase_merging)
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.CONVERTING -> getString(R.string.phase_converting)
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.SAVING -> getString(R.string.phase_saving)
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.WAITING -> getString(R.string.phase_waiting)
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.DOWNLOADING -> getString(R.string.downloading)
+                        com.mediasaver.app.work.DownloadPhaseResolver.Phase.RESOLVING -> getString(R.string.resolving_media)
+                        null -> null
+                    }
 
                     requireActivity().runOnUiThread {
                         try {
                             if (event.progress in 0..100) {
                                 progressBar?.setProgressCompat(event.progress, true)
                                 tvProgress?.text = "${event.progress} %"
+                            }
+                            if (phaseLabel != null) {
+                                tvStatus?.text = phaseLabel
                             }
                         } catch (ignored: Exception) {}
                     }

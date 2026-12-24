@@ -1,7 +1,6 @@
 package com.mediasaver.app.database
 
 import android.content.Context
-import android.util.Log
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
@@ -117,20 +116,26 @@ abstract class DBManager : RoomDatabase(){
             val current = context.getDatabasePath("MediaSaverDatabase")
             if (!legacy.exists() || current.exists()) return
 
-            current.parentFile?.mkdirs()
-            try {
-                // Copy main db + WAL + SHM atomically enough for a cold-start migration.
-                listOf("", "-wal", "-shm").forEach { suffix ->
-                    val src = File("${legacy.path}$suffix")
-                    val dst = File("${current.path}$suffix")
-                    if (src.exists()) {
-                        src.copyTo(dst, overwrite = true)
-                    }
-                }
-                // Keep the legacy file so a rollback of this build still works.
-            } catch (t: Throwable) {
-                Log.e("DBManager", "Legacy DB migration failed; starting fresh", t)
+            check(current.parentFile?.let { it.isDirectory || it.mkdirs() } == true) {
+                "Cannot create database directory"
             }
+            // The destination main file is the completion marker. Publish it last so an
+            // interrupted copy is retried rather than opening a partial database.
+            listOf("-wal", "-shm").forEach { suffix ->
+                val src = File("${legacy.path}$suffix")
+                val dst = File("${current.path}$suffix")
+                if (src.exists()) src.copyTo(dst, overwrite = true)
+                else check(!dst.exists() || dst.delete()) { "Cannot remove stale database sidecar" }
+            }
+            val temporary = File("${current.path}.migration")
+            legacy.inputStream().use { input ->
+                temporary.outputStream().use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+            check(temporary.renameTo(current)) { "Cannot publish migrated database" }
+            // Retain the original database for recovery.
         }
 
     }

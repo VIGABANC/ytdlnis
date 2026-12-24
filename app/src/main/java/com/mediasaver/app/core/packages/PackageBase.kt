@@ -96,7 +96,7 @@ abstract class PackageBase {
         //try init bundled
         val bundledZip = File(context.applicationInfo.nativeLibraryDir, bundledZipName)
         initBundled(context, bundledZip, packageDir)
-        if (apkPackage.isNotBlank()) {
+        if (apkPackage.isNotBlank() && RuntimePackageTrust.isTrustedInstalled(context, apkPackage)) {
             //try init from package apk
             try {
                 context.packageManager.getApplicationInfo(apkPackage, 0)
@@ -163,21 +163,21 @@ abstract class PackageBase {
     fun getLocation(context: Context, baseDir: File): PackageLocation {
         //downloaded apk location
         var packageBinDir: String? = null
-        if (apkPackage.isNotBlank()) {
+        if (apkPackage.isNotBlank() && RuntimePackageTrust.isTrustedInstalled(context, apkPackage)) {
             try {
                 packageBinDir = context.packageManager.getApplicationInfo(apkPackage, 0).nativeLibraryDir
             } catch (e: Exception) {}
         }
-        val downloadedBinDir = File(packageBinDir ?: "")
+        val downloadedBinDir = packageBinDir?.let(::File) ?: getDownloadedDir(context)
         val downloadedLDDir = getDownloadedDir(context)
-        val downloadedExe = File(packageBinDir, "lib$executableName.so")
+        val downloadedExe = File(downloadedBinDir, "lib$executableName.so")
 
         //bundled location
         val bundledBinDir = File(context.applicationInfo.nativeLibraryDir)
         val bundledLDDir = File(File(baseDir, packagesRoot), packageFolderName)
         val bundledExe = File(bundledBinDir, "lib$executableName.so")
 
-        val isPackageActive = downloadedExe.exists()
+        val isPackageActive = packageBinDir != null && downloadedExe.exists()
         val isBundleActive = bundledExe.exists()
 
         val finalExe: File
@@ -206,44 +206,21 @@ abstract class PackageBase {
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag", "Range")
-    suspend fun downloadReleaseApk(release: PackageRelease, onProgress: (Long) -> Unit) : Result<File> {
+    suspend fun downloadReleaseApk(context: Context, release: PackageRelease, onProgress: (Long) -> Unit) : Result<File> {
         return withContext(Dispatchers.IO) {
             try {
-                File(FileUtil.getDefaultApksPath()).mkdirs()
-                val tempApk = File(FileUtil.getDefaultApksPath(), "${packageFolderName}_${release.version.replace(".", "")}.apk")
-                tempApk.delete()
-
-                val request = Request.Builder()
-                    .url(release.assets.first().browser_download_url)
-                    .build()
-
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).mkdirs()
-                val response = sharedClient.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    return@withContext Result.failure(Throwable(response.body.string()))
+                val asset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                    ?: throw IllegalStateException("No compatible APK in release")
+                val apk = com.mediasaver.app.util.VerifiedApkDownload.download(context, asset, onProgress)
+                try {
+                    RuntimePackageTrust.recordVerifiedApk(context, apkPackage, apk)
+                    Result.success(apk)
+                } catch (e: Exception) {
+                    apk.delete()
+                    throw e
                 }
-
-                val body = response.body
-                val totalBytes = body.contentLength()
-                var bytesDownloaded = 0L
-
-                body.byteStream().use { inputStream ->
-                    tempApk.outputStream().use { outputStream ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-
-                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                            if (!isActive) throw CancellationException("Download cancelled by user")
-
-                            outputStream.write(buffer, 0, bytesRead)
-                            bytesDownloaded += bytesRead
-                            val progress = ((bytesDownloaded * 100) / totalBytes)
-                            onProgress(progress)
-                        }
-                    }
-                }
-
-                Result.success(tempApk)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -300,8 +277,8 @@ abstract class PackageBase {
                         .onEach {
                             // e.g. nodejs-1.0.0-arm64-v8a
                             it.version = it.tag_name.split("-")[1]
-                            it.assets = it.assets.filter { a -> a.name.contains(supportedArch) }
-                            it.downloadSize = it.assets.first().size
+                            it.assets = it.assets.filter { a -> a.name.contains(supportedArch) && a.name.endsWith(".apk", ignoreCase = true) }
+                            it.downloadSize = it.assets.firstOrNull()?.size ?: 0
                             it.isInstalled = downloadedVersion == "v${it.version}"
                             it.isBundled = location.isBundled && bundledVersion == "v${it.version}"
 
@@ -323,7 +300,7 @@ abstract class PackageBase {
     }
 
     fun getDownloadedPackageAppVersion(context: Context): String? {
-        if (apkPackage.isBlank()) return null
+        if (apkPackage.isBlank() || !RuntimePackageTrust.isTrustedInstalled(context, apkPackage)) return null
         return try {
             val packageManager = context.packageManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

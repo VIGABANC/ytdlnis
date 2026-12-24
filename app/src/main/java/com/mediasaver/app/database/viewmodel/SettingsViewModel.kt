@@ -9,9 +9,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.preference.PreferenceManager
+import androidx.room.withTransaction
 import androidx.work.WorkManager
 import com.mediasaver.app.App
 import com.mediasaver.app.BuildConfig
+import com.mediasaver.app.core.packages.RuntimePackageTrust
 import com.mediasaver.app.database.DBManager
 import com.mediasaver.app.database.models.RestoreAppDataItem
 import com.mediasaver.app.database.models.SearchSettingsItem
@@ -28,6 +30,7 @@ import com.mediasaver.app.util.FileUtil
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -142,7 +145,7 @@ class SettingsViewModel(private val application: Application) : AndroidViewModel
                 tempDir.mkdirs()
                 File(tempDir, fileName).writeText(GsonBuilder().setPrettyPrinting().create().toJson(json))
 
-                val destination = preferences.getString("backup_path", "")!!.ifBlank { FileUtil.getBackupPath(application) }
+                val destination = preferences.getString("backup_path", "").orEmpty().ifBlank { FileUtil.getBackupPath(application) }
                 val movedFiles = FileUtil.moveFile(tempDir, application, destination, false) { }
                 val path = movedFiles.firstOrNull()
                     ?: throw IOException("Couldn't save the backup to ${FileUtil.formatPath(destination)}")
@@ -161,137 +164,85 @@ class SettingsViewModel(private val application: Application) : AndroidViewModel
     }
 
     suspend fun restoreData(data: RestoreAppDataItem, context: Context, resetData: Boolean = false) : Boolean {
-        val result = kotlin.runCatching {
-            data.settings?.apply {
-                val prefs = this
-                PreferenceManager.getDefaultSharedPreferences(context).edit(commit = true){
-                    clear()
-                    prefs.forEach {
-                        val key = it.key
-                        when(it.type){
-                            "String" -> {
-                                putString(key, it.value)
-                            }
-                            "Boolean" -> {
-                                putBoolean(key, it.value.toBoolean())
-                            }
-                            "Int" -> {
-                                putInt(key, it.value.toInt())
-                            }
-                            "HashSet" -> {
-                                val value = it.value.replace("(\")|(\\[)|(])|([ \\t])".toRegex(), "").split(",")
-                                putStringSet(key, value.toHashSet())
-                            }
-                        }
-                    }
-                }
+        return try {
+            // Validate preferences before the database transaction can change any rows.
+            data.settings?.filterNot { RuntimePackageTrust.isTrustPreferenceKey(it.key) }?.forEach {
+                if (it.type == "Int") it.value.toInt()
+                if (it.type == "Boolean") require(it.value == "true" || it.value == "false")
             }
-
-            data.searchResults?.apply {
-                withContext(Dispatchers.IO){
+            withContext(Dispatchers.IO) {
+                DBManager.getInstance(application).withTransaction {
+                data.searchResults?.let {
                     if (resetData) resultRepository.deleteAll()
-                    data.searchResults!!.forEach {
-                        resultRepository.insert(it)
-                    }
+                    it.forEach { item -> resultRepository.insert(item) }
                 }
-            }
-
-            data.downloads?.apply {
-                withContext(Dispatchers.IO){
+                data.downloads?.let {
                     if (resetData) historyRepository.deleteAll(false)
-                    data.downloads!!.forEach {
-                        historyRepository.insert(it)
-                    }
+                    it.forEach { item -> historyRepository.insert(item) }
                 }
-            }
-
-            data.queued?.apply {
-                withContext(Dispatchers.IO){
+                data.queued?.let {
                     if (resetData) downloadRepository.deleteQueued()
-                    data.queued!!.forEach {
-                        downloadRepository.insert(it)
-                    }
-                    downloadRepository.startDownloadWorker(listOf(), application)
+                    it.forEach { item -> downloadRepository.insert(item) }
                 }
-            }
-
-            data.cancelled?.apply {
-                withContext(Dispatchers.IO){
+                data.scheduled?.let {
+                    if (resetData) downloadRepository.deleteScheduled()
+                    it.forEach { item -> downloadRepository.insert(item) }
+                }
+                data.cancelled?.let {
                     if (resetData) downloadRepository.deleteCancelled()
-                    data.cancelled!!.forEach {
-                        downloadRepository.insert(it)
-                    }
+                    it.forEach { item -> downloadRepository.insert(item) }
                 }
-            }
-
-            data.errored?.apply {
-                withContext(Dispatchers.IO){
+                data.errored?.let {
                     if (resetData) downloadRepository.deleteErrored()
-                    data.errored!!.forEach {
-                        downloadRepository.insert(it)
-                    }
+                    it.forEach { item -> downloadRepository.insert(item) }
                 }
-            }
-
-            data.saved?.apply {
-                withContext(Dispatchers.IO){
+                data.saved?.let {
                     if (resetData) downloadRepository.deleteSaved()
-                    data.saved!!.forEach {
-                        downloadRepository.insert(it)
-                    }
+                    it.forEach { item -> downloadRepository.insert(item) }
                 }
-            }
-
-            data.cookies?.apply {
-                withContext(Dispatchers.IO){
+                data.cookies?.let {
                     if (resetData) cookieRepository.deleteAll()
-                    data.cookies!!.forEach {
-                        cookieRepository.insert(it)
-                    }
-
-                    cookieRepository.updateCookieFile()
+                    it.forEach { item -> cookieRepository.insert(item) }
                 }
-            }
-
-            data.templates?.apply {
-                withContext(Dispatchers.IO){
+                data.templates?.let {
                     if (resetData) commandTemplateRepository.deleteAll()
-                    data.templates!!.forEach {
-                        commandTemplateRepository.insert(it)
-                    }
+                    it.forEach { item -> commandTemplateRepository.insert(item) }
                 }
-            }
-
-            data.shortcuts?.apply {
-                withContext(Dispatchers.IO){
+                data.shortcuts?.let {
                     if (resetData) commandTemplateRepository.deleteAllShortcuts()
-                    data.shortcuts!!.forEach {
-                        commandTemplateRepository.insertShortcut(it)
-                    }
+                    it.forEach { item -> commandTemplateRepository.insertShortcut(item) }
                 }
-            }
-
-            data.searchHistory?.apply {
-                withContext(Dispatchers.IO){
+                data.searchHistory?.let {
                     if (resetData) searchHistoryRepository.deleteAll()
-                    data.searchHistory!!.forEach {
-                        searchHistoryRepository.insert(it.query)
-                    }
+                    it.forEach { item -> searchHistoryRepository.insert(item.query) }
                 }
-            }
-
-            data.observeSources?.apply {
-                withContext(Dispatchers.IO){
+                data.observeSources?.let {
                     if (resetData) observeSourcesRepository.deleteAll()
-                    data.observeSources!!.forEach {
-                        observeSourcesRepository.insert(it)
-                    }
+                    it.forEach { item -> observeSourcesRepository.insert(item) }
+                }
                 }
             }
-
+            data.settings?.let { settings ->
+                val editor = PreferenceManager.getDefaultSharedPreferences(context).edit()
+                settings.filterNot { RuntimePackageTrust.isTrustPreferenceKey(it.key) }.forEach { item ->
+                    when (item.type) {
+                        "String" -> editor.putString(item.key, item.value)
+                        "Boolean" -> editor.putBoolean(item.key, item.value.toBoolean())
+                        "Int" -> editor.putInt(item.key, item.value.toInt())
+                        "HashSet" -> editor.putStringSet(item.key, item.value.removeSurrounding("[", "]")
+                            .split(",").map(String::trim).filter(String::isNotEmpty).toSet())
+                    }
+                }
+                check(editor.commit()) { "Could not restore settings" }
+            }
+            if (data.cookies != null) cookieRepository.updateCookieFile()
+            if (!data.queued.isNullOrEmpty()) downloadRepository.startDownloadWorker(listOf(), application).getOrThrow()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
-
-        return result.isSuccess
     }
 
 }

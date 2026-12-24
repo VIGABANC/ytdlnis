@@ -114,14 +114,14 @@ class ResultViewModel(private val application: Application) : AndroidViewModel(a
         viewModelScope.launch(Dispatchers.IO) {
             val updateUtil = UpdateUtil(application)
             val res = updateUtil.tryGetNewVersion()
-            if (res.isSuccess) {
+            res.getOrNull()?.let { release ->
                 onAppUpdateFound()
                 availableUpdates.update { list ->
-                    list.filterNot { it is AvailableUpdate.App } + AvailableUpdate.App(res.getOrNull()!!, updateUtil)
+                    list.filterNot { it is AvailableUpdate.App } + AvailableUpdate.App(release, updateUtil)
                 }
             }
 
-            val skipRemindingPackageUpdate = sharedPreferences.getStringSet("skip_reminding_package_update", setOf())!!.toMutableSet()
+            val skipRemindingPackageUpdate = sharedPreferences.getStringSet("skip_reminding_package_update", emptySet()).orEmpty().toMutableSet()
 
             RuntimeManager.getInstance().assertInit()
             RuntimeManager.packages.forEach { pkg ->

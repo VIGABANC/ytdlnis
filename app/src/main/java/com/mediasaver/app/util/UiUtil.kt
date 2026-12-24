@@ -568,9 +568,11 @@ object UiUtil {
         currentDate.timeInMillis = (currentDate.timeInMillis - (currentDate.timeInMillis % 1800000)) + 1800000
         val date = Calendar.getInstance()
 
-        val lastTime = preferences.getString("latest_timepicker_date", "${currentDate.get(Calendar.HOUR_OF_DAY)}:${currentDate.get(Calendar.MINUTE)}")!!
-        val hour = lastTime.split(":")[0].toInt()
-        val minute = lastTime.split(":")[1].toInt()
+        val fallbackTime = "${currentDate.get(Calendar.HOUR_OF_DAY)}:${currentDate.get(Calendar.MINUTE)}"
+        val (hour, minute) = PreferenceParsing.clockTime(
+            preferences.getString("latest_timepicker_date", fallbackTime),
+            currentDate.get(Calendar.HOUR_OF_DAY) to currentDate.get(Calendar.MINUTE)
+        )
 
         val timepicker = MaterialTimePicker.Builder()
             .setTimeFormat(TimeFormat.CLOCK_24H)
@@ -1564,7 +1566,7 @@ object UiUtil {
                     items[0].videoPreferences.subsLanguages
                 }else {
                     ""
-                }.ifEmpty { sharedPreferences.getString("subs_lang", ".*-orig")!! }
+                }.ifEmpty { sharedPreferences.getString("subs_lang", ".*-orig").orEmpty() }
 
                 val availabeSubtitles = if (items.size == 1) items[0].availableSubtitles else listOf()
                 showSubtitleLanguagesDialog(context, availabeSubtitles, currentSubtitleLang){
@@ -2602,8 +2604,10 @@ object UiUtil {
         builder.setPositiveButton(
             context.getString(R.string.ok)
         ) { _: DialogInterface?, _: Int ->
-            val firstIndex = fromTextInput.editText!!.text.toString().toInt() - 1
-            val secondIndex = toTextInput.editText!!.text.toString().toInt() - 1
+            val firstIndex = fromTextInput.editText?.text?.toString()?.toIntOrNull()?.minus(1)
+                ?: return@setPositiveButton
+            val secondIndex = toTextInput.editText?.text?.toString()?.toIntOrNull()?.minus(1)
+                ?: return@setPositiveButton
 
             rangeSelected(Pair(firstIndex,secondIndex))
         }
@@ -3114,7 +3118,7 @@ object UiUtil {
 
             tmpDownloadJob = lifecycleScope.launch {
                 val instance = packageItem.getInstance()
-                val fileResp = instance.downloadReleaseApk(item) { progress ->
+                val fileResp = instance.downloadReleaseApk(context, item) { progress ->
                     lifecycleScope.launch {
                         withContext(Dispatchers.Main) {
                             positiveButton.text = "$progress%"
@@ -3278,9 +3282,10 @@ object UiUtil {
         builder.setIcon(R.drawable.baseline_timer_24)
         val view = context.layoutInflater.inflate(R.layout.download_delay_preference_dialog, null)
 
-        val downloadDelay = sharedPreferences.getString("download_delay", "0-0")!!
-        val minDelay = downloadDelay.split("-")[0]
-        val maxDelay = downloadDelay.split("-")[1]
+        val downloadDelay = runCatching { sharedPreferences.getString("download_delay", "0-0") }.getOrNull()
+        val (minValue, maxValue) = PreferenceParsing.delayRange(downloadDelay)
+        val minDelay = minValue.toString()
+        val maxDelay = maxValue.toString()
 
         val fromTextInput = view.findViewById<TextInputLayout>(R.id.from_textinput_layout)
         fromTextInput.editText!!.keyListener = DigitsKeyListener.getInstance("0123456789.")
@@ -3293,10 +3298,12 @@ object UiUtil {
         builder.setPositiveButton(
             context.getString(R.string.ok)
         ) { _: DialogInterface?, _: Int ->
-            val firstIndex = fromTextInput.editText!!.text.toString().toFloat()
-            val secondIndex = toTextInput.editText!!.text.toString().toFloat()
-
-            rangeSelected(Pair(firstIndex,secondIndex))
+            val firstIndex = fromTextInput.editText?.text?.toString()?.toFloatOrNull()
+            val secondIndex = toTextInput.editText?.text?.toString()?.toFloatOrNull()
+            if (firstIndex != null && secondIndex != null && firstIndex.isFinite() &&
+                secondIndex.isFinite() && firstIndex >= 0f && secondIndex >= firstIndex) {
+                rangeSelected(Pair(firstIndex, secondIndex))
+            }
         }
 
         // handle the negative button of the alert dialog

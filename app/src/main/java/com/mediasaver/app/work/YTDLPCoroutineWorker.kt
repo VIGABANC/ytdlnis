@@ -8,6 +8,7 @@ import androidx.work.WorkerParameters
 import com.mediasaver.app.services.BgUtilsPoTokenGeneratorService
 import com.mediasaver.app.util.BgUtilsPoTokenGeneratorUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -37,6 +38,8 @@ abstract class YTDLPCoroutineWorker(
                 }
             }
             runWork()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure()
         }

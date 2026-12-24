@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -22,10 +23,19 @@ import kotlinx.coroutines.launch
  * BottomSheetDialogFragment that displays all open browser tabs.
  * Allows switching between tabs, closing tabs, and opening new tabs.
  */
-class TabSwitcherBottomSheetDialog(
-    private val tabManager: BrowserTabManager,
-    private val onTabSelected: (String) -> Unit
-) : BottomSheetDialogFragment() {
+class TabSwitcherBottomSheetDialog : BottomSheetDialogFragment() {
+
+    private lateinit var tabManager: BrowserTabManager
+
+    private fun selectTab(tabId: String) {
+        tabManager.selectTab(tabId)
+        (parentFragment as? BrowserFragment)?.attachEngineViewFromDialog(tabId)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tabManager = ViewModelProvider(requireActivity(), BrowserViewModel.Factory(requireContext()))[BrowserViewModel::class.java].tabManager
+    }
 
     private var _binding: DialogBrowserTabSwitcherBinding? = null
     private val binding get() = _binding!!
@@ -48,14 +58,14 @@ class TabSwitcherBottomSheetDialog(
             activeTabIdProvider = { tabManager.activeTabId.value },
             onTabClick = { tab ->
                 tabManager.selectTab(tab.id)
-                onTabSelected(tab.id)
+                selectTab(tab.id)
                 dismiss()
             },
             onCloseClick = { tab ->
                 tabManager.closeTab(tab.id)
                 if (tabManager.tabs.value.isEmpty()) {
                     val newTab = tabManager.createTab()
-                    onTabSelected(newTab.id)
+                    selectTab(newTab.id)
                     dismiss()
                 }
             }
@@ -68,13 +78,13 @@ class TabSwitcherBottomSheetDialog(
 
         binding.btnNewTabHeader.setOnClickListener {
             val tab = tabManager.createTab()
-            onTabSelected(tab.id)
+            selectTab(tab.id)
             dismiss()
         }
 
         binding.btnNewTab.setOnClickListener {
             val tab = tabManager.createTab()
-            onTabSelected(tab.id)
+            selectTab(tab.id)
             dismiss()
         }
 
@@ -82,14 +92,14 @@ class TabSwitcherBottomSheetDialog(
         binding.btnNewIncognitoTab.setOnClickListener {
             if (tabManager.canCreatePrivateTab()) {
                 val tab = tabManager.createTab(isIncognito = true)
-                onTabSelected(tab.id)
+                selectTab(tab.id)
                 dismiss()
             }
         }
 
         binding.btnEmptyNewTab.setOnClickListener {
             val tab = tabManager.createTab()
-            onTabSelected(tab.id)
+            selectTab(tab.id)
             dismiss()
         }
 

@@ -138,6 +138,10 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
     private var uiHandler: Handler? = null
     private var quickLaunchSheet = false
     private var sharedPreferences: SharedPreferences? = null
+
+    private fun preferredDownloadType(): DownloadType = runCatching {
+        DownloadType.valueOf(sharedPreferences?.getString("preferred_download_type", "video").orEmpty())
+    }.getOrDefault(DownloadType.video)
     private var actionMode: ActionMode? = null
     private var appBarLayout: AppBarLayout? = null
     private var materialToolbar: MaterialToolbar? = null
@@ -242,7 +246,7 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
                         if(size == 1 && quickLaunchSheet && parentFragmentManager.findFragmentByTag("downloadSingleSheet") == null){
                             showSingleDownloadSheet(
                                 firstResult!!,
-                                DownloadType.valueOf(sharedPreferences!!.getString("preferred_download_type", "video")!!)
+                                preferredDownloadType()
                             )
                         }
                     }
@@ -708,13 +712,13 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
                         withContext(Dispatchers.Main){
                             showSingleDownloadSheet(
                                 resultItem = downloadViewModel.createEmptyResultItem(queryList.first()),
-                                type = DownloadType.valueOf(sharedPreferences!!.getString("preferred_download_type", "video")!!)
+                                type = preferredDownloadType()
                             )
                         }
                     } else {
                         val downloadItem = downloadViewModel.createDownloadItemFromResult(
                             result = downloadViewModel.createEmptyResultItem(queryList.first()),
-                            givenType = DownloadType.valueOf(sharedPreferences!!.getString("preferred_download_type", "video")!!)
+                            givenType = preferredDownloadType()
                         )
                         downloadViewModel.queueDownloads(listOf(downloadItem))
                     }
@@ -853,7 +857,7 @@ class HomeFragment : Fragment(), HomeAdapter.OnItemClickListener, SearchSuggesti
 
     override fun onDownloadAnyway(url: String) {
         lifecycleScope.launch {
-            val type = DownloadType.valueOf(sharedPreferences!!.getString("preferred_download_type", "video")!!)
+            val type = preferredDownloadType()
             if (sharedPreferences!!.getBoolean("download_card", true)) {
                 withContext(Dispatchers.Main){
                     showSingleDownloadSheet(

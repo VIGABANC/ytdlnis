@@ -312,6 +312,7 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
                             listOf(DownloadType.audio, DownloadType.video, DownloadType.command)[position].toString())
                     }
                     fragmentAdapter.updateWhenSwitching(viewPager2.currentItem)
+                    refreshDownloadSummary()
                 }
             }
         })
@@ -327,6 +328,18 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
             View.GONE
         }
         downloadBtn = view.findViewById<Button>(R.id.bottomsheet_download_button)
+        refreshDownloadSummary()
+
+        // Refresh the button summary whenever a child sheet (e.g. the format picker)
+        // closes so the label always reflects the latest chosen configuration.
+        parentFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewDestroyed(fm: FragmentManager, f: Fragment) {
+                    if (f !is DownloadBottomSheetDialog) refreshDownloadSummary()
+                }
+            },
+            false
+        )
 
 
         scheduleBtn.setOnClickListener{
@@ -636,6 +649,31 @@ class DownloadBottomSheetDialog : BottomSheetDialogFragment() {
             sharedPreferences.edit().putBoolean("use_cookies", true).apply()
             updateItem.isVisible = true
             initUpdateData()
+        }
+    }
+
+    /**
+     * Update the primary Download button so it summarises the currently chosen
+     * configuration (e.g. "Download · 1080p 30fps H.264 MP4"). Falls back to the
+     * plain "Download" label when no meaningful summary is available.
+     */
+    private fun refreshDownloadSummary() {
+        if (!::downloadBtn.isInitialized) return
+        val item = runCatching { getDownloadItem() }.getOrNull() ?: return
+        val summary = com.mediasaver.app.util.DownloadSummaryFormatter.summarize(
+            type = item.type.name,
+            formatNote = item.format.format_note,
+            height = item.format.height,
+            fps = item.format.fps,
+            vcodec = item.format.vcodec,
+            acodec = item.format.acodec,
+            container = item.container.ifBlank { item.format.container },
+            bitrate = item.format.tbr
+        )
+        downloadBtn.text = if (summary.isBlank()) {
+            getString(R.string.download)
+        } else {
+            getString(R.string.download_with_summary, summary)
         }
     }
 

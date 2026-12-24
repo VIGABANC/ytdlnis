@@ -54,7 +54,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 
-class DownloadAudioFragment(private var resultItem: ResultItem? = null, private var currentDownloadItem: DownloadItem? = null, private var url: String = "", private var nonSpecific: Boolean = false) : Fragment(), GUISync {
+class DownloadAudioFragment : Fragment(), GUISync {
+    private var resultItem: ResultItem? = null
+    private var currentDownloadItem: DownloadItem? = null
+    private var url: String = ""
+    private var nonSpecific: Boolean = false
     private var fragmentView: View? = null
     private var activity: Activity? = null
     private lateinit var downloadViewModel : DownloadViewModel
@@ -73,6 +77,31 @@ class DownloadAudioFragment(private var resultItem: ResultItem? = null, private 
     private var disabledCutClicked: Boolean = false
     private var observingFormatUpdates = false
     private var selectedThumbnailPrefs: Pair<Boolean, Boolean?>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        resultItem = arguments?.getParcelable(ARG_RESULT)
+        currentDownloadItem = arguments?.getParcelable(ARG_DOWNLOAD)
+        url = arguments?.getString(ARG_URL).orEmpty()
+        nonSpecific = arguments?.getBoolean(ARG_NON_SPECIFIC) ?: false
+    }
+
+    companion object {
+        private const val ARG_RESULT = "result_item"
+        private const val ARG_DOWNLOAD = "download_item"
+        private const val ARG_URL = "url"
+        private const val ARG_NON_SPECIFIC = "non_specific"
+
+        fun newInstance(result: ResultItem?, downloadItem: DownloadItem?, url: String = "", nonSpecific: Boolean = false) =
+            DownloadAudioFragment().apply {
+                arguments = Bundle().apply {
+                    putParcelable(ARG_RESULT, result)
+                    putParcelable(ARG_DOWNLOAD, downloadItem)
+                    putString(ARG_URL, url)
+                    putBoolean(ARG_NON_SPECIFIC, nonSpecific)
+                }
+            }
+    }
 
     @SuppressLint("RestrictedApi")
     override fun onCreateView(

@@ -44,13 +44,15 @@
                 android:layout_width="0dp"
                 android:layout_height="40dp"
                 android:layout_weight="1"
-                android:background="@drawable/rounded_corner"
+                android:background="@drawable/browser_address_bar_bg"
                 android:hint="@string/search"
                 android:imeOptions="actionGo"
                 android:inputType="textUri|textWebEditText"
                 android:maxLines="1"
                 android:paddingHorizontal="12dp"
                 android:textAlignment="viewStart"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="?attr/colorOnSurfaceVariant"
                 android:textDirection="ltr"
                 android:textSize="14sp" />
 

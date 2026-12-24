@@ -31,22 +31,22 @@ class UpdateCheckWorker(
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
 
         if (!sharedPreferences.getBoolean(PREF_ENABLED, true)) return Result.success()
-        val types = sharedPreferences.getStringSet(PREF_TYPES, DEFAULT_TYPES)!!
+        val types = sharedPreferences.getStringSet(PREF_TYPES, DEFAULT_TYPES).orEmpty()
 
         if (types.contains("app") && BuildConfig.FLAVOR == "github") {
             val newRelease = updateUtil.tryGetNewVersion()
-            if (newRelease.isSuccess) {
-                notificationUtil.showNewAppUpdate(newRelease.getOrNull()!!.tag_name)
-            }
+            newRelease.getOrNull()?.let { notificationUtil.showNewAppUpdate(it.tag_name) }
         }
 
         if (types.contains("packages")) {
-            val skipRemindingPackageUpdate = sharedPreferences.getStringSet("skip_reminding_package_update", setOf())!!.toMutableSet()
+            val skipRemindingPackageUpdate = sharedPreferences.getStringSet("skip_reminding_package_update", emptySet()).orEmpty().toMutableSet()
             RuntimeManager.packages.forEach { pkg ->
                 val instance = pkg.plugin.getInstance()
                 if (instance.bundledVersion.isNullOrBlank() && instance.downloadedVersion.isNullOrBlank()) return@forEach
-                val biggestVersionPresent : Int? = listOf(instance.downloadedVersion, instance.bundledVersion)
-                    .map { it?.replace("v", "")?.toInt() }.sortedByDescending { it }.first()
+                fun versionScore(value: String?): Int? = value?.removePrefix("v")
+                    ?.replace(".", "")?.toIntOrNull()
+                val biggestVersionPresent = listOf(instance.downloadedVersion, instance.bundledVersion)
+                    .mapNotNull(::versionScore).maxOrNull()
 
                 instance.getReleases().apply {
                     val releases = this.getOrElse { listOf() }
@@ -56,7 +56,8 @@ class UpdateCheckWorker(
                     if (latestRelease.isBundled || latestRelease.isInstalled) return@apply
                     if (skipRemindingPackageUpdate.contains(latestRelease.tag_name)) return@apply
 
-                    if (biggestVersionPresent != null && latestRelease.tag_name.split("-")[1].toInt() <= biggestVersionPresent) {
+                    val latestVersion = versionScore(latestRelease.tag_name.substringAfter('-', ""))
+                    if (latestVersion != null && biggestVersionPresent != null && latestVersion <= biggestVersionPresent) {
                         return@apply
                     }
                     notificationUtil.showNewPackageUpdate(pkg.title, latestRelease.tag_name)

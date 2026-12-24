@@ -62,7 +62,8 @@ class PageMediaResolver internal constructor(
 
     constructor(
         resultRepository: ResultRepository,
-        context: Context
+        context: Context,
+        privateSession: Boolean = false
     ) : this(
         fetchResults = { inputQuery, resetResults, addToResults, singleItem, headers ->
             resultRepository.getResultsFromSource(
@@ -70,10 +71,11 @@ class PageMediaResolver internal constructor(
                 resetResults = resetResults,
                 addToResults = addToResults,
                 singleItem = singleItem,
-                headers = headers
+                headers = headers,
+                privateSession = privateSession
             )
         },
-        fetchFormats = { url -> resultRepository.getFormats(url) },
+        fetchFormats = { url -> resultRepository.getFormats(url, privateSession = privateSession) },
         enforceDnsResolution = true,
         probeDirectMedia = { url, headers ->
             DirectMediaProbe(com.mediasaver.app.core.packages.PackageBase.sharedClient).probe(url, headers)
@@ -347,37 +349,52 @@ class PageMediaResolver internal constructor(
                             return@mapNotNull null
                         }
                         val rawTitle = item.title.ifBlank { fallbackTitle ?: "" }
-                        val cleanTitle = if (com.mediasaver.app.browser.detection.PageContextClassifier.isUrlLikeTitle(rawTitle)) {
-                            ""
-                        } else {
-                            rawTitle.trim()
-                        }
+                        val cleanTitle = com.mediasaver.app.browser.model.MediaMetadataRules.cleanTitle(rawTitle).orEmpty()
                         if (cleanTitle.isBlank()) return@mapNotNull null
 
                         val rawThumb = item.thumb.ifBlank { fallbackThumbnailUrl ?: "" }
-                        val cleanThumb = if (rawThumb.isNotBlank() &&
-                            isExtractableUrl(rawThumb) &&
-                            !com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(rawThumb)
-                        ) {
-                            rawThumb
-                        } else {
-                            ""
-                        }
+                        val cleanThumb = com.mediasaver.app.browser.model.MediaMetadataRules.validThumbnail(rawThumb)
+                            ?.takeIf { isExtractableUrl(it) && !com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(it) }
+                            .orEmpty()
                         item.copy(title = cleanTitle, thumb = cleanThumb)
                     }
 
                     if (sanitizedResults.isNotEmpty()) {
                         // Merge results into the resolved list
                         _resolvedResults.update { current ->
-                            val existingUrls = current.map { item -> item.url }.toSet()
-                            val newResults = sanitizedResults
-                                .filter { item -> item.url !in existingUrls }
-                                .map { item -> com.mediasaver.app.browser.model.CandidateMediaResult.Success(item) }
-                            if (newResults.isEmpty()) {
-                                current
-                            } else {
-                                current + newResults
+                            val updated = current.toMutableList()
+                            sanitizedResults.forEach { item ->
+                                val key = com.mediasaver.app.browser.model.CanonicalMediaUrl.of(item.playlistURL?.takeIf(String::isNotBlank) ?: item.url)
+                                val index = updated.indexOfFirst { existing ->
+                                    com.mediasaver.app.browser.model.CanonicalMediaUrl.of(
+                                        (existing as? com.mediasaver.app.browser.model.CandidateMediaResult.Success)?.item?.playlistURL
+                                            ?.takeIf(String::isNotBlank) ?: existing.url
+                                    ) == key
+                                }
+                                val incoming = com.mediasaver.app.browser.model.CandidateMediaResult.Success(item)
+                                if (index < 0) {
+                                    updated += incoming
+                                } else {
+                                    val existing = updated[index] as? com.mediasaver.app.browser.model.CandidateMediaResult.Success
+                                    if (existing == null) {
+                                        updated[index] = incoming
+                                    } else {
+                                        val existingItem = existing.item
+                                        updated[index] = com.mediasaver.app.browser.model.CandidateMediaResult.Success(
+                                            existingItem.copy(
+                                                title = com.mediasaver.app.browser.model.MediaMetadataRules.cleanTitle(existingItem.title)
+                                                    ?: com.mediasaver.app.browser.model.MediaMetadataRules.cleanTitle(item.title).orEmpty(),
+                                                thumb = com.mediasaver.app.browser.model.MediaMetadataRules.validThumbnail(existingItem.thumb)
+                                                    ?: com.mediasaver.app.browser.model.MediaMetadataRules.validThumbnail(item.thumb).orEmpty(),
+                                                author = existingItem.author.ifBlank { item.author },
+                                                duration = existingItem.duration.ifBlank { item.duration },
+                                                formats = (existingItem.formats + item.formats).distinctBy { it.format_id }
+                                            )
+                                        )
+                                    }
+                                }
                             }
+                            updated
                         }
                         logDebug("Candidate $streamUrl resolved to ${sanitizedResults.size} items")
                     } else {
@@ -417,7 +434,8 @@ class PageMediaResolver internal constructor(
     private fun addErrorCandidate(streamUrl: String, pageUrl: String, errorMessage: String) {
         val failure = com.mediasaver.app.browser.model.CandidateMediaResult.Failure(streamUrl, errorMessage, pageUrl)
         _resolvedResults.update { current ->
-            if (current.any { item -> item.url == streamUrl }) {
+            val key = com.mediasaver.app.browser.model.CanonicalMediaUrl.of(streamUrl)
+            if (current.any { item -> com.mediasaver.app.browser.model.CanonicalMediaUrl.of(item.url) == key }) {
                 current
             } else {
                 current + failure
@@ -478,7 +496,7 @@ class PageMediaResolver internal constructor(
 
     companion object {
         internal fun buildCandidateDedupeKey(streamUrl: String, quality: String?): String {
-            val normalized = com.mediasaver.app.browser.model.DetectedMedia.normalizeUrl(streamUrl)
+            val normalized = com.mediasaver.app.browser.model.CanonicalMediaUrl.of(streamUrl)
             val q = quality?.trim()?.lowercase() ?: ""
             return "$normalized|$q"
         }

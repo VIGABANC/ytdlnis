@@ -8,9 +8,10 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.mediasaver.app.R
 import com.mediasaver.app.browser.model.CandidateMediaResult
+import com.mediasaver.app.browser.model.CanonicalMediaUrl
+import com.mediasaver.app.browser.model.MediaMetadataRules
 import com.mediasaver.app.database.models.ResultItem
 import com.mediasaver.app.databinding.ItemBrowserDetectedMediaBinding
-import com.squareup.picasso.Picasso
 import java.net.URI
 
 /**
@@ -22,10 +23,11 @@ import java.net.URI
  */
 class DetectedMediaAdapter(
     var onItemClicked: ((ResultItem) -> Unit)? = null,
-    var onRetryCandidate: ((CandidateMediaResult.Failure) -> Unit)? = null
+    var onRetryCandidate: ((CandidateMediaResult.Failure) -> Unit)? = null,
+    var thumbnailHeaders: ((String) -> Map<String, String>)? = null
 ) : ListAdapter<CandidateMediaResult, DetectedMediaAdapter.ResultItemViewHolder>(DIFF_CALLBACK) {
 
-    private val selectedUrls = mutableSetOf<String>()
+    private val selection = MediaSelectionState()
     private val selectedFormatByUrl = mutableMapOf<String, com.mediasaver.app.database.models.Format>()
     var onSelectionChanged: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
 
@@ -73,22 +75,26 @@ class DetectedMediaAdapter(
                     continue
                 }
                 val item = candidate.item
-                val keyPage = com.mediasaver.app.browser.model.DetectedMedia.normalizeUrl(
+                val keyPage = CanonicalMediaUrl.of(
                     item.playlistURL?.takeIf { it.isNotBlank() } ?: item.url
                 )
-                val keyTitle = item.title.trim().lowercase()
-                val groupKey = if (keyTitle.isNotBlank()) "vid:$keyTitle" else "url:$keyPage"
+                val groupKey = "url:$keyPage"
                 val existing = grouped[groupKey] as? CandidateMediaResult.Success
                 if (existing == null) {
                     grouped[groupKey] = candidate
                 } else {
                     val mergedFormats = (existing.item.formats + item.formats)
                         .distinctBy { f -> f.format_note.ifBlank { f.format_id }.lowercase() }
-                    val bestThumb = existing.item.thumb.ifBlank { item.thumb }
+                    val bestThumb = MediaMetadataRules.validThumbnail(existing.item.thumb)
+                        ?: MediaMetadataRules.validThumbnail(item.thumb).orEmpty()
+                    val bestTitle = MediaMetadataRules.cleanTitle(existing.item.title)
+                        ?: MediaMetadataRules.cleanTitle(item.title)
+                        ?: existing.item.title
                     val bestAuthor = existing.item.author.ifBlank { item.author }
                     val bestDuration = existing.item.duration.ifBlank { item.duration }
                     grouped[groupKey] = CandidateMediaResult.Success(
                         existing.item.copy(
+                            title = bestTitle,
                             formats = mergedFormats,
                             thumb = bestThumb,
                             author = bestAuthor,
@@ -114,7 +120,7 @@ class DetectedMediaAdapter(
         val validItems = grouped?.filterIsInstance<CandidateMediaResult.Success>() ?: emptyList()
         // Default selection must be EMPTY (Bug 6 fix). Retain existing user selections that are still valid.
         val currentValidUrls = validItems.map { it.url }.toSet()
-        selectedUrls.retainAll(currentValidUrls)
+        selection.retain(currentValidUrls)
         selectedFormatByUrl.keys.retainAll(currentValidUrls)
         super.submitList(grouped) {
             onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
@@ -123,13 +129,13 @@ class DetectedMediaAdapter(
 
     fun selectAll() {
         val valid = currentList.filterIsInstance<CandidateMediaResult.Success>()
-        valid.forEach { selectedUrls.add(it.url) }
+        selection.selectAll(valid.map { it.url })
         notifyDataSetChanged()
         onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
     }
 
     fun deselectAll() {
-        selectedUrls.clear()
+        selection.clear()
         notifyDataSetChanged()
         onSelectionChanged?.invoke(getSelectedCount(), getSelectableCount())
     }
@@ -148,14 +154,14 @@ class DetectedMediaAdapter(
     }
 
     fun getSelectedCount(): Int =
-        currentList.count { it is CandidateMediaResult.Success && selectedUrls.contains(it.url) }
+        selection.countIn(currentList.filterIsInstance<CandidateMediaResult.Success>().map { it.url })
 
     fun getSelectableCount(): Int = currentList.count { it is CandidateMediaResult.Success }
 
     fun getSelectedFormatFor(url: String): com.mediasaver.app.database.models.Format? = selectedFormatByUrl[url]
     fun getSelectedItems(): List<ResultItem> =
         currentList.filterIsInstance<CandidateMediaResult.Success>()
-            .filter { selectedUrls.contains(it.url) }
+            .filter { selection.contains(it.url) }
             .map { it.item }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ResultItemViewHolder {
@@ -180,7 +186,7 @@ class DetectedMediaAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun cancelPendingThumbnail() {
-            Picasso.get().cancelRequest(binding.ivThumb)
+            BrowserThumbnailLoader.cancel(binding.ivThumb)
             binding.ivThumb.tag = null
             binding.ivThumb.setImageDrawable(null)
         }
@@ -216,25 +222,20 @@ class DetectedMediaAdapter(
                         } else null
                     )
                     cancelPendingThumbnail()
-                    binding.ivThumb.setImageResource(R.drawable.ic_video)
+                    binding.ivThumb.setImageResource(R.drawable.ic_camera_alt)
                 }
 
                 is CandidateMediaResult.Success -> {
                     val item = candidate.item
-                    binding.tvTitle.text = item.title.ifBlank { binding.root.context.getString(R.string.untitled) }
                     val domain = try {
-                        URI(item.url).host ?: item.website
-                    } catch (_: Exception) {
-                        item.website
-                    }
-                    binding.tvDomain.text = domain
-
-                    if (item.duration.isNotBlank()) {
-                        binding.tvDuration.text = item.duration
-                        binding.tvDuration.visibility = View.VISIBLE
-                    } else {
-                        binding.tvDuration.visibility = View.GONE
-                    }
+                        URI(item.url).host?.removePrefix("www.") ?: item.website
+                    } catch (_: Exception) { item.website }
+                    binding.tvTitle.text = MediaMetadataRules.cleanTitle(item.title)
+                        ?: "${domain.ifBlank { "Media" }} ${bindingAdapterPosition + 1}"
+                    binding.tvDomain.text = listOfNotNull(
+                        item.duration.takeIf { it.isNotBlank() }, domain.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    binding.tvDuration.visibility = View.GONE
 
                     binding.root.alpha = 1.0f
                     binding.root.isEnabled = true
@@ -251,19 +252,22 @@ class DetectedMediaAdapter(
                         item.formats.isNotEmpty() -> item.formats.first().container.uppercase().ifBlank { "MP4" }
                         else -> ""
                     }
-                    val maxSize = item.formats.maxOfOrNull { it.filesize } ?: 0L
+                    val largestFormat = item.formats.maxByOrNull { it.filesize }
+                    val maxSize = largestFormat?.filesize ?: 0L
                     binding.tvAuthor.text = item.author
                     binding.tvAuthor.visibility = if (hasAuthor) View.VISIBLE else View.GONE
                     binding.tvSourceBadge.text = sourceLabel
                     binding.tvSourceBadge.visibility = if (sourceLabel.isNotBlank()) View.VISIBLE else View.GONE
                     if (maxSize > 0L) {
-                        binding.tvSize.text = com.mediasaver.app.util.FileUtil.convertFileSize(maxSize)
+                        val prefix = if (largestFormat?.isFilesizeApprox == true) "~" else ""
+                        binding.tvSize.text = prefix + com.mediasaver.app.util.FileUtil.convertFileSize(maxSize)
                         binding.tvSize.visibility = View.VISIBLE
                     } else {
+                        // File size is only shown when the extractor reports it.
                         binding.tvSize.visibility = View.GONE
                     }
                     binding.layoutMetaRow.visibility =
-                        if (hasAuthor || sourceLabel.isNotBlank() || maxSize > 0L) View.VISIBLE else View.GONE
+                        View.VISIBLE
 
                     val distinctFormats = item.formats
                         .filter { it.format_note.isNotBlank() || (it.height ?: 0) > 0 }
@@ -275,7 +279,7 @@ class DetectedMediaAdapter(
                     if (distinctFormats.size > 1) {
                         binding.scrollQualityChips.visibility = View.VISIBLE
                         val selectedFmt = selectedFormatByUrl[item.url] ?: distinctFormats.first()
-                        for (fmt in distinctFormats.take(6)) {
+                        for (fmt in distinctFormats) {
                             val label = itOrHeight(fmt)
                             val chip = com.google.android.material.chip.Chip(binding.root.context).apply {
                                 text = label
@@ -293,15 +297,11 @@ class DetectedMediaAdapter(
                         binding.scrollQualityChips.visibility = View.GONE
                     }
 
-                    val isSelected = selectedUrls.contains(item.url)
+                    val isSelected = selection.contains(item.url)
                     binding.cbSelect.isSelected = isSelected
 
                     val toggleAction = View.OnClickListener {
-                        if (selectedUrls.contains(item.url)) {
-                            selectedUrls.remove(item.url)
-                        } else {
-                            selectedUrls.add(item.url)
-                        }
+                        selection.toggle(item.url)
                         val pos = bindingAdapterPosition
                         if (pos != RecyclerView.NO_POSITION) {
                             notifyItemChanged(pos)
@@ -314,16 +314,11 @@ class DetectedMediaAdapter(
 
                     cancelPendingThumbnail()
                     binding.ivThumb.tag = item.url
-                    if (item.thumb.isNotBlank()) {
-                        Picasso.get()
-                            .load(item.thumb)
-                            .tag(item.url)
-                            .placeholder(R.drawable.ic_video)
-                            .error(R.drawable.ic_video)
-                            .into(binding.ivThumb)
-                    } else {
-                        binding.ivThumb.setImageResource(R.drawable.ic_video)
-                    }
+                    BrowserThumbnailLoader.load(
+                        binding.ivThumb,
+                        MediaMetadataRules.validThumbnail(item.thumb),
+                        thumbnailHeaders?.invoke(item.thumb)
+                    )
                 }
             }
         }

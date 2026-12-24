@@ -86,7 +86,8 @@ object AdvertisingBlocklist {
         "/track/",           // Generic tracking
         "/pixel/",           // Tracking pixels
         "/beacon/",          // Tracking beacons
-        "/impression/"       // Ad impression endpoints
+        "/impression/",      // Ad impression endpoints
+        "/redirect"          // Tracking/ad navigation redirects (including YouTube event redirects)
     )
 
     /**

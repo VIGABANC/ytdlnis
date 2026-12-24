@@ -8,9 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.TypedValue
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.mediasaver.app.R
 import com.mediasaver.app.util.ThemeUtil
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -22,6 +24,31 @@ open class BaseActivity : AppCompatActivity() {
         ThemeUtil.updateTheme(this)
         window.navigationBarColor = SurfaceColors.SURFACE_2.getColor(this)
         super.onCreate(savedInstanceState)
+        syncSystemBarAppearance()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncSystemBarAppearance()
+    }
+
+    private fun syncSystemBarAppearance() {
+        val typedValue = TypedValue()
+        val hasLightThemeAttr = theme.resolveAttribute(
+            androidx.appcompat.R.attr.isLightTheme,
+            typedValue,
+            true
+        )
+        val isLight = if (hasLightThemeAttr) {
+            typedValue.data != 0
+        } else {
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = isLight
+            isAppearanceLightNavigationBars = isLight
+        }
     }
 
     fun askPermissions(includeOptional: Boolean = true) {

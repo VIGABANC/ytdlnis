@@ -419,8 +419,7 @@ object RuntimeManager {
      * also kills the process it started. The block has to pass the given processId to the execute call.
      * Without this, cancelling only stops the coroutine while yt-dlp keeps running in the background
      */
-    suspend fun <T> runKillable(block: (processId: String) -> T): T {
-        val processId = "killable_${UUID.randomUUID()}"
+    suspend fun <T> runKillable(processId: String = "killable_${UUID.randomUUID()}", block: (processId: String) -> T): T {
         return coroutineScope {
             val work = async(Dispatchers.IO) {
                 try {

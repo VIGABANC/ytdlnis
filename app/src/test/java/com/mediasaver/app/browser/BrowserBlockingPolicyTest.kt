@@ -16,6 +16,7 @@ class BrowserBlockingPolicyTest {
         assertTrue(AdvertisingBlocklist.isAdvertisingResource("https://ad.doubleclick.net/pixel.js"))
         assertTrue(AdvertisingBlocklist.isAdvertisingResource("https://cdn.popads.net/pop.js"))
         assertTrue(AdvertisingBlocklist.isAdvertisingResource("https://syndication.exoclick.com/ads.php"))
+        assertTrue(AdvertisingBlocklist.isAdvertisingResource("https://www.youtube.com/redirect?event=video_click"))
         assertFalse(AdvertisingBlocklist.isAdvertisingResource("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
     }
 

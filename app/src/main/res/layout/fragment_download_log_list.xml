@@ -21,7 +21,8 @@
             app:menu="@menu/download_logs_menu"
             app:navigationIcon="@drawable/ic_back"
             app:navigationContentDescription="@string/back"
-            android:layout_height="match_parent"/>
+            android:minHeight="?attr/actionBarSize"
+            android:layout_height="wrap_content"/>
 
 
     </com.google.android.material.appbar.AppBarLayout>

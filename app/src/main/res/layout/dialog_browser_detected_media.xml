@@ -9,7 +9,7 @@
     
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="?attr/colorSurface">
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
@@ -179,11 +179,12 @@
     <!-- Content: Recycler view, Progress bar, Empty message -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="0dp"
+        android:layout_weight="1">
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvDetectedMedia"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingVertical="4dp"

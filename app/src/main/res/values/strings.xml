@@ -19,6 +19,7 @@
     <string name="source_code">Source code</string>
     <string name="search_hint">Search or insert URL</string>
     <string name="failed_download">Could not download file</string>
+    <string name="partial_conversion_summary">%1$d of %2$d selected items can be downloaded. Failed: %3$s</string>
     <string name="download_notification_channel_name">File downloads</string>
     <string name="download_notification_channel_description">Notification showing the progress of downloading audio and video files</string>
     <string name="you_are_in_latest_version">Using the latest version</string>
@@ -809,4 +810,13 @@
     <string name="select_all_visible">Select all visible</string>
     <string name="select_by_quality">Select by quality</string>
     <string name="download_selected_links">Download (%1$d)</string>
+    <string name="scan_failed">Scan failed</string>
+    <string name="browser_download_bubble">Download bubble</string>
+    <string name="browser_download_bubble_summary">Show the floating download button in the browser</string>
+    <string name="browser_download_media">Download media on this page</string>
+    <string name="download_with_summary">Download · %1$s</string>
+    <string name="phase_merging">Merging formats…</string>
+    <string name="phase_converting">Converting…</string>
+    <string name="phase_saving">Saving…</string>
+    <string name="phase_waiting">Waiting…</string>
 </resources>

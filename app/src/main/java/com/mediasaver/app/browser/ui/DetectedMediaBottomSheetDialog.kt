@@ -5,7 +5,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -19,6 +22,7 @@ import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.databinding.DialogBrowserDetectedMediaBinding
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -45,19 +49,36 @@ import kotlinx.coroutines.launch
  * - Multiple items → routes to DownloadMultipleBottomSheetDialog (batch queue)
  * - queueDownloads() is NEVER called directly from this sheet (Phase 7)
  */
-class DetectedMediaBottomSheetDialog(
-    private val resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>,
-    private val detectedLinksFlow: StateFlow<List<DetectedLink>> = kotlinx.coroutines.flow.MutableStateFlow(emptyList()),
-    private val isResolvingFlow: StateFlow<Boolean>,
-    private val downloadViewModel: DownloadViewModel,
-    private val downloadCardViewModel: DownloadCardViewModel,
-    private val scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>? = null,
-    private val onStopScan: (() -> Unit)? = null,
-    private val onRescan: (() -> Unit)? = null,
-    private val lastErrorFlow: StateFlow<String?>? = null,
-    private val currentPageUrl: String? = null,
-    private val onOpenInBrowser: (() -> Unit)? = null
-) : BottomSheetDialogFragment() {
+class DetectedMediaBottomSheetDialog : BottomSheetDialogFragment() {
+    private lateinit var resolvedResultsFlow: StateFlow<List<com.mediasaver.app.browser.model.CandidateMediaResult>>
+    private lateinit var detectedLinksFlow: StateFlow<List<DetectedLink>>
+    private lateinit var isResolvingFlow: StateFlow<Boolean>
+    private lateinit var downloadViewModel: DownloadViewModel
+    private lateinit var downloadCardViewModel: DownloadCardViewModel
+    private var scanStateFlow: StateFlow<com.mediasaver.app.browser.lifecycle.ScanState>? = null
+    private var onStopScan: (() -> Unit)? = null
+    private var onRescan: (() -> Unit)? = null
+    private var lastErrorFlow: StateFlow<String?>? = null
+    private var currentPageUrl: String? = null
+    private var onOpenInBrowser: (() -> Unit)? = null
+    private var browserEngine: com.mediasaver.app.browser.engine.BrowserEngine? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val browserViewModel = ViewModelProvider(requireActivity(), BrowserViewModel.Factory(requireContext()))[BrowserViewModel::class.java]
+        val engine = browserViewModel.tabManager.getActiveEngine()
+        browserEngine = engine
+        resolvedResultsFlow = engine?.resolvedResultsFlow ?: MutableStateFlow(emptyList())
+        detectedLinksFlow = engine?.detectedLinksFlow ?: MutableStateFlow(emptyList())
+        isResolvingFlow = engine?.isResolvingFlow ?: MutableStateFlow(false)
+        scanStateFlow = engine?.scanStateFlow
+        lastErrorFlow = engine?.lastErrorFlow
+        onStopScan = { engine?.stopScan() }
+        onRescan = { engine?.rescan() }
+        currentPageUrl = arguments?.getString(ARG_PAGE_URL) ?: engine?.navigationState?.value?.currentUrl
+        downloadViewModel = ViewModelProvider(requireActivity())[DownloadViewModel::class.java]
+        downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
+    }
 
     enum class EmptyStateKind {
         EXTRACTOR_FAILED,
@@ -66,6 +87,12 @@ class DetectedMediaBottomSheetDialog(
     }
 
     companion object {
+        private const val ARG_PAGE_URL = "page_url"
+
+        fun newInstance(pageUrl: String?) = DetectedMediaBottomSheetDialog().apply {
+            arguments = Bundle().apply { putString(ARG_PAGE_URL, pageUrl) }
+        }
+
         fun resolveEmptyStateKind(lastError: String?, currentPageUrl: String?): EmptyStateKind {
             if (!lastError.isNullOrBlank()) {
                 return EmptyStateKind.EXTRACTOR_FAILED
@@ -118,6 +145,11 @@ class DetectedMediaBottomSheetDialog(
         savedInstanceState: Bundle?
     ): View {
         _binding = DialogBrowserDetectedMediaBinding.inflate(inflater, container, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { root, insets ->
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, bottom)
+            insets
+        }
         return binding.root
     }
 
@@ -125,7 +157,8 @@ class DetectedMediaBottomSheetDialog(
         super.onViewCreated(view, savedInstanceState)
 
         adapter = DetectedMediaAdapter(
-            onRetryCandidate = { onRescan?.invoke() }
+            onRetryCandidate = { onRescan?.invoke() },
+            thumbnailHeaders = { imageUrl -> browserEngine?.getThumbnailRequestHeaders(imageUrl, currentPageUrl.orEmpty()).orEmpty() }
         )
         binding.rvDetectedMedia.layoutManager = LinearLayoutManager(requireContext())
         binding.rvDetectedMedia.adapter = adapter
@@ -194,7 +227,7 @@ class DetectedMediaBottomSheetDialog(
             }
 
             val conversionResults = selected.map { resultItem ->
-                com.mediasaver.app.browser.model.CandidateMediaResult.Success(resultItem)
+                resultItem.url to com.mediasaver.app.browser.model.CandidateMediaResult.Success(resultItem)
                     .toDownloadItem { validResult ->
                         val item = downloadViewModel.createDownloadItemFromResult(
                             result = validResult,
@@ -202,53 +235,56 @@ class DetectedMediaBottomSheetDialog(
                         )
                         item.type = downloadType
                         if (!currentPageUrl.isNullOrBlank()) {
-                            item.referer = currentPageUrl
+                            item.referer = currentPageUrl.orEmpty()
                         }
                         if (presetFormat.container.isNotBlank()) {
                             item.container = presetFormat.container
                         }
 
                         if (downloadType == DownloadType.audio) {
-                            val audioFormat =
-                                validResult.formats.firstOrNull { it.vcodec.isBlank() || it.vcodec == "none" }
-                                    ?: presetFormat
+                            val audioFormat = MediaQualitySelector.bestAudio(validResult.formats) ?: presetFormat
                             item.format = audioFormat
                         } else {
-                            val matchingFormat = validResult.formats.firstOrNull { format ->
-                                (format.height == targetHeight || format.format_note.contains(
-                                    "${targetHeight}p",
-                                    ignoreCase = true
-                                )) &&
-                                        format.vcodec.isNotBlank() && format.vcodec != "none"
-                            }
+                            val matchingFormat = adapter.getSelectedFormatFor(validResult.url)
+                                ?: MediaQualitySelector.bestVideo(validResult.formats, targetHeight)
                             item.format = matchingFormat ?: presetFormat
                         }
                         item
                     }
             }
 
-            val downloadItems = conversionResults.mapNotNull { it.getOrNull() }
-            if (downloadItems.isEmpty()) {
-                val failureMessage = conversionResults.firstOrNull { it.isFailure }?.exceptionOrNull()?.message
-                    ?: getString(R.string.protected_content)
-                android.widget.Toast.makeText(requireContext(), failureMessage, android.widget.Toast.LENGTH_SHORT)
-                    .show()
+            val partition = partitionBatchConversions(conversionResults)
+            if (partition.failures.isNotEmpty()) {
+                val failureDetails = partition.failures.take(3).joinToString("; ") { (url, reason) ->
+                    val title = selected.firstOrNull { it.url == url }?.title?.take(60).orEmpty()
+                    "${title.ifBlank { url.takeLast(48) }}: ${reason.take(80)}"
+                } + if (partition.failures.size > 3) " (+${partition.failures.size - 3})" else ""
+                val report = getString(
+                    R.string.partial_conversion_summary,
+                    partition.converted.size,
+                    selected.size,
+                    failureDetails
+                )
+                android.widget.Toast.makeText(requireContext(), report, android.widget.Toast.LENGTH_LONG).show()
+            }
+            if (partition.converted.isEmpty()) {
                 binding.btnDownloadSelected.isEnabled = true
                 return@setOnClickListener
             }
 
-            if (downloadItems.size == 1) {
+            if (partition.converted.size == 1) {
                 // Single item: open DownloadBottomSheetDialog for format confirmation (same as Home)
-                val resultItem = selected.first()
+                val (resultUrl, downloadItem) = partition.converted.first()
+                val resultItem = selected.first { it.url == resultUrl }
                 downloadCardViewModel.setResultItem(resultItem)
-                downloadCardViewModel.setDownloadItem(downloadItems.first())
+                downloadCardViewModel.setDownloadItem(downloadItem)
                 dismiss()
                 requireParentFragment().findNavController()
                     .navigate(R.id.downloadBottomSheetDialog)
             } else {
                 // Multi-select: insert to processing table then open DownloadMultipleBottomSheetDialog.
                 // queueDownloads() is NOT called here — the multiple sheet handles queuing.
-                downloadViewModel.insertToProcessing(downloadItems)
+                downloadViewModel.insertToProcessing(partition.converted.map { it.second })
                 dismiss()
                 requireParentFragment().findNavController()
                     .navigate(R.id.action_browserFragment_to_downloadMultipleBottomSheetDialog2)
@@ -270,8 +306,9 @@ class DetectedMediaBottomSheetDialog(
 
         // Observe scan state, resolver activity, and extractor errors together
         viewLifecycleOwner.lifecycleScope.launch {
-            if (scanStateFlow != null) {
-                combine(scanStateFlow, isResolvingFlow) { state, resolving ->
+            val scanFlow = scanStateFlow
+            if (scanFlow != null) {
+                combine(scanFlow, isResolvingFlow) { state, resolving ->
                     state to resolving
                 }.collectLatest { (state, resolving) ->
                     val displayResults = com.mediasaver.app.browser.model.BrowserCandidateAggregator
@@ -389,7 +426,7 @@ class DetectedMediaBottomSheetDialog(
         binding.layoutSelectAll.visibility = visibility
         binding.layoutQualitySelection.visibility = visibility
         binding.dividerQuality.visibility = visibility
-        binding.btnDownloadSelected.visibility = visibility
+        binding.btnDownloadSelected.visibility = View.VISIBLE
     }
 
     override fun onStart() {
@@ -398,13 +435,12 @@ class DetectedMediaBottomSheetDialog(
         val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
         val behavior = com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet)
         val displayMetrics = resources.displayMetrics
-        val maxHeight = (displayMetrics.heightPixels * 0.75f).toInt()
-        bottomSheet.layoutParams = bottomSheet.layoutParams.apply {
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-        }
+        val maxHeight = (displayMetrics.heightPixels * 0.9f).toInt()
+        bottomSheet.layoutParams = bottomSheet.layoutParams.apply { height = maxHeight }
         behavior.maxHeight = maxHeight
-        behavior.peekHeight = (displayMetrics.heightPixels * 0.5f).toInt()
-        behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
+        behavior.isFitToContents = true
+        behavior.skipCollapsed = true
+        behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
     }
 
     private fun setupQualitySelector() {
@@ -459,6 +495,7 @@ class DetectedMediaBottomSheetDialog(
         binding.btnDownloadSelected.text = "$downloadPrefix ($selectedCount)"
         binding.btnDownloadSelected.isEnabled = selectedCount > 0
         binding.btnDownloadSelected.alpha = if (selectedCount > 0) 1.0f else 0.5f
+        binding.btnDownloadSelected.visibility = View.VISIBLE
         binding.ivSelectAll.isSelected = (selectedCount == totalCount && totalCount > 0)
     }
 

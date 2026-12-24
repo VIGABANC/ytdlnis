@@ -71,3 +71,46 @@ Command:
    - `Gson` is used in Room `Converters.kt`, backup/restore payloads, and `ExtractorSupportRegistry.kt`. Migrating without risking deserialization regressions in existing user Room DBs/backups should be paired with live backup/restore (`S16`) and DB migration (`S20`) device tests.
 4. **Playback consolidation (`DUP-04`) — Completed**:
    - `com.devbrackets.android:exomedia:5.2.0` was removed (its 4 used vector drawables were copied into `res/drawable/`), leaving `androidx.media3` as the sole playback stack.
+
+---
+
+## Detect & Download Finalisation (2026-12-18, `feat/technology-integration`)
+
+Scope: media detection and download path only — page load → `WebViewEngineImpl` →
+`MediaDetector`/`PlayerConfigParser`/`ManifestParser` → `FloatingDownloadBubble` →
+detected-media sheet → format selection (`DownloadBottomSheetDialog`) → shared
+enqueue (`DownloadViewModel.queueDownloads`) → `DownloadWorker` → saved file.
+
+### Changes
+
+- Full trace written to `docs/redesign/DETECT_DOWNLOAD_TRACE.md`; no duplicate
+  Browser enqueue path exists (guarded by `SharedEnqueuePathTest`).
+- Bubble: 9-state model driven by new pure `BubbleStateResolver` from real engine
+  flows; count badge; edge snap; persisted position; system-bar/gesture/IME insets;
+  persisted enable/disable preference + overflow-menu alternative entry point.
+- Sheet: file-size label hidden when the extractor reports no size; all other
+  required fields/states were already implemented and code-verified.
+- Download: primary button summarises the chosen configuration via new pure
+  `DownloadSummaryFormatter` ("Download · 1080p 30fps H.264 MP4"); live phase labels
+  (merging/converting/saving/waiting) come from real yt-dlp output lines via new
+  pure `DownloadPhaseResolver` — no timers.
+- Strings added in EN/FR/AR (`scan_failed`, `resolving_media`, bubble/menu/phase
+  labels); FR `resolving_media` gap fixed.
+- New unit tests: `BubbleStateResolverTest`, `DownloadPhaseResolverTest`,
+  `DownloadSummaryFormatterTest`, `BrowserCandidateAggregatorTest`,
+  `SharedEnqueuePathTest` — all green.
+
+### Verification (evidence: `docs/run/detect-download-verify-2026-12-18.txt`)
+
+| Gate | Result |
+|---|---|
+| `compileGithubDebugKotlin` | BUILD SUCCESSFUL |
+| `testGithubDebugUnitTest` | BUILD SUCCESSFUL — 0 failures |
+| `lintGithubRelease` | BUILD SUCCESSFUL — 0 errors, warnings only |
+| `assembleGithubDebug` + `assembleFossDebug` + `assembleIzzyDebug` | BUILD SUCCESSFUL — APKs emitted for all three flavors |
+| `adb devices -l` | **no device connected — device verification not performed** |
+
+Device matrix (`docs/redesign/DEVICE_TEST_MATRIX.md`): all 12 scenarios
+NOT PERFORMED — no hardware available; nothing claimed as passed.
+Open issues: `docs/redesign/REMAINING_ISSUES.md`.
+Details: `docs/redesign/IMPLEMENTATION_LOG.md` (2026-12-18 entry).

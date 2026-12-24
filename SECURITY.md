@@ -1,27 +1,17 @@
-# Privacy policy
-
-## Supported versions
-
-The latest release / beta version is supported.
+# Security and privacy
 
 ## Reporting a vulnerability
 
-Create an issue in the GitHub issue tracker or try to contact me through Telegram or the Discord server.
-If the vulnerability is accepted, expect anew release of the YTDLnis that fixes that vulnerability.
+Please avoid posting credentials, cookies, or exploit details in a public issue. Use the repository's private vulnerability-reporting facility if it is enabled; otherwise contact the repository maintainer privately before publishing sensitive details.
 
-## Privacy
-YTDLnis respects your privacy. It does not ask you for additional permissions and does not install unnecessary components. We do not sponsor ads. Our privacy policy gives detailed information on what data the app stores in order to work, how it is being used, and how the app protects your personal information.
+## Data and network access
 
-## Information collection and information Use
+MediaSaver stores download history, queue items, settings, logs, and any cookies or tokens you choose to save on the device. Exported JSON backups can contain cookies and other sensitive information; protect them like passwords. Android automatic backup is disabled in the app manifest, but an exported backup is a separate file under your control.
 
-YTDLnis respects personal data. Users have the option to refrain from utilizing data storage features such as logging their downloads or storing website cookies in the app. They have the ability to delete the data or disable the features.
-The application does not gather any information regarding its usage, nor does it create user profiles or track user activity.
-YTDLnis doesn't share your data with third parties. 
-YTDLnis only requires media access as a permission to transfer files to the device or access the downloaded files created from the app only, but the app never accesses any other data.
+The app contacts sites and services required by URLs you open or download, and may contact update and package repositories or services enabled by your settings. Requests to third-party sites are subject to those sites' policies. Private browsing and deletion behavior depend on the device and WebView; do not assume that a private session makes network activity anonymous.
 
-## Open source software
-YTDLnis is an open source software that is built for learning and research purposes. We welcome and encourage collaboration and contributions from the community to help improve the app.
+## Permissions
 
-## 📎Changes to privacy policy
+The manifest declares network access, legacy and media storage permissions, and broad all-files access (`MANAGE_EXTERNAL_STORAGE`); the need for broad access is still being reviewed. It also declares notification, exact-alarm, battery-optimization exemption, and foreground-service permissions for download and scheduled-work features. The GitHub flavor additionally declares permission to request APK installs. Shizuku integration is optional and requires separate user authorization. Android version, flavor, and user choices determine which permissions are available or requested.
 
-By using the YTDLnis app, you consent to the handling of your information as outlined in this privacy policy. If you have any questions or concerns about our privacy policy, you are free to open an issue to ask about it or ask at the official Telegram channel of the app.
+The app can download executable runtime packages and updates. Treat update sources and exported backups as sensitive. See [README](README.md) for current feature and verification status; physical-phone validation remains pending.

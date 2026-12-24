@@ -37,8 +37,8 @@ class DownloadFragmentAdapter (
 
 
     val fragments = listOf<Fragment>(
-        DownloadAudioFragment(result, downloadItem,"", nonSpecific),
-        DownloadVideoFragment(result, downloadItem,"", nonSpecific),
+        DownloadAudioFragment.newInstance(result, downloadItem, "", nonSpecific),
+        DownloadVideoFragment.newInstance(result, downloadItem, "", nonSpecific),
         DownloadCommandFragment(result, downloadItem)
     )
 

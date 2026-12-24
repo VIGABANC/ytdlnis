@@ -233,11 +233,14 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
 
         if (type == null){
             val preferredDownloadType = sharedPreferences.getString("preferred_download_type", DownloadType.auto.toString())
+                .orEmpty()
+            fun parse(value: String?): DownloadType = runCatching {
+                DownloadType.valueOf(value.orEmpty())
+            }.getOrDefault(DownloadType.auto)
             type = if (sharedPreferences.getBoolean("remember_download_type", false)){
-                DownloadType.valueOf(sharedPreferences.getString("last_used_download_type",
-                    preferredDownloadType)!!)
+                parse(sharedPreferences.getString("last_used_download_type", preferredDownloadType))
             }else{
-                DownloadType.valueOf(preferredDownloadType!!)
+                parse(preferredDownloadType)
             }
         }
 
@@ -275,8 +278,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         if(type == DownloadType.command && commandTemplateDao.getTotalNumber() == 0) type = DownloadType.video
 
         var customFileNameTemplate = when(type) {
-            DownloadType.audio -> sharedPreferences.getString("file_name_template_audio", "%(uploader).30B - %(title).170B")!!
-            DownloadType.video -> sharedPreferences.getString("file_name_template", "%(uploader).30B - %(title).170B")!!
+            DownloadType.audio -> sharedPreferences.getString("file_name_template_audio", "%(uploader).30B - %(title).170B").orEmpty()
+            DownloadType.video -> sharedPreferences.getString("file_name_template", "%(uploader).30B - %(title).170B").orEmpty()
             else -> ""
         }
         customFileNameTemplate = applySubdirectoryPreferences(customFileNameTemplate)
@@ -297,19 +300,19 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         val bitrate = sharedPreferences.getString("audio_bitrate", "")
 
         val audioPreferences = AudioPreferences(
-            embedThumb, cropThumb,false, ArrayList(sponsorblock!!), bitrate!!,
+            embedThumb, cropThumb,false, ArrayList(sponsorblock.orEmpty()), bitrate.orEmpty(),
             embedLyrics = sharedPreferences.getBoolean("embed_lyrics", false),
             saveLrc = sharedPreferences.getBoolean("save_lrc", false)
         )
 
 
         val preferredAudioFormats = getPreferredAudioFormats(resultItem.formats)
-        val subsLanguages = sharedPreferences.getString("subs_lang", ".*-orig")!!
+        val subsLanguages = sharedPreferences.getString("subs_lang", ".*-orig").orEmpty()
 
         val videoPreferences = VideoPreferences(
             embedSubs,
             addChapters, false,
-            ArrayList(sponsorblock),
+            ArrayList(sponsorblock.orEmpty()),
             saveSubs,
             saveAutoSubs,
             burnSubs,
@@ -430,15 +433,15 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
 
             when(type){
                 DownloadType.audio -> {
-                    updatedDownloadPath = sharedPreferences.getString("music_path", FileUtil.getDefaultAudioPath())!!
-                    container = sharedPreferences.getString("audio_format", "")!!
+                    updatedDownloadPath = sharedPreferences.getString("music_path", FileUtil.getDefaultAudioPath()).orEmpty()
+                    container = sharedPreferences.getString("audio_format", "").orEmpty()
                 }
                 DownloadType.video -> {
-                    updatedDownloadPath = sharedPreferences.getString("video_path", FileUtil.getDefaultVideoPath())!!
-                    container = sharedPreferences.getString("video_format", "")!!
+                    updatedDownloadPath = sharedPreferences.getString("video_path", FileUtil.getDefaultVideoPath()).orEmpty()
+                    container = sharedPreferences.getString("video_format", "").orEmpty()
                 }
                 DownloadType.command -> {
-                    updatedDownloadPath = sharedPreferences.getString("command_path", FileUtil.getDefaultCommandPath())!!
+                    updatedDownloadPath = sharedPreferences.getString("command_path", FileUtil.getDefaultCommandPath()).orEmpty()
                     container = ""
                 }
                 else -> {
@@ -466,18 +469,18 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         val saveThumb = sharedPreferences.getBoolean("write_thumbnail", false)
         val embedThumb = sharedPreferences.getBoolean("embed_thumbnail", false)
         val cropThumb = sharedPreferences.getBoolean("crop_thumbnail", false)
-        val subsLanguages = sharedPreferences.getString("subs_lang", ".*-orig")!!
+        val subsLanguages = sharedPreferences.getString("subs_lang", ".*-orig").orEmpty()
 
         var customFileNameTemplate = when(historyItem.type) {
-            DownloadType.audio -> sharedPreferences.getString("file_name_template_audio", "%(uploader).30B - %(title).170B")!!
-            DownloadType.video -> sharedPreferences.getString("file_name_template", "%(uploader).30B - %(title).170B")!!
+            DownloadType.audio -> sharedPreferences.getString("file_name_template_audio", "%(uploader).30B - %(title).170B").orEmpty()
+            DownloadType.video -> sharedPreferences.getString("file_name_template", "%(uploader).30B - %(title).170B").orEmpty()
             else -> ""
         }
         customFileNameTemplate = applySubdirectoryPreferences(customFileNameTemplate)
 
         val container = when(historyItem.type){
-            DownloadType.audio -> sharedPreferences.getString("audio_format", "Default")!!
-            DownloadType.video -> sharedPreferences.getString("video_format", "Default")!!
+            DownloadType.audio -> sharedPreferences.getString("audio_format", "Default").orEmpty()
+            DownloadType.video -> sharedPreferences.getString("video_format", "Default").orEmpty()
             else -> ""
         }
 
@@ -730,10 +733,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
                 val toInsert = mutableListOf<DownloadItem>()
                 itemIDs.forEachIndexed { index, id ->
                     val item = resultRepository.getItemByID(id) ?: return@forEachIndexed
-                    val preferredType = getDownloadType(url = item.url).toString()
-                    val downloadItem = createDownloadItemFromResult(result = item, givenType = DownloadType.valueOf(
-                        preferredType
-                    ))
+                    val preferredType = getDownloadType(url = item.url)
+                    val downloadItem = createDownloadItemFromResult(result = item, givenType = preferredType)
                     downloadItem.status = DownloadRepository.Status.Processing.toString()
                     downloadItem.rowNumber = index + 1
 
@@ -1099,7 +1100,8 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
             return Pair(false, DownloadType.command)
         }
 
-        return Pair(types.size == 1, DownloadType.valueOf(types.first()))
+        val type = runCatching { DownloadType.valueOf(types.first()) }.getOrDefault(DownloadType.video)
+        return Pair(types.size == 1, type)
     }
 
     fun checkIfAllProcessingItemsHaveSameContainer(checkedItems: List<Long>?) : Pair<Boolean, String> {

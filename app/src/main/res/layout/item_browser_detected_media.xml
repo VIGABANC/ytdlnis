@@ -361,23 +361,23 @@
 
         </LinearLayout>
 
-        <HorizontalScrollView
+        <LinearLayout
             android:id="@+id/scrollQualityChips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:layout_marginTop="4dp"
             android:overScrollMode="never"
-            android:scrollbars="none"
             android:visibility="gone">
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/chipGroupQualities"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:singleLine="true"
+                app:singleLine="false"
                 app:singleSelection="true" />
 
-        </HorizontalScrollView>
+        </LinearLayout>
         <!-- Protected / Error badge -->
         <TextView
             android:id="@+id/tvProtected"

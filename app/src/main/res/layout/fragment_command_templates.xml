@@ -21,7 +21,8 @@
             android:layout_width="match_parent"
             app:navigationIcon="@drawable/ic_back"
             app:navigationContentDescription="@string/back"
-            android:layout_height="match_parent"/>
+            android:minHeight="?attr/actionBarSize"
+            android:layout_height="wrap_content"/>
 
         <RelativeLayout
             android:layout_width="match_parent"

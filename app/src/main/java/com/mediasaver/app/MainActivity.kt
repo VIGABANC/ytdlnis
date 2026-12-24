@@ -63,9 +63,7 @@ import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.navigationrail.NavigationRailView
 import com.google.android.material.snackbar.Snackbar
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,23 +159,17 @@ class MainActivity : BaseActivity() {
             setOnItemReselectedListener {
                 when (it.itemId) {
                     R.id.homeFragment -> {
-                        kotlin.runCatching {
-                            (navHostFragment.childFragmentManager.primaryNavigationFragment!! as HomeFragment).scrollToTop()
-                        }
+                        (navHostFragment.childFragmentManager.primaryNavigationFragment as? HomeFragment)?.scrollToTop()
                     }
                     R.id.historyFragment -> {
                         if(!showingDownloadQueue) {
                             navController.navigate(R.id.downloadQueueMainFragment)
                         }else{
-                            kotlin.runCatching {
-                                (navHostFragment.childFragmentManager.primaryNavigationFragment!! as HistoryFragment).openSearchView()
-                            }
+                            (navHostFragment.childFragmentManager.primaryNavigationFragment as? HistoryFragment)?.openSearchView()
                         }
                     }
                     R.id.downloadQueueMainFragment -> {
-                        kotlin.runCatching {
-                            (navHostFragment.childFragmentManager.primaryNavigationFragment!! as DownloadQueueMainFragment).scrollToActive()
-                        }
+                        (navHostFragment.childFragmentManager.primaryNavigationFragment as? DownloadQueueMainFragment)?.scrollToActive()
                     }
                     R.id.moreFragment -> {
                         val intent = Intent(context, SettingsActivity::class.java)
@@ -401,9 +393,15 @@ class MainActivity : BaseActivity() {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 }
 
-                var downloadType = DownloadType.valueOf(preferences.getString("preferred_download_type", "video")!!)
+                var downloadType = runCatching {
+                    DownloadType.valueOf(preferences.getString("preferred_download_type", "video").orEmpty())
+                }.getOrDefault(DownloadType.video)
+                val sharedUri = uri ?: run {
+                    Toast.makeText(this, R.string.errored, Toast.LENGTH_SHORT).show()
+                    return
+                }
                 if (preferences.getBoolean("quick_download", false) || downloadType == DownloadType.command) {
-                    val docFile = DocumentFile.fromSingleUri(this, uri!!)
+                    val docFile = DocumentFile.fromSingleUri(this, sharedUri)
                     if (docFile?.exists() == true){
                         val bundle = Bundle()
                         val path = docFile.getAbsolutePath(this)
@@ -419,18 +417,13 @@ class MainActivity : BaseActivity() {
                     }
                 }
 
-                val `is` = contentResolver.openInputStream(uri!!)
                 val textBuilder = StringBuilder()
-                val reader: Reader = BufferedReader(
-                    InputStreamReader(
-                        `is`, Charset.forName(
-                            StandardCharsets.UTF_8.name()
-                        )
-                    )
-                )
-                var c: Int
-                while (reader.read().also { c = it } != -1) {
-                    textBuilder.append(c.toChar())
+                contentResolver.openInputStream(sharedUri)?.use { input ->
+                    InputStreamReader(input, StandardCharsets.UTF_8).buffered().use { reader ->
+                        reader.forEachLine { line ->
+                            textBuilder.appendLine(line)
+                        }
+                    }
                 }
                 val bundle = Bundle()
                 bundle.putString("url", textBuilder.toString())
@@ -489,7 +482,7 @@ class MainActivity : BaseActivity() {
             }
         }
         if (preferences.getBoolean("auto_update_ytdlp", false)){
-            CoroutineScope(SupervisorJob()).launch {
+            lifecycleScope.launch {
                 try {
                     val hasActiveQueuedDownloads = DBManager.getInstance(this@MainActivity).downloadDao.getDownloadsCountByStatus(listOf("Active", "Queued")) > 0
                     if (hasActiveQueuedDownloads) return@launch
@@ -506,14 +499,18 @@ class MainActivity : BaseActivity() {
                     }
 
                     if (updateRes.status == UpdateUtil.YTDLPUpdateStatus.DONE) {
-                        val version = RuntimeManager.getInstance().version(context)
+                        val version = withContext(Dispatchers.IO) { RuntimeManager.getInstance().version(context) }
                         val message = this@MainActivity.getString(R.string.ytld_update_success) + " [${version}]"
                         Snackbar.make(findViewById(R.id.frame_layout), message, Snackbar.LENGTH_LONG).apply {
                             anchorView = navigationBarView
                             show()
                         }
                     }
-                } catch (err: Exception) {}
+                } catch (err: kotlinx.coroutines.CancellationException) {
+                    throw err
+                } catch (err: Exception) {
+                    android.util.Log.e(TAG, "Automatic yt-dlp update failed", err)
+                }
             }
         }
     }

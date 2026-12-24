@@ -66,7 +66,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     private val formatUtil = FormatUtil(context)
     private val handler = Handler(Looper.getMainLooper())
 
-    private fun YTDLRequest.applyDefaultOptionsForFetchingData(url: String?) {
+    private fun YTDLRequest.applyDefaultOptionsForFetchingData(url: String?, privateSession: Boolean = false) {
         addOption("--skip-download")
         addOption("--quiet")
         addOption("--ignore-errors")
@@ -86,7 +86,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             addOption("-4")
         }
 
-        if (sharedPreferences.getBoolean("use_cookies", false)){
+        if (!privateSession && sharedPreferences.getBoolean("use_cookies", false)){
             FileUtil.getCookieFile(context){
                 addOption("--cookies", it)
             }
@@ -135,31 +135,33 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
     }
 
     @SuppressLint("RestrictedApi")
-    suspend fun getFromYTDL(query: String, singleItem: Boolean = false, resultsGenerated: suspend (pagedResults: List<ResultItem>) -> Unit, headers: Map<String, String>? = null): List<ResultItem> {
+    suspend fun getFromYTDL(query: String, singleItem: Boolean = false, resultsGenerated: suspend (pagedResults: List<ResultItem>) -> Unit, headers: Map<String, String>? = null, privateSession: Boolean = false): List<ResultItem> {
         val searchEngine = sharedPreferences.getString("search_engine", "ytsearch")
 
         val request : YTDLRequest
         // Declared at function scope so the finally block can delete it even if
         // it was created inside the if-branch below.
         var tempCookiesFile: java.io.File? = null
+        var tempConfigFile: java.io.File? = null
         if (query.contains("http")){
             if (query.isYoutubeWatchVideosURL()) {
                 request = YTDLRequest(emptyList())
                 val config =
                     File(context.cacheDir.absolutePath + "/config" + System.currentTimeMillis() + "##url.txt")
                 config.writeText(query)
+                if (privateSession) tempConfigFile = config
                 request.addOption("--config", config.absolutePath)
             }else{
                 request = YTDLRequest(query)
             }
-            request.addWriteInfoJson(query)
+            if (!privateSession) request.addWriteInfoJson(query)
             // Add per-request headers (e.g. Referer, User-Agent, cookies from WebView).
             // Cookies are written to a temp Netscape cookies.txt file and passed via --cookies
             // so yt-dlp can scope them per domain, matching Home's mechanism.
             // The page URL is passed via the special "X-Page-Url" header key so cookies
             // can be scoped to the correct domain.
             val pageUrlForCookies = headers?.get("X-Page-Url")
-            val cookieHeaderValue = headers?.get("Cookie")
+            val cookieHeaderValue = if (privateSession) null else headers?.get("Cookie")
             val queryHost = runCatching { java.net.URI(query).host?.lowercase() }.getOrNull()
             val cookieHost = if (pageUrlForCookies != null) {
                 runCatching { java.net.URI(pageUrlForCookies).host?.lowercase() }.getOrNull()
@@ -177,7 +179,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
                 when {
                     name.equals("Cookie", ignoreCase = true) -> {
                         // Skip Cookie header â€” handled via --cookies file above
-                        tempCookiesFile?.let { request.addOption("--cookies", it.absolutePath) }
+                        if (!privateSession) tempCookiesFile?.let { request.addOption("--cookies", it.absolutePath) }
                     }
                     name == "X-Page-Url" -> {
                         // Internal key, not a real header
@@ -209,7 +211,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
         request.addOption("--lazy-playlist")
         request.addOption(if (singleItem) "-J" else "-j")
-        request.applyDefaultOptionsForFetchingData(if (query.isURL()) query else null)
+        request.applyDefaultOptionsForFetchingData(if (query.isURL()) query else null, privateSession)
         val usePlaylistOriginalURL = sharedPreferences.getBoolean("use_original_url_playlist", false)
 
         val finalResults = mutableListOf<ResultItem>()
@@ -254,6 +256,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             // Always delete the temp cookie file, whether yt-dlp succeeds, fails, or is cancelled.
             // Leaving cookie files in cacheDir is a privacy risk.
             if (tempCookiesFile != null && tempCookiesFile.exists()) tempCookiesFile.delete()
+            tempConfigFile?.delete()
         }
         return finalResults
     }
@@ -563,11 +566,11 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         return Result.success(formatCollection)
     }
 
-    suspend fun getFormats(url: String, ignoreInfoJSON: Boolean) : List<Format> {
+    suspend fun getFormats(url: String, ignoreInfoJSON: Boolean, privateSession: Boolean = false) : List<Format> {
         val request = YTDLRequest(url)
         request.addOption("--print", "%(formats)j")
         request.addOption("--print", "%(duration)s")
-        request.applyDefaultOptionsForFetchingData(url)
+        request.applyDefaultOptionsForFetchingData(url, privateSession)
         if (url.isYoutubeURL()) {
             request.setYoutubeExtractorArgs(url)
         }
@@ -575,7 +578,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
 
         val canUseWriteInfoJson =
             !ignoreInfoJSON &&
-            !sharedPreferences.getBoolean("disable_write_info_json", false) &&
+            !privateSession && !sharedPreferences.getBoolean("disable_write_info_json", false) &&
             !request.toString().contains("--download-sections")
 
         if (canUseWriteInfoJson) {

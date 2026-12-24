@@ -15,6 +15,7 @@
     <string name="source_code">الرمز المصدري</string>
     <string name="search_hint">بحث أو إدخال رابط</string>
     <string name="failed_download">تعذّر تنزيل الملف</string>
+    <string name="partial_conversion_summary">يمكن تنزيل %1$d من أصل %2$d عناصر محددة. تعذر تحويل: %3$s</string>
     <string name="download_notification_channel_description">إشعار يُظهر مستوى التقدم في تنزيل ملفات الصوت والفيديو</string>
     <string name="download_notification_channel_name">تنزيلات الملفات</string>
     <string name="ok">تم</string>
@@ -658,4 +659,14 @@
     </plurals>
     <string name="update_install">تثبيت</string>
     <string name="history_quick_action">زر الإجراء السريع</string>
+    <string name="scan_failed">فشل الفحص</string>
+    <string name="resolving_media">جارٍ تحليل الوسائط…</string>
+    <string name="browser_download_bubble">فقاعة التنزيل</string>
+    <string name="browser_download_bubble_summary">إظهار زر التنزيل العائم في المتصفح</string>
+    <string name="browser_download_media">تنزيل الوسائط في هذه الصفحة</string>
+    <string name="download_with_summary">تنزيل · %1$s</string>
+    <string name="phase_merging">جارٍ دمج التنسيقات…</string>
+    <string name="phase_converting">جارٍ التحويل…</string>
+    <string name="phase_saving">جارٍ الحفظ…</string>
+    <string name="phase_waiting">في الانتظار…</string>
 </resources>

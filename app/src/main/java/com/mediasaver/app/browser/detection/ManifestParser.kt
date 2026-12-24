@@ -3,12 +3,27 @@ package com.mediasaver.app.browser.detection
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource
 import com.mediasaver.app.browser.model.MediaKind
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 object ManifestParser {
+    private const val MAX_MANIFEST_BYTES = 1024 * 1024
+    private val manifestClient = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .dns { host ->
+            Dns.SYSTEM.lookup(host).also { addresses ->
+                if (addresses.any { it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress || it.isSiteLocalAddress || it.isMulticastAddress || (it.address.size == 16 && (it.address[0].toInt() and 0xfe) == 0xfc) }) {
+                    throw java.net.UnknownHostException("Non-public manifest host")
+                }
+            }
+        }
+        .build()
 
     data class ParsedVariant(
         val url: String,
@@ -217,24 +232,34 @@ object ManifestParser {
     }
 
     fun defaultFetch(url: String, headers: Map<String, String>): Pair<String?, String?> {
+        return fetchWithClient(url, headers, manifestClient)
+    }
+
+    internal fun fetchWithClient(url: String, headers: Map<String, String>, client: OkHttpClient): Pair<String?, String?> {
         return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5000
-                readTimeout = 5000
-                instanceFollowRedirects = true
-                headers.forEach { (k, v) ->
-                    if (!k.equals("X-Page-Url", ignoreCase = true)) {
-                        setRequestProperty(k, v)
-                    }
+            val target = URI(url)
+            if (target.scheme !in listOf("http", "https") || target.host.isNullOrBlank() || target.userInfo != null) return null to null
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (key, value) ->
+                    if (!key.equals("X-Page-Url", true) && !key.equals("Host", true)) header(key, value)
                 }
+            }.build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null to null
+                val stream = response.body.byteStream()
+                val bytes = stream.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (output.size() + count > MAX_MANIFEST_BYTES) return null to null
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                }
+                String(bytes, Charsets.UTF_8) to response.header("ETag")
             }
-            val code = conn.responseCode
-            val etag = conn.getHeaderField("ETag")
-            val body = if (code in 200..299) {
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } else null
-            conn.disconnect()
-            body to etag
         } catch (_: Exception) {
             null to null
         }

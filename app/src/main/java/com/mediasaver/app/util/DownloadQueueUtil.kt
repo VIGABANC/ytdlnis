@@ -15,7 +15,6 @@ import com.mediasaver.app.database.viewmodel.DownloadViewModel.QueueDownloadsRes
 import com.mediasaver.app.util.Extensions.needsDataUpdating
 import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.sequences.toList
@@ -48,9 +47,9 @@ class DownloadQueueUtil(private val context: Context) {
             File(FileUtil.getDownloadArchivePath(context)).useLines { it.toList() }
         }
             .getOrElse { listOf() }
-            .map { it.split(" ")[1] }
+            .mapNotNull { it.split(" ").getOrNull(1) }
 
-        val checkDuplicate = sharedPreferences.getString("prevent_duplicate_downloads", "")!!
+        val checkDuplicate = sharedPreferences.getString("prevent_duplicate_downloads", "").orEmpty()
         val activeAndQueuedDownloads = withContext(Dispatchers.IO){
             repository.getActiveAndQueuedDownloadsList()
         }
@@ -79,9 +78,7 @@ class DownloadQueueUtil(private val context: Context) {
                         if (downloadArchive.any { d -> it.url.contains(d) }){
                             isDuplicate = true
                             if (it.id == 0L){
-                                val id = runBlocking {
-                                    repository.insert(it)
-                                }
+                                val id = repository.insert(it)
                                 it.id = id
                             }
                             it.status = DownloadRepository.Status.Duplicate.toString()
@@ -94,9 +91,7 @@ class DownloadQueueUtil(private val context: Context) {
                         if (existingDownload != null){
                             isDuplicate = true
                             if (it.id == 0L){
-                                val id = runBlocking {
-                                    repository.insert(it)
-                                }
+                                val id = repository.insert(it)
                                 it.id = id
                             }
                             it.status = DownloadRepository.Status.Duplicate.toString()
@@ -115,9 +110,7 @@ class DownloadQueueUtil(private val context: Context) {
                             if (existingHistoryItem != null){
                                 isDuplicate = true
                                 if (it.id == 0L){
-                                    val id = runBlocking {
-                                        repository.insert(it)
-                                    }
+                                    val id = repository.insert(it)
                                     it.id = id
                                 }
                                 it.status = DownloadRepository.Status.Duplicate.toString()
@@ -142,9 +135,7 @@ class DownloadQueueUtil(private val context: Context) {
                         if (existingDownload != null){
                             isDuplicate = true
                             if (it.id == 0L){
-                                val id = runBlocking {
-                                    repository.insert(it)
-                                }
+                                val id = repository.insert(it)
                                 it.id = id
                             }
                             it.status = DownloadRepository.Status.Duplicate.toString()
@@ -163,9 +154,7 @@ class DownloadQueueUtil(private val context: Context) {
                             if (existingHistoryItem != null){
                                 isDuplicate = true
                                 if (it.id == 0L){
-                                    val id = runBlocking {
-                                        repository.insert(it)
-                                    }
+                                    val id = repository.insert(it)
                                     it.id = id
                                 }
                                 it.status = DownloadRepository.Status.Duplicate.toString()

@@ -285,7 +285,7 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
         return finalResults
     }
 
-    private suspend fun getFromYTDLP(inputQuery: String, resetResults: Boolean, addToResults: Boolean, singleItem: Boolean = false, headers: Map<String, String>? = null) : List<ResultItem> {
+    private suspend fun getFromYTDLP(inputQuery: String, resetResults: Boolean, addToResults: Boolean, singleItem: Boolean = false, headers: Map<String, String>? = null, privateSession: Boolean = false) : List<ResultItem> {
         if (resetResults) {
             deleteAll()
         }
@@ -307,14 +307,14 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
                 }
             }
             itemsToReturn.addAll(results)
-        }, headers)
+        }, headers, privateSession)
 
         return itemsToReturn
     }
 
-    suspend fun getFormats(url: String, source : String? = null, ignoreInfoJson: Boolean = false) : List<Format> {
+    suspend fun getFormats(url: String, source : String? = null, ignoreInfoJson: Boolean = false, privateSession: Boolean = false) : List<Format> {
         val formatSource = source ?: sharedPreferences.getString("formats_source", "yt-dlp")
-        val res = if (url.isYoutubeURL()) {
+        val res = if (url.isYoutubeURL() && !privateSession) {
             when(formatSource) {
                 "newpipe" -> {
                     val tmpRes = NewPipeUtil(context).getFormats(url)
@@ -333,7 +333,7 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
         return if (res.isSuccess){
             res.getOrNull()!!
         }else{
-            ytdlpUtil.getFormats(url, ignoreInfoJson)
+            ytdlpUtil.getFormats(url, ignoreInfoJson, privateSession)
         }
     }
 
@@ -419,7 +419,8 @@ class ResultRepository(private val resultDao: ResultDao, commandTemplateDao: Com
      * @param headers optional HTTP headers to pass to yt-dlp (e.g. Referer, User-Agent, cookies).
      *        Only used for YT_DLP source type. Home callers pass null.
      */
-    suspend fun getResultsFromSource(inputQuery: String, resetResults: Boolean, addToResults: Boolean = true, singleItem: Boolean = false, headers: Map<String, String>? = null) : List<ResultItem> {
+    suspend fun getResultsFromSource(inputQuery: String, resetResults: Boolean, addToResults: Boolean = true, singleItem: Boolean = false, headers: Map<String, String>? = null, privateSession: Boolean = false) : List<ResultItem> {
+        if (privateSession) return getFromYTDLP(inputQuery, resetResults, addToResults, singleItem, headers, true)
         return when(getQueryType(inputQuery)){
             SourceType.YOUTUBE_VIDEO -> {
                 getYoutubeVideo(inputQuery, resetResults, addToResults)

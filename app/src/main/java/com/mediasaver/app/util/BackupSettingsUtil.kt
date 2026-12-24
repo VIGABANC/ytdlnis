@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.mediasaver.app.R
+import com.mediasaver.app.core.packages.RuntimePackageTrust
 import com.mediasaver.app.database.models.BackupSettingsItem
 import com.mediasaver.app.database.models.CommandTemplate
 import com.mediasaver.app.database.models.CookieItem
@@ -93,7 +94,7 @@ object BackupSettingsUtil {
             prefs.remove("use_bgutils_potoken_generator")
             prefs.remove("MediaSaver_icon")
 
-            val res = prefs.map { BackupSettingsItem(
+            val res = prefs.filterKeys { !RuntimePackageTrust.isTrustPreferenceKey(it) }.map { BackupSettingsItem(
                 key = it.key,
                 value = it.value.toString(),
                 type = it.value!!::class.simpleName

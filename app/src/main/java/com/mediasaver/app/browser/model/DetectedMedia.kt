@@ -31,15 +31,7 @@ data class DetectedMedia(
         }
 
         fun normalizeUrl(rawUrl: String): String {
-            return try {
-                val uri = URI(rawUrl.trim())
-                val scheme = uri.scheme?.lowercase() ?: "https"
-                val host = uri.host?.lowercase() ?: ""
-                val path = uri.path ?: ""
-                "$scheme://$host$path"
-            } catch (e: Exception) {
-                rawUrl.trim().substringBefore("?")
-            }
+            return CanonicalMediaUrl.of(rawUrl)
         }
 
         private fun sha256(text: String): String {

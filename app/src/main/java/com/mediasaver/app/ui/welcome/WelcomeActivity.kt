@@ -129,7 +129,8 @@ class WelcomeActivity : AppCompatActivity() {
             viewModel.updateApp = preferences.getBoolean("update_app", viewModel.updateApp)
             viewModel.autoUpdateYtdlp = preferences.getBoolean("auto_update_ytdlp", viewModel.autoUpdateYtdlp)
             viewModel.backgroundUpdateCheck = preferences.getBoolean(UpdateCheckWorker.PREF_ENABLED, viewModel.backgroundUpdateCheck)
-            viewModel.backgroundUpdateTypes = preferences.getStringSet(UpdateCheckWorker.PREF_TYPES, viewModel.backgroundUpdateTypes)!!.toMutableSet()
+            viewModel.backgroundUpdateTypes = preferences.getStringSet(UpdateCheckWorker.PREF_TYPES, viewModel.backgroundUpdateTypes)
+                ?.toMutableSet() ?: viewModel.backgroundUpdateTypes
             viewModel.ytdlpSource = preferences.getString("ytdlp_source", viewModel.ytdlpSource) ?: viewModel.ytdlpSource
             viewModel.ytdlpSourceLabel = preferences.getString("ytdlp_source_label", viewModel.ytdlpSourceLabel) ?: viewModel.ytdlpSourceLabel
         }

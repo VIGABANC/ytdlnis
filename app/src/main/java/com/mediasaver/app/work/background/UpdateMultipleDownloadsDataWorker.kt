@@ -40,7 +40,7 @@ class UpdateMultipleDownloadsDataWorker(
         val resDao = dbManager.resultDao
         val commandTemplateDao = dbManager.commandTemplateDao
         val resultRepo = ResultRepository(resDao, commandTemplateDao, context)
-        val ids = inputData.getLongArray("ids")!!.toMutableList()
+        val ids = inputData.getLongArray("ids")?.toMutableList() ?: return Result.failure()
 
         setForegroundSafely()
         try{

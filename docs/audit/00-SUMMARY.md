@@ -3,6 +3,16 @@
 - **Project**: `com.mediasaver.app` (`minSdk 24`, `targetSdk 36`, Room v29, 324 Kotlin/Java files, 166 layouts)
 - **Checks Run**: `:app:testGithubDebugUnitTest` (**245/245 passed**), `:app:lintGithubRelease` (**0 errors, 616 warnings, 6 hints**)
 
+## Current worktree disposition (2026-12-15)
+
+The table below is the historical baseline audit. Its original `CONFIRMED` labels are not current defect status. The approved Critical/High fixes have been applied in the working tree and are covered by the current automated gate (`:app:testGithubDebugUnitTest :app:lintGithubRelease :app:assembleGithubDebug`, successful). The remaining release checks are hardware- or signing-dependent and are tracked as `BLOCKED` in [`RELEASE_VERIFICATION_MATRIX.md`](RELEASE_VERIFICATION_MATRIX.md).
+
+| Historical findings | Current disposition |
+|---|---|
+| `BLD-01`, `SEC-01`, `SEC-06`, `SEC-09`, `CORE-07`, `MAN-01` | Fixed in source/CI; signed release artifact still blocked by unavailable local keystore. |
+| `CORE-05`, `CORE-03`, `CORE-02`, `CORE-08`, `CORE-09`, `SEC-05`, `SEC-03`, `SEC-08`, `UI-02/UI-03` | Fixed in the current worktree; device/process-death and accessibility behavior remain pending physical verification. |
+| All screen/action/state rows | Traced in `RELEASE_VERIFICATION_MATRIX.md`; phone-dependent rows remain `BLOCKED`, not passed by inference. |
+
 ## Top 15 Findings
 
 | # | ID | Severity | Location | Summary | Status |

@@ -19,6 +19,9 @@ interface BrowserEngine {
         get() = kotlinx.coroutines.flow.MutableStateFlow(emptyList())
 
     fun getView(): View
+    /** Headers needed to load a page thumbnail using the browser session. */
+    fun getThumbnailRequestHeaders(imageUrl: String, pageUrl: String): Map<String, String> =
+        mapOf("Referer" to pageUrl)
     fun loadUrl(url: String)
     fun goBack()
     fun goForward()

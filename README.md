@@ -145,11 +145,11 @@ The [manifest](app/src/main/AndroidManifest.xml) also declares `READ_MEDIA_VIDEO
 
 ## Privacy and storage
 
-[Room](app/src/main/java/com/mediasaver/app/database/DBManager.kt) uses `MediaSaverDatabase` version 30. [Default preferences](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) store paths; [backup code](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) serializes preferences and selected records as JSON, including an optional cookies section. Treat exported backups as sensitive. [DocumentFile](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles SAF URIs. [SECURITY.md](SECURITY.md) still names YTDLnis; see [backend findings](docs/readme/BACKEND_FINDINGS.md).
+[Room](app/src/main/java/com/mediasaver/app/database/DBManager.kt) uses `MediaSaverDatabase` version 30. [Default preferences](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) store paths; [backup code](app/src/main/java/com/mediasaver/app/util/BackupSettingsUtil.kt) serializes preferences and selected records as JSON, including an optional cookies section. Treat exported backups as sensitive. [DocumentFile](app/src/main/java/com/mediasaver/app/util/FileUtil.kt) handles SAF URIs. See [SECURITY.md](SECURITY.md) and [backend findings](docs/readme/BACKEND_FINDINGS.md).
 
 ## Known problems
 
-Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png), a [status-bar contrast issue after a theme switch](docs/readme/ui/settings-theme-switch-emulator.png), a [dark empty-queue contrast issue](docs/readme/ui/queue-dark-emulator.png), [Cookies toolbar overlap at font scale 1.3](docs/readme/ui/cookies-font13-emulator.png), [Command templates chip/title clipping at font scale 1.3](docs/readme/ui/templates-font13-emulator.png), [Observe sources toolbar clipping at font scale 1.3](docs/readme/ui/observe-font13-emulator.png), and [Logs toolbar clipping at font scale 1.3](docs/readme/ui/logs-font13-emulator.png). The emulator also contains a [crash detail with a null exception message](docs/readme/ui/logs-crash-detail-emulator.png). TalkBack, Arabic RTL, measured touch-target/contrast coverage, API 36 edge-to-edge/predictive-back, dynamic-colour transitions and notification promotion remain unverified. Queue blocking calls, detached coroutines, subprocess cancellation and runtime package integrity need review; see [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
+Most device scenarios are unverified; an API 34 emulator did show the [unsupported-URL error state](docs/readme/ui/home-unsupported-url-emulator.png), a [status-bar contrast issue after a theme switch](docs/readme/ui/settings-theme-switch-emulator.png), a [dark empty-queue contrast issue](docs/readme/ui/queue-dark-emulator.png), [Cookies toolbar overlap at font scale 1.3](docs/readme/ui/cookies-font13-emulator.png), [Command templates chip/title clipping at font scale 1.3](docs/readme/ui/templates-font13-emulator.png), [Observe sources toolbar clipping at font scale 1.3](docs/readme/ui/observe-font13-emulator.png), and [Logs toolbar clipping at font scale 1.3](docs/readme/ui/logs-font13-emulator.png). The emulator also contains a [crash detail with a null exception message](docs/readme/ui/logs-crash-detail-emulator.png). TalkBack, Arabic RTL, measured touch-target/contrast coverage, API 36 edge-to-edge/predictive-back, dynamic-colour transitions and notification promotion remain unverified. Queue scheduling and subprocess cancellation now have structured paths and tests; device behavior and the configured app-update repository remain pending. See [backend findings](docs/readme/BACKEND_FINDINGS.md) and [UI findings](docs/readme/UI_FINDINGS.md).
 
 ## Roadmap
 
@@ -161,7 +161,7 @@ Use the [issue templates](.github/ISSUE_TEMPLATE/) with reproduction steps and n
 
 ## Credits and license
 
-Derived from [YTDLnis](reference/ytdlnis/). The repository [LICENSE](LICENSE) is GNU General Public License version 3.
+Derived from [YTDLnis](https://github.com/deniscerri/ytdlnis). The repository [LICENSE](LICENSE) is GNU General Public License version 3.
 
 ## Process notes
 

@@ -17,6 +17,7 @@ import com.mediasaver.app.ui.more.settings.SettingModule
 import com.mediasaver.app.util.FileUtil
 import com.mediasaver.app.util.UiUtil
 import com.mediasaver.app.util.AlarmScheduler
+import com.mediasaver.app.util.PreferenceParsing
 import com.mediasaver.app.work.background.CleanUpLeftoverDownloads
 import com.mediasaver.app.work.DownloadWorker
 import java.util.Calendar
@@ -55,8 +56,8 @@ object DownloadSettingsModule : SettingModule {
                         pref.summary = "${firstVal}s - ${secondVal}s"
                     }
                 }
-                val prefValue = preferences.getString("download_delay", "0-0")!!.split("-").map { it.toFloat() }
-                setSummary(prefValue.first(), prefValue.last())
+                val (first, second) = PreferenceParsing.delayRange(preferences.getString("download_delay", "0-0"))
+                setSummary(first, second)
 
                 pref.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {

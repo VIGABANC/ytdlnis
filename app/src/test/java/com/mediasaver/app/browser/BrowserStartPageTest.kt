@@ -17,6 +17,13 @@ import org.junit.Test
  * - Special characters are URL-encoded
  */
 class BrowserStartPageTest {
+    @Test
+    fun fallbackNavigationAcceptsOnlyInternalRoute() {
+        assertTrue(BrowserStartPage.isStartPageNavigationUrl("mediastart://navigate?input=example.com"))
+        assertFalse(BrowserStartPage.isStartPageNavigationUrl("mediastart://newtab"))
+        assertFalse(BrowserStartPage.isStartPageNavigationUrl("https://example.com/navigate"))
+        assertFalse(BrowserStartPage.isStartPageNavigationUrl("mediastart://navigate.evil.test/?input=x"))
+    }
     @org.junit.Test fun startPageOriginIsIsolatedFromRemoteSites() {
         org.junit.Assert.assertTrue(BrowserStartPage.isStartPageOrigin(BrowserStartPage.START_PAGE_ORIGIN))
         org.junit.Assert.assertFalse(BrowserStartPage.isStartPageOrigin("https://www.google.com"))

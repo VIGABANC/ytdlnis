@@ -40,6 +40,7 @@ import com.mediasaver.app.util.WorkerEventBus
 import com.mediasaver.app.engine.extractors.ytdlp.YTDLPUtil
 import com.mediasaver.app.engine.extractors.ytdlp.AdaptiveConcurrencyManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -56,6 +57,14 @@ import java.security.MessageDigest
 import java.util.Locale
 import kotlin.collections.addAll
 import kotlin.random.Random
+
+private suspend inline fun <T> runCatchingSuspend(crossinline block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Throwable) {
+    Result.failure(error)
+}
 
 class DownloadWorker(
     private val context: Context,
@@ -131,9 +140,8 @@ class DownloadWorker(
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        val downloadDelay = sharedPreferences.getString("download_delay", "0-0")!!
-        val minDelay = downloadDelay.split("-")[0].toFloat()
-        val maxDelay = downloadDelay.split("-")[1].toFloat()
+        val downloadDelay = runCatching { sharedPreferences.getString("download_delay", "0-0") }.getOrNull()
+        val (minDelay, maxDelay) = com.mediasaver.app.util.PreferenceParsing.delayRange(downloadDelay)
         val hasDownloadDelay = minDelay > 0 || maxDelay > 0
 
         queuedItems.collectLatest { items ->
@@ -229,7 +237,7 @@ class DownloadWorker(
     //                    }
 
                         downloadItem.status = DownloadRepository.Status.Active.toString()
-                        CoroutineScope(Dispatchers.IO).launch {
+                        workerScope.launch {
                             delay(1500)
                             //update item if its incomplete
                             resultRepo.updateDownloadItem(downloadItem)?.apply {
@@ -292,33 +300,35 @@ class DownloadWorker(
                             dao.update(downloadItem)
                         }
 
-                        runCatching {
+                        runCatchingSuspend {
                             RuntimeManager.getInstance().destroyProcessById(downloadItem.id.toString())
-                            RuntimeManager.getInstance().execute(
-                                request = request,
-                                processId = downloadItem.id.toString(),
-                                redirectErrorStream = true,
-                                usingCacheDir = true
-                            ) { progress, _, line ->
-                                WorkerEventBus.post(
-                                    WorkerProgress(
-                                        progress.toInt(),
-                                        line,
-                                        downloadItem.id,
-                                        downloadItem.logID
+                            RuntimeManager.getInstance().runKillable(downloadItem.id.toString()) { processId ->
+                                RuntimeManager.getInstance().execute(
+                                    request = request,
+                                    processId = processId,
+                                    redirectErrorStream = true,
+                                    usingCacheDir = true
+                                ) { progress, _, line ->
+                                    WorkerEventBus.post(
+                                        WorkerProgress(
+                                            progress.toInt(),
+                                            line,
+                                            downloadItem.id,
+                                            downloadItem.logID
+                                        )
                                     )
-                                )
-                                val title: String = downloadItem.title.ifEmpty { downloadItem.url }
-                                notificationUtil.updateDownloadNotification(
-                                    downloadItem.id.toInt(),
-                                    line, progress.toInt(), 0, title,
-                                    NotificationUtil.Companion.DOWNLOAD_SERVICE_CHANNEL_ID
-                                )
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    if (logDownloads) {
-                                        logRepo.update(line, logItem.id)
+                                    val title: String = downloadItem.title.ifEmpty { downloadItem.url }
+                                    notificationUtil.updateDownloadNotification(
+                                        downloadItem.id.toInt(),
+                                        line, progress.toInt(), 0, title,
+                                        NotificationUtil.Companion.DOWNLOAD_SERVICE_CHANNEL_ID
+                                    )
+                                    workerScope.launch {
+                                        if (logDownloads) {
+                                            logRepo.update(line, logItem.id)
+                                        }
+                                        logString.append("$line\n")
                                     }
-                                    logString.append("$line\n")
                                 }
                             }
                         }.onSuccess {
@@ -412,14 +422,12 @@ class DownloadWorker(
                                 } catch (e: Exception) {
                                     e.printStackTrace()
                                     if (e.message?.isNotBlank() == true) {
-                                        handler.postDelayed({
-                                            Toast.makeText(
-                                                context,
-                                                e.message,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
-                                        }, 1000)
+                                        handler.postDelayed(
+                                            {
+                                                Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show()
+                                            },
+                                            1000
+                                        )
                                     }
                                 }
 
@@ -467,7 +475,9 @@ class DownloadWorker(
                                                 val file = File(this)
                                                 var duration = downloadItem.duration
                                                 val d = file.getMediaDuration(context)
-                                                if (d > 0) duration = d.toStringDuration(Locale.US)
+                                                if (d > 0) {
+                                                    duration = d.toStringDuration(Locale.US)
+                                                }
 
                                                 downloadItem.format.filesize = file.length()
                                                 downloadItem.format.container = file.extension
@@ -475,20 +485,20 @@ class DownloadWorker(
                                             }
 
                                             val historyItem = HistoryItem(
-                                                0,
-                                                downloadItem.url,
-                                                downloadItem.title,
-                                                downloadItem.author,
-                                                downloadItem.duration,
-                                                downloadItem.thumb,
-                                                downloadItem.type,
-                                                unixTime,
-                                                finalPaths,
-                                                downloadItem.website,
-                                                downloadItem.format,
-                                                downloadItem.format.filesize,
-                                                downloadItem.id,
-                                                commandString
+                                                id = 0,
+                                                url = downloadItem.url,
+                                                title = downloadItem.title,
+                                                author = downloadItem.author,
+                                                duration = downloadItem.duration,
+                                                thumb = downloadItem.thumb,
+                                                type = downloadItem.type,
+                                                time = unixTime,
+                                                downloadPath = finalPaths,
+                                                website = downloadItem.website,
+                                                format = downloadItem.format,
+                                                filesize = downloadItem.format.filesize,
+                                                downloadId = downloadItem.id,
+                                                command = commandString
                                             )
                                             historyDao.insert(historyItem)
                                         }

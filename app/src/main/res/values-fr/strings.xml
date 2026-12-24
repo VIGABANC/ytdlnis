@@ -15,6 +15,7 @@
     <string name="source_code">Code source</string>
     <string name="search_hint">Rechercher ou insérer une URL</string>
     <string name="failed_download">Impossible de télécharger le fichier</string>
+    <string name="partial_conversion_summary">%1$d éléments sélectionnés sur %2$d peuvent être téléchargés. Échecs : %3$s</string>
     <string name="download_notification_channel_name">Téléchargements de fichiers</string>
     <string name="download_notification_channel_description">Notification indiquant la progression du téléchargement des fichiers audio et vidéo</string>
     <string name="you_are_in_latest_version">Vous utilisez la dernière version</string>
@@ -643,4 +644,14 @@
     <string name="log_deleted">Le journal a été supprimé !</string>
     <string name="error_opening_file">Erreur lors de l’ouverture du fichier !</string>
     <string name="error_sharing_files">Erreur lors du partage des fichiers !</string>
+    <string name="scan_failed">Échec de l\'analyse</string>
+    <string name="resolving_media">Résolution du média…</string>
+    <string name="browser_download_bubble">Bulle de téléchargement</string>
+    <string name="browser_download_bubble_summary">Afficher le bouton de téléchargement flottant dans le navigateur</string>
+    <string name="browser_download_media">Télécharger le média de cette page</string>
+    <string name="download_with_summary">Télécharger · %1$s</string>
+    <string name="phase_merging">Fusion des formats…</string>
+    <string name="phase_converting">Conversion…</string>
+    <string name="phase_saving">Enregistrement…</string>
+    <string name="phase_waiting">En attente…</string>
 </resources>

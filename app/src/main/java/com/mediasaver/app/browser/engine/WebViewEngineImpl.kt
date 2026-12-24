@@ -21,13 +21,13 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.mediasaver.app.browser.detection.LinkDetector
-import com.mediasaver.app.browser.detection.ManifestParser
 import com.mediasaver.app.browser.detection.MediaDetector
+import com.mediasaver.app.browser.detection.VisibleVideoManifestFallback
 import com.mediasaver.app.browser.model.BrowserNavigationState
 import com.mediasaver.app.browser.model.DetectedLink
 import com.mediasaver.app.browser.model.DetectedMedia
 import com.mediasaver.app.browser.model.DetectionSource
-import com.mediasaver.app.browser.model.MediaKind
+import com.mediasaver.app.browser.model.MediaMetadataRules
 import com.mediasaver.app.browser.resolve.PageMediaResolver
 import com.mediasaver.app.browser.util.BrowserStartPage
 import com.mediasaver.app.database.DBManager
@@ -50,9 +50,10 @@ class WebViewEngineImpl(
     override val navigationState: StateFlow<BrowserNavigationState> = _navigationState.asStateFlow()
 
     private val scanDiagnostics = com.mediasaver.app.browser.lifecycle.ScanDiagnostics()
+    private val visibleVideoManifestFallback = VisibleVideoManifestFallback()
 
     // Media detection â€” feeds detectedMediaFlow and routes candidates through ResultRepository
-    private val mediaDetector = MediaDetector(diagnostics = scanDiagnostics) { item ->
+    private val mediaDetector = MediaDetector(diagnostics = scanDiagnostics, onMediaDetected = { item ->
         // JavaScript bridge arguments are controlled by the loaded page. Never use
         // its claimed page URL to select cookies from the shared CookieManager.
         val pageUrl = navigationState.value.currentUrl
@@ -63,7 +64,13 @@ class WebViewEngineImpl(
                 headers = emptyMap()
             ))
         }
-    }
+    }, onPageReset = {
+        clearMedia()
+        _detectedLinksFlow.value = emptyList()
+        visibleVideoManifestFallback.updateVisibleVideos(0)
+        pageMediaResolver?.cancel()
+        pageMediaResolver?.clearResolvedResults()
+    }, onVisibleUnlinkedVideoCount = visibleVideoManifestFallback::updateVisibleVideos)
 
     private val _detectedMediaFlow = MutableStateFlow<List<DetectedMedia>>(emptyList())
     override val detectedMediaFlow: StateFlow<List<DetectedMedia>> = _detectedMediaFlow.asStateFlow()
@@ -78,7 +85,7 @@ class WebViewEngineImpl(
             it.commandTemplateDao,
             context.applicationContext
         )
-        PageMediaResolver(resultRepository, context.applicationContext)
+        PageMediaResolver(resultRepository, context.applicationContext, privateSession = isIncognito)
     }
 
     private val _resolvedResultsFlow =
@@ -198,6 +205,15 @@ class WebViewEngineImpl(
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
+                if (request.isForMainFrame && BrowserStartPage.isStartPageNavigationUrl(url)) {
+                    if (BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) {
+                        val input = request.url.getQueryParameter("input").orEmpty()
+                        if (input.isNotBlank()) view?.post {
+                            view.loadUrl(BrowserStartPage.resolveSearchOrUrl(input))
+                        }
+                    }
+                    return true
+                }
                 if (BrowserStartPage.isStartPageUrl(url)) {
                     @Suppress("DEPRECATION")
                     loadStartPage()
@@ -221,7 +237,12 @@ class WebViewEngineImpl(
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                val current = url ?: ""
+                val rawUrl = url ?: ""
+                val current = if (BrowserStartPage.isStartPageOrigin(rawUrl)) {
+                    BrowserStartPage.START_PAGE_URL
+                } else {
+                    rawUrl
+                }
                 _navigationState.update {
                     it.copy(
                         currentUrl = current,
@@ -240,7 +261,12 @@ class WebViewEngineImpl(
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                val current = url ?: ""
+                val rawUrl = url ?: ""
+                val current = if (BrowserStartPage.isStartPageOrigin(rawUrl)) {
+                    BrowserStartPage.START_PAGE_URL
+                } else {
+                    rawUrl
+                }
                 _navigationState.update {
                     it.copy(
                         currentUrl = current,
@@ -309,16 +335,18 @@ class WebViewEngineImpl(
                             java.io.ByteArrayInputStream(ByteArray(0))
                         )
                     }
-                    val mainPageUrl = navigationState.value.currentUrl.ifBlank { reqUrl }
-                    val frameOriginUrl = request.requestHeaders?.get("Origin")
+                    // Intercepted requests are frequently preloads or off-screen streams.
+                    // Only the reach-aware main-frame DOM detector may populate the list.
+                    val pageUrl = navigationState.value.currentUrl.ifBlank { reqUrl }
+                    val frameOrigin = request.requestHeaders?.get("Origin")
                         ?: request.requestHeaders?.get("Referer")
-                    if (request.isForMainFrame ||
+                    val permittedFrame = request.isForMainFrame ||
                         com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isAllowedCandidateFrame(
-                            frameOriginUrl,
-                            mainPageUrl
+                            frameOrigin,
+                            pageUrl
                         )
-                    ) {
-                        checkAndInterceptMedia(reqUrl, mainPageUrl)
+                    if (permittedFrame && visibleVideoManifestFallback.match(reqUrl)) {
+                        resolveVisibleVideoManifest(reqUrl, pageUrl)
                     }
                 }
                 return super.shouldInterceptRequest(view, request)
@@ -476,56 +504,28 @@ class WebViewEngineImpl(
         webView.evaluateJavascript(com.mediasaver.app.browser.detection.PlayerConfigParser.SCRIPT, null)
     }
 
-    private fun checkAndInterceptMedia(url: String, pageUrl: String = url) {
-        if (com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url)) {
-            recordBlockedAdHost(url)
-            return
-        }
-        if (com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)) {
-            return
-        }
-        val lower = url.lowercase()
-        val isHls = lower.contains(".m3u8")
-        val isDash = lower.contains(".mpd")
-        val isVideoFile = lower.contains(".mp4") || lower.contains(".webm") || lower.contains(".mkv")
-        val isAudioFile =
-            lower.contains(".mp3") || lower.contains(".m4a") || lower.contains(".ogg") || lower.contains(".opus")
-
-        if (isHls || isDash || isVideoFile || isAudioFile) {
-            val title = "Media File"
-            val kind = when {
-                isAudioFile -> MediaKind.AUDIO
-                isHls || isDash -> MediaKind.STREAM_MANIFEST
-                else -> MediaKind.VIDEO
-            }
-            val item = DetectedMedia(
-                id = DetectedMedia.generateId(pageUrl, url),
-                pageUrl = pageUrl,
-                streamUrl = url,
-                title = title,
-                format = when {
-                    isHls -> "HLS Stream"
-                    isDash -> "DASH Stream"
-                    isVideoFile -> url.substringAfterLast(".").substringBefore("?").uppercase()
-                    else -> "Audio"
-                },
-                mediaKind = kind,
-                source = DetectionSource.NETWORK_INTERCEPT,
-                isProtected = false
-            )
-            addDetectedMedia(item)
-        }
-    }
-
     override fun clearMedia() {
         _detectedMediaFlow.value = emptyList()
         _blockedAdHostsFlow.value = emptyList()
+        visibleVideoManifestFallback.updateVisibleVideos(0)
     }
 
     private fun recordBlockedAdHost(url: String) {
         val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: url
         _blockedAdHostsFlow.update { current -> (current + host).takeLast(100) }
+    }
+
+    private fun resolveVisibleVideoManifest(url: String, pageUrl: String) {
+        if (!visibleVideoManifestFallback.match(url) ||
+            com.mediasaver.app.browser.detection.AdvertisingBlocklist.isAdvertisingResource(url) ||
+            com.mediasaver.app.browser.detection.BrowserBlockingPolicy.isBlockedExecutableUrl(url)
+        ) return
+        pageMediaResolver?.resolveCandidate(
+            streamUrl = url,
+            pageUrl = pageUrl,
+            fallbackTitle = "Video"
+        )
     }
 
     override fun addDetectedMedia(media: DetectedMedia) {
@@ -576,6 +576,17 @@ class WebViewEngineImpl(
                 } else {
                     (current + cardLink).takeLast(200)
                 }
+            }
+            if ((MediaMetadataRules.cleanTitle(media.title) == null || MediaMetadataRules.validThumbnail(media.thumbnailUrl) == null) && pageMediaResolver != null) {
+                val headers = if (isIncognito) null else extractWebViewCookies(media.streamUrl)
+                pageMediaResolver?.resolveCandidate(
+                    streamUrl = media.streamUrl,
+                    pageUrl = media.pageUrl,
+                    isProtected = media.isProtected,
+                    headers = headers,
+                    fallbackThumbnailUrl = media.thumbnailUrl,
+                    fallbackTitle = MediaMetadataRules.cleanTitle(media.title)
+                )
             }
             return
         }
@@ -681,6 +692,14 @@ class WebViewEngineImpl(
         return headers
     }
 
+    override fun getThumbnailRequestHeaders(imageUrl: String, pageUrl: String): Map<String, String> {
+        val headers = mutableMapOf("Referer" to pageUrl, "User-Agent" to webView.settings.userAgentString)
+        if (!isIncognito) {
+            CookieManager.getInstance().getCookie(imageUrl)?.takeIf { it.isNotBlank() }?.let { headers["Cookie"] = it }
+        }
+        return headers
+    }
+
     private fun isTrustedWebMessage(sourceOrigin: Uri, isMainFrame: Boolean): Boolean {
         if (!isMainFrame) return false
         val current = navigationState.value.currentUrl
@@ -695,25 +714,8 @@ class WebViewEngineImpl(
     /** Install origin-checked WebMessage bridges, with a narrow legacy fallback for old providers. */
     private fun installWebMessageBridges() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            // Old WebView providers (notably some API 24 devices) lack WebMessageListener.
-            // Keep a deliberately narrow compatibility bridge: it accepts only detector payloads,
-            // never reads cookies, and MediaDetector still derives page identity from navigation state.
-            webView.addJavascriptInterface(object {
-                @android.webkit.JavascriptInterface fun postMessage(data: String) = mediaDetector.onMediaBatch(data)
-            }, "AndroidMediaDetector")
-            webView.addJavascriptInterface(object {
-                @android.webkit.JavascriptInterface fun postMessage(data: String) = mediaDetector.onPlayerConfigBatch(data)
-            }, "AndroidPlayerConfigDetector")
-            webView.addJavascriptInterface(object {
-                @android.webkit.JavascriptInterface fun postMessage(data: String) = linkDetector.onLinkBatch(data)
-            }, "AndroidLinkDetector")
-            webView.addJavascriptInterface(object {
-                @android.webkit.JavascriptInterface fun postMessage(data: String) {
-                    if (!BrowserStartPage.isStartPageUrl(navigationState.value.currentUrl)) return
-                    val input = runCatching { org.json.JSONObject(data).optString("input") }.getOrNull().orEmpty()
-                    if (input.isNotBlank()) webView.post { webView.loadUrl(BrowserStartPage.resolveSearchOrUrl(input)) }
-                }
-            }, "AndroidBridge")
+            // addJavascriptInterface is callable from every frame and cannot prove its origin.
+            // Leave detection unavailable on old providers; start-page navigation uses its URL fallback.
             return
         }
         val anyOrigin = setOf("*")

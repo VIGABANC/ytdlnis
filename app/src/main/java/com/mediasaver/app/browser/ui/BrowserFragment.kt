@@ -27,6 +27,7 @@ import com.mediasaver.app.database.viewmodel.DownloadCardViewModel
 import com.mediasaver.app.database.viewmodel.DownloadViewModel
 import com.mediasaver.app.databinding.FragmentBrowserBinding
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class BrowserFragment : Fragment() {
@@ -43,6 +44,15 @@ class BrowserFragment : Fragment() {
     private var lastAddressUrl = ""
     private var lastAddressIsLoading = false
     private var isRenderingAddressText = false
+
+    private data class DetectionSnapshot(
+        val mediaCount: Int,
+        val isResolving: Boolean,
+        val scanState: com.mediasaver.app.browser.lifecycle.ScanState,
+        val hasPendingDomMedia: Boolean,
+        val hasError: Boolean,
+        val activeDownloads: Int
+    )
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -98,6 +108,8 @@ class BrowserFragment : Fragment() {
         val tab = browserViewModel.tabManager.createTab("mediastart://newtab", isIncognito = false)
         attachEngineView(tab.id)
     }
+
+    internal fun attachEngineViewFromDialog(tabId: String) = attachEngineView(tabId)
 
     private fun attachEngineView(tabId: String) {
         val engine = browserViewModel.tabManager.getEngine(tabId) ?: return
@@ -155,21 +167,59 @@ class BrowserFragment : Fragment() {
             }
         }
 
-        // Observe resolved results, detected links, and resolving state so bubble stays in sync
+        // Drive the floating bubble through BubbleStateResolver so every state
+        // (IDLE/SCANNING/MEDIA_DETECTED/MULTIPLE_MEDIA/RESOLVING/READY/DOWNLOADING/ERROR)
+        // is derived from real engine inputs rather than ad-hoc flags.
         viewLifecycleOwner.lifecycleScope.launch {
-            kotlinx.coroutines.flow.combine(
+            val detection = kotlinx.coroutines.flow.combine(
                 engine.resolvedResultsFlow,
                 engine.detectedLinksFlow,
-                engine.isResolvingFlow
-            ) { resolvedResults, links, resolving ->
-                val count = com.mediasaver.app.browser.model.BrowserCandidateAggregator
-                    .buildDisplayCandidates(resolvedResults, links)
-                    .size
-                count to resolving
-            }.collectLatest { (count, resolving) ->
-                binding.floatingDownloadBubble.setMediaCount(count)
-                binding.floatingDownloadBubble.setResolving(resolving)
+                engine.detectedMediaFlow,
+                engine.isResolvingFlow,
+                engine.scanStateFlow
+            ) { resolved, links, domMedia, resolving, scanState ->
+                val candidates = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                    .buildDisplayCandidates(resolved, links)
+                val hasResolvedSuccess = candidates.any {
+                    it is com.mediasaver.app.browser.model.CandidateMediaResult.Success
+                }
+                DetectionSnapshot(
+                    mediaCount = candidates.count {
+                        it is com.mediasaver.app.browser.model.CandidateMediaResult.Success
+                    },
+                    isResolving = resolving,
+                    scanState = scanState,
+                    // DOM detections still pending only while nothing has resolved yet.
+                    hasPendingDomMedia = domMedia.isNotEmpty() && !hasResolvedSuccess,
+                    hasError = false,
+                    activeDownloads = 0
+                )
             }
+            detection
+                .combine(engine.lastErrorFlow) { snapshot, error ->
+                    snapshot.copy(hasError = !error.isNullOrBlank())
+                }
+                .combine(downloadViewModel.activeDownloadsCount) { snapshot, active ->
+                    snapshot.copy(activeDownloads = active)
+                }
+                .collectLatest { snapshot ->
+                    val state = BubbleStateResolver.resolve(
+                        BubbleStateResolver.Input(
+                            scanState = snapshot.scanState,
+                            isResolving = snapshot.isResolving,
+                            mediaCount = snapshot.mediaCount,
+                            hasPendingDomMedia = snapshot.hasPendingDomMedia,
+                            hasError = snapshot.hasError,
+                            isDownloading = snapshot.activeDownloads > 0
+                        )
+                    )
+                    val badgeCount = if (state == FloatingDownloadBubble.BubbleState.DOWNLOADING) {
+                        snapshot.activeDownloads
+                    } else {
+                        snapshot.mediaCount
+                    }
+                    binding.floatingDownloadBubble.setBubbleState(state, badgeCount)
+                }
         }
 
         // UI-PH-05: Observe blocked ad hosts and show counter chip
@@ -345,10 +395,7 @@ class BrowserFragment : Fragment() {
 
         // Tab count badge tap opens tab switcher sheet
         binding.tvTabCountBadge.setOnClickListener {
-            TabSwitcherBottomSheetDialog(
-                tabManager = browserViewModel.tabManager,
-                onTabSelected = { tabId -> attachEngineView(tabId) }
-            ).show(childFragmentManager, "TabSwitcher")
+            TabSwitcherBottomSheetDialog().show(childFragmentManager, "TabSwitcher")
         }
 
         updateNavigationControlState()
@@ -372,61 +419,20 @@ class BrowserFragment : Fragment() {
         val bubble = binding.floatingDownloadBubble
         val downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
 
+        // Optional disable setting (also toggleable from the overflow menu).
+        // The bubble tap action remains available via the overflow menu entry.
+        viewLifecycleOwner.lifecycleScope.launch {
+            browserViewModel.bubbleEnabled.collectLatest { enabled ->
+                if (enabled) bubble.show() else bubble.hide()
+            }
+        }
+
         // Tap: ALWAYS open the unified selection sheet.
         // Both yt-dlp resolution and DOM link extraction are triggered simultaneously.
         // The sheet shows DOM links immediately (fast) while yt-dlp scans in the background.
         // This mirrors Home's behaviour: any URL is a valid download target, resolved on-the-fly.
         bubble.onDownloadClickListener = {
-            val engine = browserViewModel.tabManager.getActiveEngine()
-            val currentUrl = engine?.navigationState?.value?.currentUrl
-
-            if (engine != null && currentUrl != null &&
-                currentUrl.isNotBlank() && !BrowserStartPage.isStartPageUrl(currentUrl)
-            ) {
-
-                if (com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(currentUrl)) {
-                    // Supported single item (any yt-dlp extractor or NewPipe service):
-                    // route directly through the same DownloadBottomSheetDialog Home uses.
-                    val resolvedItem = engine.resolvedResultsFlow.value
-                        .filterIsInstance<com.mediasaver.app.browser.model.CandidateMediaResult.Success>()
-                        .firstOrNull { it.item.url == currentUrl }
-                        ?.item
-                        ?: downloadViewModel.createEmptyResultItem(currentUrl)
-                    showDownloadBottomSheet(resolvedItem, downloadCardViewModel)
-                } else {
-                    // Fire detection if not currently scanning and no valid results have been resolved yet
-                    val hasResolved = com.mediasaver.app.browser.model.BrowserCandidateAggregator
-                        .buildDisplayCandidates(engine.resolvedResultsFlow.value, engine.detectedLinksFlow.value)
-                        .isNotEmpty()
-                    val currentScanState = engine.scanStateFlow.value
-                    if (!hasResolved && !engine.isResolvingFlow.value &&
-                        (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
-                                currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
-                                currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
-                    ) {
-                        engine.rescan()
-                    } else {
-                        engine.resolvePage()
-                    }
-                    engine.extractLinks()
-
-                    // Open the unified selection sheet backed by resolved results and finite scan lifecycle.
-                    val dialog = DetectedMediaBottomSheetDialog(
-                        resolvedResultsFlow = engine.resolvedResultsFlow,
-                        detectedLinksFlow = engine.detectedLinksFlow,
-                        isResolvingFlow = engine.isResolvingFlow,
-                        downloadViewModel = downloadViewModel,
-                        downloadCardViewModel = downloadCardViewModel,
-                        scanStateFlow = engine.scanStateFlow,
-                        onStopScan = { engine.stopScan() },
-                        onRescan = { engine.rescan() },
-                        lastErrorFlow = engine.lastErrorFlow,
-                        currentPageUrl = currentUrl
-                    )
-                    dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
-                }
-            }
-            // If on start page, do nothing (no valid URL to scan)
+            openDetectedMediaSheet()
         }
 
         // Long-press: open the detected links list (DOM-sniffed links only, no yt-dlp scan).
@@ -441,33 +447,7 @@ class BrowserFragment : Fragment() {
                 // Trigger DOM link extraction so the sheet has data immediately.
                 engine.extractLinks()
 
-                val dialog = DetectedLinksBottomSheetDialog(
-                    detectedLinksFlow = engine.detectedLinksFlow,
-                    onRescan = { engine.rescan() },
-                    onDownloadSelectedLinks = { selectedLinks ->
-                        val items = selectedLinks.map { link ->
-                            val res = downloadViewModel.createEmptyResultItem(link.url).copy(
-                                title = link.title.ifBlank { link.url },
-                                thumb = link.thumbnailUrl ?: ""
-                            )
-                            downloadViewModel.createDownloadItemFromResult(
-                                result = res,
-                                givenType = com.mediasaver.app.database.enums.DownloadType.video
-                            ).apply {
-                                referer = currentUrl
-                            }
-                        }
-                        if (items.size == 1) {
-                            showDownloadBottomSheet(
-                                downloadViewModel.createEmptyResultItem(selectedLinks.first().url),
-                                downloadCardViewModel
-                            )
-                        } else if (items.isNotEmpty()) {
-                            downloadViewModel.insertToProcessing(items)
-                            findNavController().navigate(R.id.action_browserFragment_to_downloadMultipleBottomSheetDialog2)
-                        }
-                    }
-                )
+                val dialog = DetectedLinksBottomSheetDialog()
                 dialog.show(childFragmentManager, "DetectedLinksBottomSheetDialog")
             }
         }
@@ -492,6 +472,54 @@ class BrowserFragment : Fragment() {
                 val resultItem = downloadViewModel.createEmptyResultItem(url)
                 showDownloadBottomSheet(resultItem, downloadCardViewModel)
             }
+        }
+    }
+
+    /**
+     * Open the detected-media flow for the current page.
+     * Shared by the floating bubble tap and the overflow-menu alternative so both
+     * entry points behave identically (and identically to Home's sheet).
+     */
+    private fun openDetectedMediaSheet() {
+        val engine = browserViewModel.tabManager.getActiveEngine()
+        val currentUrl = engine?.navigationState?.value?.currentUrl
+
+        if (engine == null || currentUrl.isNullOrBlank() || BrowserStartPage.isStartPageUrl(currentUrl)) {
+            return
+        }
+
+        val downloadCardViewModel =
+            ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
+
+        if (com.mediasaver.app.browser.resolve.ExtractorSupportRegistry.isSupportedSingleItem(currentUrl)) {
+            // Supported single item (any yt-dlp extractor or NewPipe service):
+            // route directly through the same DownloadBottomSheetDialog Home uses.
+            val resolvedItem = engine.resolvedResultsFlow.value
+                .filterIsInstance<com.mediasaver.app.browser.model.CandidateMediaResult.Success>()
+                .firstOrNull { it.item.url == currentUrl }
+                ?.item
+                ?: downloadViewModel.createEmptyResultItem(currentUrl)
+            showDownloadBottomSheet(resolvedItem, downloadCardViewModel)
+        } else {
+            // Fire detection if not currently scanning and no valid results have been resolved yet
+            val hasResolved = com.mediasaver.app.browser.model.BrowserCandidateAggregator
+                .buildDisplayCandidates(engine.resolvedResultsFlow.value, engine.detectedLinksFlow.value)
+                .isNotEmpty()
+            val currentScanState = engine.scanStateFlow.value
+            if (!hasResolved && !engine.isResolvingFlow.value &&
+                (currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.DONE ||
+                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.CANCELLED ||
+                        currentScanState == com.mediasaver.app.browser.lifecycle.ScanState.IDLE)
+            ) {
+                engine.rescan()
+            } else {
+                engine.resolvePage()
+            }
+            engine.extractLinks()
+
+            // Open the unified selection sheet backed by resolved results and finite scan lifecycle.
+            val dialog = DetectedMediaBottomSheetDialog.newInstance(currentUrl)
+            dialog.show(childFragmentManager, "DetectedMediaBottomSheetDialog")
         }
     }
 
@@ -535,6 +563,11 @@ class BrowserFragment : Fragment() {
         popup.menu.add(0, 3, 3, R.string.desktop_site)
         popup.menu.add(0, 4, 4, R.string.clear_history)
         popup.menu.add(0, 5, 5, R.string.home)
+        popup.menu.add(0, 8, 7, R.string.browser_download_media)
+        val bubbleItem = popup.menu.add(0, 7, 8, R.string.browser_download_bubble).apply {
+            isCheckable = true
+            isChecked = browserViewModel.bubbleEnabled.value
+        }
 
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -581,6 +614,18 @@ class BrowserFragment : Fragment() {
                 5 -> {
                     // Home action relocated from deleted toolbar
                     browserViewModel.tabManager.getActiveEngine()?.loadUrl(BrowserStartPage.START_PAGE_URL)
+                    true
+                }
+
+                7 -> {
+                    val enabled = !browserViewModel.bubbleEnabled.value
+                    browserViewModel.setBubbleEnabled(enabled)
+                    item.isChecked = enabled
+                    true
+                }
+
+                8 -> {
+                    openDetectedMediaSheet()
                     true
                 }
 
