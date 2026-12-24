@@ -212,6 +212,7 @@ class DownloadWorker(
                     val processDownloadBlock : suspend () -> Unit = {
 
                         downloadItem.status = DownloadRepository.Status.Active.toString()
+                        downloadItem.errorMessage = ""
                         dao.update(downloadItem)
 
                         if (hasDownloadDelay) {
@@ -595,6 +596,7 @@ class DownloadWorker(
                             notificationUtil.cancelDownloadNotification(downloadItem.id.toInt())
 
                             downloadItem.status = DownloadRepository.Status.Error.toString()
+                            downloadItem.errorMessage = (it.message ?: it.stackTraceToString()).take(2000)
                             runBlocking {
                                 dao.update(downloadItem)
                             }
