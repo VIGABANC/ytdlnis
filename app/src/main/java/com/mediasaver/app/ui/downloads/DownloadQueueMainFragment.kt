@@ -117,6 +117,9 @@ class DownloadQueueMainFragment : Fragment() {
             },
             onHistoryClearClick = {
                 handleHistoryClear()
+            },
+            onFailedRetry = { item ->
+                downloadViewModel.reQueueDownloadItems(listOf(item.id))
             }
         )
 
@@ -229,8 +232,9 @@ class DownloadQueueMainFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             combine(
                 downloadViewModel.activeAndQueuedDownloads,
-                downloadViewModel.completedHistoryDownloads
-            ) { activeList, historyList ->
+                downloadViewModel.completedHistoryDownloads,
+                downloadViewModel.failedDownloads
+            ) { activeList, historyList, failedList ->
                 val list = mutableListOf<UnifiedDownloadListItem>()
 
                 anyActiveDownloads = activeList.any { it.status == DownloadRepository.Status.Active.toString() }
@@ -246,6 +250,11 @@ class DownloadQueueMainFragment : Fragment() {
                 if (historyList.isNotEmpty()) {
                     list.add(UnifiedDownloadListItem.CompletedHeader(historyList.size))
                     historyList.forEach { list.add(UnifiedDownloadListItem.CompletedItem(it)) }
+                }
+
+                if (failedList.isNotEmpty()) {
+                    list.add(UnifiedDownloadListItem.FailedHeader(failedList.size))
+                    failedList.forEach { list.add(UnifiedDownloadListItem.FailedItem(it)) }
                 }
 
                 if (list.isEmpty()) {

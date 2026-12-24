@@ -30,6 +30,8 @@ sealed class UnifiedDownloadListItem {
     data class ActiveItem(val item: DownloadItem) : UnifiedDownloadListItem()
     data class CompletedHeader(val count: Int) : UnifiedDownloadListItem()
     data class CompletedItem(val item: HistoryItem) : UnifiedDownloadListItem()
+    data class FailedHeader(val count: Int) : UnifiedDownloadListItem()
+    data class FailedItem(val item: DownloadItem) : UnifiedDownloadListItem()
     object EmptyState : UnifiedDownloadListItem()
 }
 
@@ -42,7 +44,8 @@ class UnifiedDownloadAdapter(
     private val onCancelClick: (DownloadItem) -> Unit,
     private val onCompletedItemClick: (HistoryItem) -> Unit,
     private val onCompletedMoreClick: (HistoryItem, View) -> Unit,
-    private val onHistoryClearClick: () -> Unit
+    private val onHistoryClearClick: () -> Unit,
+    private val onFailedRetry: (DownloadItem) -> Unit
 ) : ListAdapter<UnifiedDownloadListItem, RecyclerView.ViewHolder>(DIFF_CALLBACK) {
 
     companion object {
@@ -51,6 +54,8 @@ class UnifiedDownloadAdapter(
         const val VIEW_TYPE_HEADER_COMPLETED = 2
         const val VIEW_TYPE_ITEM_COMPLETED = 3
         const val VIEW_TYPE_EMPTY = 4
+        const val VIEW_TYPE_HEADER_FAILED = 5
+        const val VIEW_TYPE_ITEM_FAILED = 6
 
         private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<UnifiedDownloadListItem>() {
             override fun areItemsTheSame(
@@ -63,6 +68,9 @@ class UnifiedDownloadAdapter(
                         oldItem.item.id == newItem.item.id
                     oldItem is UnifiedDownloadListItem.CompletedHeader && newItem is UnifiedDownloadListItem.CompletedHeader -> true
                     oldItem is UnifiedDownloadListItem.CompletedItem && newItem is UnifiedDownloadListItem.CompletedItem ->
+                        oldItem.item.id == newItem.item.id
+                    oldItem is UnifiedDownloadListItem.FailedHeader && newItem is UnifiedDownloadListItem.FailedHeader -> true
+                    oldItem is UnifiedDownloadListItem.FailedItem && newItem is UnifiedDownloadListItem.FailedItem ->
                         oldItem.item.id == newItem.item.id
                     oldItem is UnifiedDownloadListItem.EmptyState && newItem is UnifiedDownloadListItem.EmptyState -> true
                     else -> false
@@ -84,6 +92,8 @@ class UnifiedDownloadAdapter(
             is UnifiedDownloadListItem.ActiveItem -> VIEW_TYPE_ITEM_ACTIVE
             is UnifiedDownloadListItem.CompletedHeader -> VIEW_TYPE_HEADER_COMPLETED
             is UnifiedDownloadListItem.CompletedItem -> VIEW_TYPE_ITEM_COMPLETED
+            is UnifiedDownloadListItem.FailedHeader -> VIEW_TYPE_HEADER_FAILED
+            is UnifiedDownloadListItem.FailedItem -> VIEW_TYPE_ITEM_FAILED
             is UnifiedDownloadListItem.EmptyState -> VIEW_TYPE_EMPTY
         }
     }
@@ -103,6 +113,14 @@ class UnifiedDownloadAdapter(
                 val view = inflater.inflate(R.layout.item_unified_download_completed, parent, false)
                 CompletedItemViewHolder(view)
             }
+            VIEW_TYPE_HEADER_FAILED -> {
+                val view = inflater.inflate(R.layout.item_unified_download_header, parent, false)
+                HeaderViewHolder(view)
+            }
+            VIEW_TYPE_ITEM_FAILED -> {
+                val view = inflater.inflate(R.layout.item_unified_download_failed, parent, false)
+                FailedItemViewHolder(view)
+            }
             else -> {
                 val view = inflater.inflate(R.layout.item_unified_download_empty, parent, false)
                 EmptyViewHolder(view)
@@ -116,6 +134,8 @@ class UnifiedDownloadAdapter(
             is UnifiedDownloadListItem.ActiveItem -> (holder as ActiveItemViewHolder).bind(item.item)
             is UnifiedDownloadListItem.CompletedHeader -> (holder as HeaderViewHolder).bindCompleted(item)
             is UnifiedDownloadListItem.CompletedItem -> (holder as CompletedItemViewHolder).bind(item.item)
+            is UnifiedDownloadListItem.FailedHeader -> (holder as HeaderViewHolder).bindFailed(item)
+            is UnifiedDownloadListItem.FailedItem -> (holder as FailedItemViewHolder).bind(item.item)
             is UnifiedDownloadListItem.EmptyState -> {}
         }
     }
@@ -140,6 +160,11 @@ class UnifiedDownloadAdapter(
             layoutCompletedActions.visibility = View.VISIBLE
 
             btnHistoryClear.setOnClickListener { onHistoryClearClick() }
+        }
+
+        fun bindFailed(header: UnifiedDownloadListItem.FailedHeader) {
+            tvTitle.text = "${itemView.context.getString(R.string.errored)} (${header.count})"
+            layoutCompletedActions.visibility = View.GONE
         }
     }
 
@@ -245,6 +270,18 @@ class UnifiedDownloadAdapter(
 
             itemView.setOnClickListener { onCompletedItemClick(historyItem) }
             btnMore.setOnClickListener { onCompletedMoreClick(historyItem, btnMore) }
+        }
+    }
+
+    inner class FailedItemViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val title: TextView = itemView.findViewById(R.id.tvFailedTitle)
+        private val error: TextView = itemView.findViewById(R.id.tvFailedError)
+        private val retry: MaterialButton = itemView.findViewById(R.id.btnFailedRetry)
+
+        fun bind(item: DownloadItem) {
+            title.text = item.title.ifBlank { item.url }
+            error.text = item.errorMessage.ifBlank { itemView.context.getString(R.string.failed_download) }
+            retry.setOnClickListener { onFailedRetry(item) }
         }
     }
 

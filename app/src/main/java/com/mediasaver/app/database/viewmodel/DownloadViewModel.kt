@@ -80,6 +80,7 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
     val activeDownloads : Flow<List<DownloadItem>>
     val activePausedDownloads : Flow<List<DownloadItem>>
     val activeAndQueuedDownloads : Flow<List<DownloadItem>>
+    val failedDownloads: Flow<List<DownloadItem>>
     val completedHistoryDownloads : Flow<List<HistoryItem>>
     val cancelledDownloads : Flow<PagingData<DownloadItemSimple>>
     val erroredDownloads : Flow<PagingData<DownloadItemSimple>>
@@ -154,6 +155,7 @@ class DownloadViewModel(private val application: Application) : AndroidViewModel
         activeDownloads = repository.activeDownloads
         activePausedDownloads = repository.activePausedDownloads
         activeAndQueuedDownloads = repository.activeAndQueuedDownloads
+        failedDownloads = repository.failedDownloads
         completedHistoryDownloads = historyRepository.items
         savedDownloads = repository.savedDownloads.flow
         scheduledDownloads = repository.scheduledDownloads.flow

@@ -28,6 +28,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE status='Active'")
     fun getActiveDownloads() : Flow<List<DownloadItem>>
 
+    @Query("SELECT * FROM downloads WHERE status='Error' ORDER BY id DESC")
+    fun getFailedDownloads(): Flow<List<DownloadItem>>
+
     @Query("UPDATE downloads SET downloadedBytes=:downloadedBytes, totalBytes=:totalBytes, bytesPerSecond=:bytesPerSecond, etaSeconds=:etaSeconds WHERE id=:id AND status='Active'")
     suspend fun updateProgress(id: Long, downloadedBytes: Long, totalBytes: Long, bytesPerSecond: Long, etaSeconds: Long)
 
