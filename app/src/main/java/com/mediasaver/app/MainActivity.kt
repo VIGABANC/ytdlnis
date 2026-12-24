@@ -184,14 +184,15 @@ class MainActivity : BaseActivity() {
                 getOrCreateBadge(R.id.historyFragment)
             }
             lifecycleScope.launch {
-                downloadViewModel.activePausedDownloadsCount.collectLatest {
-                    if (it == 0) {
+                downloadViewModel.activeAndQueuedDownloads.collectLatest { items ->
+                    val count = items.size
+                    if (count == 0) {
                         activeDownloadsBadge.isVisible = false
                         activeDownloadsBadge.clearNumber()
                     }
                     else {
                         activeDownloadsBadge.isVisible = true
-                        activeDownloadsBadge.number = it
+                        activeDownloadsBadge.number = count
                     }
                 }
             }

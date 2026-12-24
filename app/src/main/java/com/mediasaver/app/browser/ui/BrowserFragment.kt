@@ -199,8 +199,8 @@ class BrowserFragment : Fragment() {
                 .combine(engine.lastErrorFlow) { snapshot, error ->
                     snapshot.copy(hasError = !error.isNullOrBlank())
                 }
-                .combine(downloadViewModel.activeDownloadsCount) { snapshot, active ->
-                    snapshot.copy(activeDownloads = active)
+                .combine(downloadViewModel.activeAndQueuedDownloads) { snapshot, items ->
+                    snapshot.copy(activeDownloads = items.size)
                 }
                 .collectLatest { snapshot ->
                     val state = BubbleStateResolver.resolve(
