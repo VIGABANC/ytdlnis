@@ -109,9 +109,6 @@ class DownloadQueueMainFragment : Fragment() {
             onCancelClick = { item ->
                 handleCancel(item)
             },
-            onToggleAllClick = {
-                handleToggleAll()
-            },
             onCompletedItemClick = { historyItem ->
                 handleCompletedItemClick(historyItem)
             },

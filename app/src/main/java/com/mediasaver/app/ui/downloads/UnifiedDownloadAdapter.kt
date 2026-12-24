@@ -37,7 +37,6 @@ sealed class UnifiedDownloadListItem {
 class UnifiedDownloadAdapter(
     private val onPlayPauseClick: (DownloadItem) -> Unit,
     private val onCancelClick: (DownloadItem) -> Unit,
-    private val onToggleAllClick: () -> Unit,
     private val onCompletedItemClick: (HistoryItem) -> Unit,
     private val onCompletedMoreClick: (HistoryItem, View) -> Unit,
     private val onHistoryClearClick: () -> Unit
@@ -120,7 +119,6 @@ class UnifiedDownloadAdapter(
 
     inner class HeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val tvTitle: TextView = itemView.findViewById(R.id.tvSectionTitle)
-        private val btnToggleAll: MaterialButton = itemView.findViewById(R.id.btnToggleAll)
         private val layoutCompletedActions: View = itemView.findViewById(R.id.layoutCompletedActions)
         private val btnHistoryClear: View = itemView.findViewById(R.id.btnHistoryClear)
 
@@ -129,25 +127,13 @@ class UnifiedDownloadAdapter(
             val titlePrefix = context.getString(R.string.section_downloading)
             tvTitle.text = "$titlePrefix (${header.count})"
 
-            btnToggleAll.visibility = View.VISIBLE
             layoutCompletedActions.visibility = View.GONE
-
-            if (header.isAllPaused) {
-                btnToggleAll.text = context.getString(R.string.resume_all)
-                btnToggleAll.setIconResource(R.drawable.ic_play_arrow_24)
-            } else {
-                btnToggleAll.text = context.getString(R.string.pause_all)
-                btnToggleAll.setIconResource(R.drawable.ic_pause_24)
-            }
-
-            btnToggleAll.setOnClickListener { onToggleAllClick() }
         }
 
         fun bindCompleted(header: UnifiedDownloadListItem.CompletedHeader) {
             val context = itemView.context
             tvTitle.text = context.getString(R.string.section_downloaded)
 
-            btnToggleAll.visibility = View.GONE
             layoutCompletedActions.visibility = View.VISIBLE
 
             btnHistoryClear.setOnClickListener { onHistoryClearClick() }

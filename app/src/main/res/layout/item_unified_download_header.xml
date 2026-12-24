@@ -20,22 +20,6 @@
         android:textStyle="bold"
         tools:text="Téléchargement (1)" />
 
-    <!-- Active section action: Tout continuer / Tout suspendre -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnToggleAll"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/resume_all"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        app:icon="@drawable/ic_play_arrow_24"
-        app:iconSize="18dp"
-        app:iconTint="?attr/colorPrimary"
-        android:visibility="gone"
-        tools:visibility="visible" />
-
     <!-- Completed section actions: Filter, Clear, Search -->
     <LinearLayout
         android:id="@+id/layoutCompletedActions"

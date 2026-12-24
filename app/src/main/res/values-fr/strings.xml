@@ -109,7 +109,7 @@
     <string name="running">En cours</string>
     <string name="command">Commande</string>
     <string name="edit">Modifier</string>
-    <string name="download_queue">Gestionnaire de téléchargements</string>
+    <string name="download_queue">Téléchargements</string>
     <string name="shortcuts_desc">Utiliser les commandes couramment utilisées pour créer des modèles</string>
     <string name="cancelled">Annulés</string>
     <string name="error_restarting_download">Erreur lors du redémarrage du téléchargement</string>
