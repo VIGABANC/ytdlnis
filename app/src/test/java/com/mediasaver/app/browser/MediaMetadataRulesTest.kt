@@ -27,4 +27,11 @@ class MediaMetadataRulesTest {
             MediaMetadataRules.resolvedTitle("m.youtube.com 6", "A real video title", "m.youtube.com")
         )
     }
+
+    @Test
+    fun `youtube thumbnails support watch shorts and youtu be links`() {
+        assertEquals("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", MediaMetadataRules.youtubeThumbnail("https://m.youtube.com/watch?v=abcdefghijk&t=22"))
+        assertEquals("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", MediaMetadataRules.youtubeThumbnail("https://www.youtube.com/shorts/abcdefghijk"))
+        assertEquals("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", MediaMetadataRules.youtubeThumbnail("https://youtu.be/abcdefghijk"))
+    }
 }

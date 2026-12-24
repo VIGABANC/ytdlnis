@@ -1,6 +1,8 @@
 package com.mediasaver.app.ui.downloads
 
 import android.content.Context
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,8 +18,9 @@ import com.mediasaver.app.R
 import com.mediasaver.app.database.models.DownloadItem
 import com.mediasaver.app.database.models.HistoryItem
 import com.mediasaver.app.database.repository.DownloadRepository
+import com.mediasaver.app.browser.model.MediaMetadataRules
+import com.mediasaver.app.browser.ui.BrowserThumbnailLoader
 import com.mediasaver.app.util.FileUtil
-import com.squareup.picasso.Picasso
 
 /**
  * Snaptube-style unified download manager list item.
@@ -199,15 +202,9 @@ class UnifiedDownloadAdapter(
                 btnPlayPause.contentDescription = context.getString(R.string.pause)
             }
 
-            if (downloadItem.thumb.isNotBlank()) {
-                Picasso.get()
-                    .load(downloadItem.thumb)
-                    .placeholder(R.drawable.ic_video)
-                    .error(R.drawable.ic_video)
-                    .into(ivThumbnail)
-            } else {
-                ivThumbnail.setImageResource(R.drawable.ic_video)
-            }
+            val thumbnailUrl = downloadItem.thumb.takeIf(String::isNotBlank)
+                ?: MediaMetadataRules.youtubeThumbnail(downloadItem.url).orEmpty()
+            loadThumbnail(ivThumbnail, thumbnailUrl, downloadItem.referer.ifBlank { downloadItem.url }, downloadItem.incognito)
 
             btnPlayPause.setOnClickListener { onPlayPauseClick(downloadItem) }
             btnCancel.setOnClickListener { onCancelClick(downloadItem) }
@@ -242,19 +239,22 @@ class UnifiedDownloadAdapter(
                 tvDuration.visibility = View.GONE
             }
 
-            if (historyItem.thumb.isNotBlank()) {
-                Picasso.get()
-                    .load(historyItem.thumb)
-                    .placeholder(R.drawable.ic_video)
-                    .error(R.drawable.ic_video)
-                    .into(ivThumbnail)
-            } else {
-                ivThumbnail.setImageResource(R.drawable.ic_video)
-            }
+            val thumbnailUrl = historyItem.thumb.takeIf(String::isNotBlank)
+                ?: MediaMetadataRules.youtubeThumbnail(historyItem.url).orEmpty()
+            loadThumbnail(ivThumbnail, thumbnailUrl, historyItem.url, incognito = false)
 
             itemView.setOnClickListener { onCompletedItemClick(historyItem) }
             btnMore.setOnClickListener { onCompletedMoreClick(historyItem, btnMore) }
         }
+    }
+
+    private fun loadThumbnail(view: ImageView, url: String, referer: String, incognito: Boolean) {
+        val headers = mutableMapOf("User-Agent" to WebSettings.getDefaultUserAgent(view.context))
+        if (referer.isNotBlank()) headers["Referer"] = referer
+        if (!incognito) {
+            CookieManager.getInstance().getCookie(url)?.takeIf(String::isNotBlank)?.let { headers["Cookie"] = it }
+        }
+        BrowserThumbnailLoader.load(view, url, headers)
     }
 
     inner class EmptyViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView)

@@ -31,6 +31,23 @@ object MediaMetadataRules {
         return if (current == null || isFallbackTitle(current, siteName)) incoming ?: current else current
     }
 
+    fun youtubeThumbnail(mediaUrl: String): String? {
+        val uri = runCatching { URI(mediaUrl) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase().orEmpty()
+        if (host != "youtube.com" && !host.endsWith(".youtube.com") && host != "youtu.be") return null
+        val queryId = uri.rawQuery.orEmpty().split('&').firstNotNullOfOrNull { entry ->
+            val (name, value) = entry.split('=', limit = 2).let { it.getOrNull(0) to it.getOrNull(1) }
+            value?.takeIf { name == "v" }
+        }
+        val pathId = uri.path.orEmpty().split('/').filter(String::isNotBlank).let { segments ->
+            if (host == "youtu.be") segments.firstOrNull()
+            else if (segments.size >= 2 && segments.first() in setOf("shorts", "embed", "live")) segments[1]
+            else null
+        }
+        val id = (queryId ?: pathId)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return null
+        return "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    }
+
     fun fallbackTitle(siteName: String, index: Int): String =
         "${siteName.ifBlank { "Media" }} ${index.coerceAtLeast(1)}"
 
