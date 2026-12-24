@@ -136,6 +136,8 @@
     <string name="log_downloads">Log downloads</string>
     <string name="log_downloads_summary">Create a log file for each download</string>
     <string name="download_queue">Download queue</string>
+    <string name="no_active_downloads">No active downloads</string>
+    <string name="download_manager_summary">%1$d active · %2$s/s · %3$s left</string>
     <string name="running">Running</string>
     <string name="command">Command</string>
     <string name="import_from_clipboard">Import from clipboard</string>

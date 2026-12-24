@@ -35,6 +35,7 @@ import com.mediasaver.app.util.NavbarUtil
 import com.mediasaver.app.util.NotificationUtil
 import com.mediasaver.app.util.UiUtil
 import com.mediasaver.app.util.WorkerEventBus
+import com.mediasaver.app.util.DownloadManagerSummaryFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -55,6 +56,7 @@ class DownloadQueueMainFragment : Fragment() {
     private lateinit var historyViewModel: HistoryViewModel
     private lateinit var downloadCardViewModel: DownloadCardViewModel
     private lateinit var topAppBar: MaterialToolbar
+    private lateinit var summaryText: TextView
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: UnifiedDownloadAdapter
     private lateinit var mainActivity: MainActivity
@@ -82,6 +84,7 @@ class DownloadQueueMainFragment : Fragment() {
         downloadCardViewModel = ViewModelProvider(requireActivity())[DownloadCardViewModel::class.java]
 
         topAppBar = view.findViewById(R.id.downloads_toolbar)
+        summaryText = view.findViewById(R.id.downloads_summary)
         val isInNavBar = NavbarUtil.getNavBarItems(requireActivity()).any { n -> n.itemId == R.id.downloadQueueMainFragment && n.isVisible }
         if (isInNavBar) {
             topAppBar.navigationIcon = null
@@ -262,9 +265,22 @@ class DownloadQueueMainFragment : Fragment() {
                 }
 
                 updateToolbarMenu(activeList.isNotEmpty(), anyActiveDownloads)
-                list
+                val downloading = activeList.filter { it.status == DownloadRepository.Status.Active.toString() }
+                val eta = downloading.map { it.etaSeconds }.filter { it >= 0 }.maxOrNull()
+                val summary = if (activeList.isEmpty()) {
+                    getString(R.string.no_active_downloads)
+                } else {
+                    getString(
+                        R.string.download_manager_summary,
+                        activeList.size,
+                        DownloadManagerSummaryFormatter.formatSpeed(downloading.sumOf { it.bytesPerSecond }),
+                        eta?.let { "$it s" } ?: "—"
+                    )
+                }
+                list to summary
             }.collectLatest { items ->
-                adapter.submitList(items)
+                summaryText.text = items.second
+                adapter.submitList(items.first)
             }
         }
     }
