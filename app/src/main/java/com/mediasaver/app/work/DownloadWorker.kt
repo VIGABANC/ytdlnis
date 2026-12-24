@@ -104,6 +104,11 @@ class DownloadWorker(
         val notificationUtil = NotificationUtil(App.Companion.instance)
         val dbManager = DBManager.Companion.getInstance(context)
         val dao = dbManager.downloadDao
+        val interruptedActiveStatus = DownloadRepository.Status.Active.toString()
+        dao.requeueInterruptedDownloads(
+            interruptedActiveStatus,
+            DownloadRecoveryPolicy.statusAfterProcessDeath(interruptedActiveStatus)
+        )
         val historyDao = dbManager.historyDao
         val commandTemplateDao = dbManager.commandTemplateDao
         val logRepo = LogRepository(dbManager.logDao)

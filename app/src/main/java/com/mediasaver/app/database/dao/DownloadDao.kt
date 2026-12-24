@@ -31,6 +31,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET downloadedBytes=:downloadedBytes, totalBytes=:totalBytes, bytesPerSecond=:bytesPerSecond, etaSeconds=:etaSeconds WHERE id=:id AND status='Active'")
     suspend fun updateProgress(id: Long, downloadedBytes: Long, totalBytes: Long, bytesPerSecond: Long, etaSeconds: Long)
 
+    @Query("UPDATE downloads SET status=:queuedStatus WHERE status=:activeStatus")
+    suspend fun requeueInterruptedDownloads(activeStatus: String, queuedStatus: String)
+
     @Query("SELECT * FROM downloads WHERE status='Active' or status = 'Paused' ORDER BY id, CASE WHEN status='Active' THEN 0 ELSE 1 END")
     fun getActiveAndPausedDownloads() : Flow<List<DownloadItem>>
 

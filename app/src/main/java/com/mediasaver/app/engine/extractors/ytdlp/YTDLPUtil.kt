@@ -1073,6 +1073,7 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         applyRefererOption(ytDlRequest, downloadItem.referer)
 
         request.addOption("--newline")
+        request.addOption("--continue")
         request.addOption("--plugin-dirs", FileUtil.getBundledYTDLPPluginsPath(context))
 
         val metadataCommands = StringJoiner(" ")
