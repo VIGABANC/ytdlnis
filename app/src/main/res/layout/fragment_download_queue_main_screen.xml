@@ -33,6 +33,15 @@
             android:importantForAccessibility="yes"
             android:text="@string/no_active_downloads" />
 
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/downloads_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:tabMode="fixed"
+            app:tabGravity="fill"
+            app:tabIndicatorFullWidth="false"
+            app:tabTextAppearance="@style/TextAppearance.Material3.TitleSmall" />
+
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.recyclerview.widget.RecyclerView

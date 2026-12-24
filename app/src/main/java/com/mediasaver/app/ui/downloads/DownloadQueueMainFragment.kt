@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.tabs.TabLayout
 import com.mediasaver.app.MainActivity
 import com.mediasaver.app.R
 import com.mediasaver.app.database.models.DownloadItem
@@ -57,6 +58,7 @@ class DownloadQueueMainFragment : Fragment() {
     private lateinit var downloadCardViewModel: DownloadCardViewModel
     private lateinit var topAppBar: MaterialToolbar
     private lateinit var summaryText: TextView
+    private lateinit var managerTabs: TabLayout
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: UnifiedDownloadAdapter
     private lateinit var mainActivity: MainActivity
@@ -64,6 +66,10 @@ class DownloadQueueMainFragment : Fragment() {
     private lateinit var sharedPreferences: SharedPreferences
 
     private var anyActiveDownloads = false
+    private var selectedSection = 0
+    private var activeItems: List<DownloadItem> = emptyList()
+    private var completedItems: List<HistoryItem> = emptyList()
+    private var failedItems: List<DownloadItem> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -85,6 +91,7 @@ class DownloadQueueMainFragment : Fragment() {
 
         topAppBar = view.findViewById(R.id.downloads_toolbar)
         summaryText = view.findViewById(R.id.downloads_summary)
+        managerTabs = view.findViewById(R.id.downloads_tabs)
         val isInNavBar = NavbarUtil.getNavBarItems(requireActivity()).any { n -> n.itemId == R.id.downloadQueueMainFragment && n.isVisible }
         if (isInNavBar) {
             topAppBar.navigationIcon = null
@@ -96,6 +103,7 @@ class DownloadQueueMainFragment : Fragment() {
         }
 
         setupRecyclerView(view)
+        setupTabs()
         initMenu()
         observeData()
         observeWorkerEvents()
@@ -238,51 +246,68 @@ class DownloadQueueMainFragment : Fragment() {
                 downloadViewModel.completedHistoryDownloads,
                 downloadViewModel.failedDownloads
             ) { activeList, historyList, failedList ->
-                val list = mutableListOf<UnifiedDownloadListItem>()
-
                 anyActiveDownloads = activeList.any { it.status == DownloadRepository.Status.Active.toString() }
-                val isAllPaused = !anyActiveDownloads && activeList.isNotEmpty()
-
-                // Section 1: Active & Queued downloads
-                if (activeList.isNotEmpty()) {
-                    list.add(UnifiedDownloadListItem.ActiveHeader(activeList.size, isAllPaused))
-                    activeList.forEach { list.add(UnifiedDownloadListItem.ActiveItem(it)) }
-                }
-
-                // Section 2: Completed downloads
-                if (historyList.isNotEmpty()) {
-                    list.add(UnifiedDownloadListItem.CompletedHeader(historyList.size))
-                    historyList.forEach { list.add(UnifiedDownloadListItem.CompletedItem(it)) }
-                }
-
-                if (failedList.isNotEmpty()) {
-                    list.add(UnifiedDownloadListItem.FailedHeader(failedList.size))
-                    failedList.forEach { list.add(UnifiedDownloadListItem.FailedItem(it)) }
-                }
-
-                if (list.isEmpty()) {
-                    list.add(UnifiedDownloadListItem.EmptyState)
-                }
-
-                updateToolbarMenu(activeList.isNotEmpty(), anyActiveDownloads)
-                val downloading = activeList.filter { it.status == DownloadRepository.Status.Active.toString() }
-                val eta = downloading.map { it.etaSeconds }.filter { it >= 0 }.maxOrNull()
-                val summary = if (activeList.isEmpty()) {
-                    getString(R.string.no_active_downloads)
-                } else {
-                    getString(
-                        R.string.download_manager_summary,
-                        activeList.size,
-                        DownloadManagerSummaryFormatter.formatSpeed(downloading.sumOf { it.bytesPerSecond }),
-                        eta?.let { "$it s" } ?: "—"
-                    )
-                }
-                list to summary
-            }.collectLatest { items ->
-                summaryText.text = items.second
-                adapter.submitList(items.first)
+                Triple(activeList, historyList, failedList)
+            }.collectLatest { snapshot ->
+                activeItems = snapshot.first
+                completedItems = snapshot.second
+                failedItems = snapshot.third
+                updateTabs()
+                renderSelectedSection()
             }
         }
+    }
+
+    private fun setupTabs() {
+        managerTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                selectedSection = tab.position
+                renderSelectedSection()
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        repeat(3) { managerTabs.addTab(managerTabs.newTab()) }
+    }
+
+    private fun updateTabs() {
+        managerTabs.getTabAt(0)?.text = "${getString(R.string.downloads_tab_active)} (${activeItems.size})"
+        managerTabs.getTabAt(1)?.text = "${getString(R.string.downloads_tab_completed)} (${completedItems.size})"
+        managerTabs.getTabAt(2)?.text = "${getString(R.string.downloads_tab_failed)} (${failedItems.size})"
+    }
+
+    private fun renderSelectedSection() {
+        val list = mutableListOf<UnifiedDownloadListItem>()
+        when (selectedSection) {
+            1 -> if (completedItems.isNotEmpty()) {
+                list.add(UnifiedDownloadListItem.CompletedHeader(completedItems.size))
+                completedItems.forEach { list.add(UnifiedDownloadListItem.CompletedItem(it)) }
+            }
+            2 -> if (failedItems.isNotEmpty()) {
+                list.add(UnifiedDownloadListItem.FailedHeader(failedItems.size))
+                failedItems.forEach { list.add(UnifiedDownloadListItem.FailedItem(it)) }
+            }
+            else -> if (activeItems.isNotEmpty()) {
+                list.add(UnifiedDownloadListItem.ActiveHeader(activeItems.size, !anyActiveDownloads))
+                activeItems.forEach { list.add(UnifiedDownloadListItem.ActiveItem(it)) }
+            }
+        }
+        if (list.isEmpty()) list.add(UnifiedDownloadListItem.EmptyState)
+
+        updateToolbarMenu(selectedSection == 0 && activeItems.isNotEmpty(), anyActiveDownloads)
+        val downloading = activeItems.filter { it.status == DownloadRepository.Status.Active.toString() }
+        val eta = downloading.map { it.etaSeconds }.filter { it >= 0 }.maxOrNull()
+        summaryText.text = if (activeItems.isEmpty()) {
+            getString(R.string.no_active_downloads)
+        } else {
+            getString(
+                R.string.download_manager_summary,
+                activeItems.size,
+                DownloadManagerSummaryFormatter.formatSpeed(downloading.sumOf { it.bytesPerSecond }),
+                eta?.let { "$it s" } ?: "—"
+            )
+        }
+        adapter.submitList(list)
     }
 
     private fun updateToolbarMenu(hasItems: Boolean, isDownloading: Boolean) {

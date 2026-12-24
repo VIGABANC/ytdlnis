@@ -112,6 +112,9 @@
     <string name="download_queue">Téléchargements</string>
     <string name="no_active_downloads">Aucun téléchargement en cours</string>
     <string name="download_manager_summary">%1$d actif(s) · %2$s/s · %3$s restantes</string>
+    <string name="downloads_tab_active">En cours</string>
+    <string name="downloads_tab_completed">Terminés</string>
+    <string name="downloads_tab_failed">Échecs</string>
     <string name="shortcuts_desc">Utiliser les commandes couramment utilisées pour créer des modèles</string>
     <string name="cancelled">Annulés</string>
     <string name="error_restarting_download">Erreur lors du redémarrage du téléchargement</string>
