@@ -170,14 +170,14 @@
         <EditTextPreference
             app:key="retries"
             android:icon="@drawable/ic_retries"
-            android:defaultValue=""
+            android:defaultValue="5"
             app:useSimpleSummaryProvider="true"
             app:title="@string/retries" />
 
         <EditTextPreference
             app:key="fragment_retries"
             android:icon="@drawable/ic_retries"
-            android:defaultValue=""
+            android:defaultValue="5"
             app:useSimpleSummaryProvider="true"
             app:title="@string/fragment_retries" />
     </PreferenceCategory>
